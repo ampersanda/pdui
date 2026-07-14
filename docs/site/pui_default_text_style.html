@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>pui_default_text_style - pui API</title><style>
+:root { --blue: #0553b1; --ink: #202124; --line: #e0e0e0; --bg: #fff; }
+@media (prefers-color-scheme: dark) {
+  :root { --blue: #7cacf8; --ink: #e8eaed; --line: #3c4043; --bg: #1f1f1f; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; font: 15px/1.6 -apple-system, "Segoe UI", Roboto, sans-serif;
+       color: var(--ink); background: var(--bg); }
+header { background: var(--blue); color: #fff; padding: 14px 24px;
+         font-size: 18px; font-weight: 600; }
+header a { color: #fff; text-decoration: none; }
+.wrap { display: flex; max-width: 1100px; margin: 0 auto; }
+nav { width: 240px; flex-shrink: 0; border-right: 1px solid var(--line);
+      padding: 16px; height: calc(100vh - 52px); overflow-y: auto;
+      position: sticky; top: 0; }
+nav input { width: 100%; padding: 6px 8px; margin-bottom: 12px;
+            border: 1px solid var(--line); border-radius: 4px;
+            background: var(--bg); color: var(--ink); }
+nav a { display: block; padding: 4px 8px; color: var(--ink);
+        text-decoration: none; border-radius: 4px; font-size: 14px; }
+nav a:hover { background: rgba(5, 83, 177, .08); }
+nav a.current { color: var(--blue); font-weight: 600; }
+main { padding: 24px 32px; min-width: 0; flex: 1; }
+h1 { font-size: 28px; font-weight: 500; margin: 0 0 4px; }
+.equiv { color: #5f6368; margin-bottom: 20px; }
+.equiv b { color: var(--blue); }
+pre { background: rgba(5, 83, 177, .06); border: 1px solid var(--line);
+      border-radius: 8px; padding: 14px; overflow-x: auto; font-size: 13px; }
+code { font-family: "SF Mono", Menlo, Consolas, monospace; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+td, th { border-bottom: 1px solid var(--line); padding: 8px 10px;
+         text-align: left; vertical-align: top; }
+th { color: #5f6368; font-weight: 600; }
+main a { color: var(--blue); }
+.desc { max-width: 72ch; }
+</style><script>
+function filterNav(q) {
+  q = q.toLowerCase();
+  document.querySelectorAll('nav a[data-name]').forEach(function (a) {
+    a.style.display = a.dataset.name.includes(q) ? '' : 'none';
+  });
+}
+</script></head>
+<body><header><a href="index.html">pui</a> &nbsp;&middot;&nbsp; Playdate UI toolkit API reference</header>
+<div class="wrap"><nav><input placeholder="Filter widgets..." oninput="filterNav(this.value)"><a href="index.html">Overview</a>
+<a href="pui_align.html" data-name="pui_align">pui_align</a>
+<a href="pui_aspect_ratio.html" data-name="pui_aspect_ratio">pui_aspect_ratio</a>
+<a href="pui_button.html" data-name="pui_button">pui_button</a>
+<a href="pui_center.html" data-name="pui_center">pui_center</a>
+<a href="pui_clip_rect.html" data-name="pui_clip_rect">pui_clip_rect</a>
+<a href="pui_colored_box.html" data-name="pui_colored_box">pui_colored_box</a>
+<a href="pui_column.html" data-name="pui_column">pui_column</a>
+<a href="pui_constrained_box.html" data-name="pui_constrained_box">pui_constrained_box</a>
+<a href="pui_decorated_box.html" data-name="pui_decorated_box">pui_decorated_box</a>
+<a href="pui_default_text_style.html" data-name="pui_default_text_style" class="current">pui_default_text_style</a>
+<a href="pui_expanded.html" data-name="pui_expanded">pui_expanded</a>
+<a href="pui_flex.html" data-name="pui_flex">pui_flex</a>
+<a href="pui_flexible.html" data-name="pui_flexible">pui_flexible</a>
+<a href="pui_fractionally_sized_box.html" data-name="pui_fractionally_sized_box">pui_fractionally_sized_box</a>
+<a href="pui_grid_view.html" data-name="pui_grid_view">pui_grid_view</a>
+<a href="pui_image.html" data-name="pui_image">pui_image</a>
+<a href="pui_indexed_stack.html" data-name="pui_indexed_stack">pui_indexed_stack</a>
+<a href="pui_layout_builder.html" data-name="pui_layout_builder">pui_layout_builder</a>
+<a href="pui_list_view.html" data-name="pui_list_view">pui_list_view</a>
+<a href="pui_padding.html" data-name="pui_padding">pui_padding</a>
+<a href="pui_positioned.html" data-name="pui_positioned">pui_positioned</a>
+<a href="pui_row.html" data-name="pui_row">pui_row</a>
+<a href="pui_sized_box.html" data-name="pui_sized_box">pui_sized_box</a>
+<a href="pui_spacer.html" data-name="pui_spacer">pui_spacer</a>
+<a href="pui_stack.html" data-name="pui_stack">pui_stack</a>
+<a href="pui_text.html" data-name="pui_text">pui_text</a>
+<a href="pui_wrap.html" data-name="pui_wrap">pui_wrap</a></nav>
+<main><h1><code>pui_default_text_style</code></h1><p class="equiv">Flutter equivalent: <b>DefaultTextStyle</b></p><pre><code>PuiWidget* pui_default_text_style(PuiArena* arena, LCDFont* font, PuiWidget* child);</code></pre><p class="desc">Ambient font for descendant <code>pui_text(…, NULL)</code>; resolved at layout, nests correctly.</p><h3>Header notes</h3><p class='desc'>Sets the ambient font for descendant pui_text widgets constructed with a NULL font (resolved during layout).</p><p><a href="index.html">&larr; all widgets</a></p></main></div></body></html>

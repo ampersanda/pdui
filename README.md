@@ -1,0 +1,100 @@
+# playdate-ui-toolkit (pui)
+
+Flutter-style declarative UI toolkit for the Playdate, in C.
+
+## Concept
+
+Like Flutter, the widget tree is an immutable *description* rebuilt every
+frame; layout follows the box protocol (**constraints flow down, sizes flow
+up**), then a single paint pass draws the tree.
+
+```c
+PuiWidget* root =
+    pui_sized_box(&arena, 240.0f, 200.0f,
+        pui_colored_box(&arena, kColorBlack,
+            pui_sized_box(&arena, 80.0f, 80.0f,
+                pui_colored_box(&arena, kColorWhite, NULL))));
+
+pui_render_frame(root, pd);
+```
+
+## Widgets
+
+| Widget | Flutter equivalent | Behavior |
+| --- | --- | --- |
+| `pui_sized_box(arena, w, h, child)` | `SizedBox` | Tightens constraints to `w`/`h` (clamped by the parent). `PUI_UNSET` leaves an axis alone. |
+| `pui_colored_box(arena, color, child)` | `ColoredBox` | Fills its bounds with an `LCDColor`, sizes to its child (or smallest allowed size without one). |
+| `pui_padding(arena, insets, child)` | `Padding` | Deflates constraints by `PuiEdgeInsets`, offsets the child by `(left, top)`, sizes to child + insets. `pui_padding_all()` is the uniform shorthand; `pui_edge_insets_symmetric()` builds h/v insets. |
+| `pui_fractionally_sized_box(arena, wf, hf, child)` | `FractionallySizedBox` | Gives the child a tight constraint of `factor * available extent` per set axis (`PUI_UNSET` passes through). Child is top-left anchored until an `Align` widget exists. |
+| `pui_row(arena, style, children, count)` | `Row` | Lays children out horizontally; unbounded main axis for children, `PuiFlexStyle` controls main/cross alignment, main-axis size, and `spacing`. No `Expanded` yet. |
+| `pui_column(arena, style, children, count)` | `Column` | Same as `pui_row`, vertical axis. |
+| `pui_wrap(arena, spacing, run_spacing, children, count)` | `Wrap` | Horizontal flow; items wrap into a new run when the incoming max width is exceeded. Runs are top-left aligned. |
+| `pui_flex(arena, axis, style, children, count)` | `Flex` | Generalized Row/Column with an explicit `PuiAxis`. |
+| `pui_expanded(arena, flex, child)` | `Expanded` | Inside a Row/Column: claims `flex` shares of the leftover main-axis space and fills them exactly. Needs a bounded main axis (treated as a plain child otherwise). |
+| `pui_flexible(arena, flex, child)` | `Flexible` | Like `pui_expanded`, but the share is only an upper bound — the child may be smaller. |
+| `pui_align(arena, alignment, child)` | `Align` | Expands to the incoming max on bounded axes (shrink-wraps on unbounded), positions the loosely-constrained child by `PuiAlignment` (0 = start, 0.5 = center, 1 = end per axis — not Flutter's -1..1). |
+| `pui_center(arena, child)` | `Center` | `pui_align` with `PUI_ALIGNMENT_CENTER`. |
+| `pui_text(arena, text, font)` | `Text` | Single line, measured with `getTextWidth`/`getFontHeight`. The string is not copied and must outlive the frame; no wrapping yet. Needs `pui_init(pd)` once at startup. |
+| `pui_stack(arena, alignment, children, count)` | `Stack` | Children overlap, painted in order (first = bottom). Non-positioned children get loose constraints and sit at `alignment`; sizes to the biggest of them (expands when all are positioned). |
+| `pui_positioned(arena, l, t, r, b, child)` | `Positioned` | Pins edges inside a Stack (`PUI_UNSET` = free side); both sides set on an axis makes the extent tight. `pui_positioned_fill()` stretches over the whole Stack. Pass-through outside a Stack. |
+| `pui_constrained_box(arena, extra, child)` | `ConstrainedBox` | Enforces `extra` constraints within the incoming ones (parent wins conflicts). `pui_constraints(...)` builds the struct; `PUI_INFINITY` = unbounded max. |
+| `pui_decorated_box(arena, decoration, child)` | `DecoratedBox` | Draws `PuiDecoration` — optional fill, border (`border_width`/`border_color`), `corner_radius` — behind its child; sizes like ColoredBox. |
+| `pui_list_view(arena, style, offset, children, count)` | `ListView` | Scrolling list along `style.axis` (vertical default): items get a tight cross axis/unbounded main axis; viewport clips and culls off-screen items; built-in scrollbar auto-shows on overflow (`PuiScrollbarMode`, custom `PuiScrollbarDraw`). Scroll offset is caller state — clamp with `pui_list_view_max_scroll()`; for d-pad selection use `pui_list_view_reveal_offset()`. |
+| `pui_grid_view(arena, style, offset, children, count)` | `GridView.count` | Vertically scrolling grid with `cross_count` fixed columns; cell size from viewport width and `aspect_ratio`. Same offset/scrollbar/culling model as ListView (`pui_grid_view_max_scroll` / `_reveal_offset`). |
+| `pui_button(arena, focused, on_press, userdata, child)` | `GestureDetector` (focus + A) | The interaction base — Playdate has no touch, so gestures = focus + buttons. Draws a focus ring when `focused`; `pui_dispatch_press(root, pushed)` fires the focused button's callback on A. IndexedStack routes presses to the visible page only. |
+| `pui_image(arena, bitmap)` | `Image` | Draws an `LCDBitmap*` at natural size (`drawScaledBitmap` when constraints force another size). Bitmap not owned. |
+| `pui_default_text_style(arena, font, child)` | `DefaultTextStyle` | Ambient font for descendant `pui_text(…, NULL)`; resolved at layout, nests correctly. |
+| `pui_layout_builder(arena, fn, userdata)` | `LayoutBuilder` | Defers building a subtree until constraints are known; the builder callback runs every frame during layout. |
+| `pui_clip_rect(arena, child)` | `ClipRect` | Clips child painting to its bounds. Clips nest (internal intersecting clip stack). Always rectangular — no ClipRRect on Playdate; use a DecoratedBox border for rounded looks. |
+| `pui_aspect_ratio(arena, ratio, child)` | `AspectRatio` | Largest size within constraints at `width/height = ratio`; child gets it tightly. |
+| `pui_indexed_stack(arena, index, alignment, children, count)` | `IndexedStack` | Lays out all children, paints only `index`. Cheap page switcher; presses dispatch only to the visible child. |
+| `pui_spacer(arena, flex)` | `Spacer` | Empty `Expanded`: eats leftover Row/Column space. |
+
+Multi-child constructors take `(children, count)`; use `PUI_CHILDREN(a, b, c)` to
+pass an inline list. `NULL` children are dropped, so conditional children
+(`flag ? w : NULL`) work.
+
+Defaults differ from Flutter in one place: `cross_axis_alignment` zero-defaults
+to `START` (not `CENTER`), so a zero-initialized `PuiFlexStyle` is predictable.
+
+## Performance design
+
+- **Arena allocation** — widgets come from a bump arena (`pui_arena_*`).
+  Building a widget costs one aligned pointer increment; `pui_arena_reset()`
+  at the top of the frame is O(1) and there is never a `free()`. No heap
+  traffic, no fragmentation, tree nodes are contiguous in memory.
+- **Tagged unions, not vtables** — dispatch is a `switch` on `PuiWidgetKind`;
+  no function-pointer indirection, and the whole widget fits in one small
+  struct.
+- **Single-precision floats only** — the Playdate's Cortex-M7F has a
+  float-only FPU; doubles are software-emulated and slow. All literals carry
+  the `f` suffix and the build's `-Wdouble-promotion` keeps it honest.
+- **Two passes per frame** — one layout recursion, one paint recursion.
+  Constructors and constraint math are branch-light and inline-friendly.
+
+Out-of-memory is safe: constructors return `NULL` when the arena is
+exhausted, accept `NULL` children, and `pui_render_frame(NULL, pd)` skips the
+frame — size the arena generously (a `PuiWidget` is ~32 bytes).
+
+## Layout
+
+- `src/pui/` — the library (`pui.h`, `pui.c`); drop these two files into any
+  Playdate C project.
+- `example/main.c` — demo app; the crank resizes the inner box, rebuilding
+  the tree every frame.
+
+## Build
+
+Requires the [Playdate SDK](https://play.date/dev/) with `PLAYDATE_SDK_PATH`
+set.
+
+```sh
+# Simulator
+cmake -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build
+open pui_demo.pdx
+
+# Device
+cmake -B build-device -DCMAKE_TOOLCHAIN_FILE=$PLAYDATE_SDK_PATH/C_API/buildsupport/arm.cmake -DCMAKE_BUILD_TYPE=Release
+cmake --build build-device
+```

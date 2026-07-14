@@ -1,0 +1,5 @@
+build/
+build-device/
+*.pdx/
+Source/pdex.*
+.DS_Store
