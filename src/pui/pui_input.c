@@ -1,0 +1,234 @@
+// Interaction: Button (GestureDetector analog), Checkbox, Radio, press
+// dispatch, focus traversal, and the d-pad key-repeat helper.
+
+#include "pui_internal.h"
+
+// ---------------------------------------------------------------------------
+// Button
+// ---------------------------------------------------------------------------
+
+PuiWidget* pui_button(
+    PuiArena* arena, int focused, PuiOnPress on_press, void* userdata, PuiWidget* child)
+{
+    PuiWidget* w = pui_widget_alloc(arena, PUI_WIDGET_BUTTON, child);
+    if (w == NULL)
+        return NULL;
+    w->as.button.focused = focused;
+    w->as.button.on_press = on_press;
+    w->as.button.userdata = userdata;
+    return w;
+}
+
+void pui_paint_button(const PuiWidget* widget, PlaydateAPI* pd, float x, float y)
+{
+    if (widget->as.button.focused)
+        pd->graphics->drawRoundRect((int)x, (int)y, (int)(widget->size.width + 0.5f),
+            (int)(widget->size.height + 0.5f), 3, 2, kColorBlack);
+}
+
+// ---------------------------------------------------------------------------
+// Checkbox / Radio (composition over Button)
+// ---------------------------------------------------------------------------
+
+// Shared checkbox/radio glyph: 12x12 outline, 6x6 fill when on.
+static PuiWidget* pui_toggle_glyph(PuiArena* arena, int on, float outer_radius, float inner_radius)
+{
+    PuiWidget* fill = NULL;
+    if (on)
+        fill = pui_center(arena,
+            pui_sized_box(arena, 6.0f, 6.0f,
+                pui_decorated_box(arena,
+                    (PuiDecoration){
+                        .has_fill = 1, .fill = kColorBlack, .corner_radius = inner_radius },
+                    NULL)));
+    return pui_decorated_box(arena,
+        (PuiDecoration){
+            .border_width = 1.0f, .border_color = kColorBlack, .corner_radius = outer_radius },
+        pui_sized_box(arena, 12.0f, 12.0f, fill));
+}
+
+static PuiWidget* pui_toggle(PuiArena* arena, int on, int focused, PuiOnPress on_press,
+    void* userdata, PuiWidget* label, float outer_radius, float inner_radius)
+{
+    return pui_button(arena, focused, on_press, userdata,
+        pui_padding_all(arena, 3.0f,
+            pui_row(arena,
+                (PuiFlexStyle){
+                    .cross_axis_alignment = PUI_CROSS_AXIS_ALIGNMENT_CENTER,
+                    .main_axis_size = PUI_MAIN_AXIS_SIZE_MIN,
+                    .spacing = 6.0f,
+                },
+                PUI_CHILDREN(pui_toggle_glyph(arena, on, outer_radius, inner_radius), label))));
+}
+
+PuiWidget* pui_checkbox(PuiArena* arena, int checked, int focused, PuiOnPress on_toggle,
+    void* userdata, PuiWidget* label)
+{
+    return pui_toggle(arena, checked, focused, on_toggle, userdata, label, 2.0f, 0.0f);
+}
+
+PuiWidget* pui_radio(PuiArena* arena, int selected, int focused, PuiOnPress on_select,
+    void* userdata, PuiWidget* label)
+{
+    return pui_toggle(arena, selected, focused, on_select, userdata, label, 6.0f, 3.0f);
+}
+
+// ---------------------------------------------------------------------------
+// Press dispatch
+// ---------------------------------------------------------------------------
+
+int pui_dispatch_press(const PuiWidget* root, PDButtons pushed)
+{
+    if (root == NULL || (pushed & kButtonA) == 0)
+        return 0;
+    if (root->kind == PUI_WIDGET_BUTTON && root->as.button.focused
+        && root->as.button.on_press != NULL) {
+        root->as.button.on_press(root->as.button.userdata);
+        return 1;
+    }
+    // Multi-child kinds carry their arrays in the union; everything else
+    // recurses through `child`.
+    PuiWidget* const* children = NULL;
+    int n = 0;
+    switch (root->kind) {
+    case PUI_WIDGET_FLEX:
+        children = root->as.flex.children;
+        n = root->as.flex.count;
+        break;
+    case PUI_WIDGET_WRAP:
+        children = root->as.wrap.children;
+        n = root->as.wrap.count;
+        break;
+    case PUI_WIDGET_STACK:
+        children = root->as.stack.children;
+        n = root->as.stack.count;
+        break;
+    case PUI_WIDGET_LIST_VIEW:
+        children = root->as.list_view.children;
+        n = root->as.list_view.count;
+        break;
+    case PUI_WIDGET_GRID_VIEW:
+        children = root->as.grid_view.children;
+        n = root->as.grid_view.count;
+        break;
+    case PUI_WIDGET_INDEXED_STACK: {
+        // Only the visible page receives presses.
+        int idx = root->as.indexed_stack.index;
+        if (idx >= 0 && idx < root->as.indexed_stack.count)
+            return pui_dispatch_press(root->as.indexed_stack.children[idx], pushed);
+        return 0;
+    }
+    case PUI_WIDGET_LIST_VIEW_BUILDER:
+        for (int i = 0; i < root->as.list_view_builder.visible_count; i++) {
+            if (root->as.list_view_builder.visible[i] != NULL
+                && pui_dispatch_press(root->as.list_view_builder.visible[i], pushed))
+                return 1;
+        }
+        return 0;
+    case PUI_WIDGET_PAGE_VIEW:
+        // Presses go to the page nearest the current position.
+        if (root->as.page_view.count > 0)
+            return pui_dispatch_press(
+                root->as.page_view.children[pui_page_view_nearest(root)], pushed);
+        return 0;
+    case PUI_WIDGET_OVERLAY:
+        // An open dialog captures all input.
+        if (root->as.overlay.dialog != NULL)
+            return pui_dispatch_press(root->as.overlay.dialog, pushed);
+        return (root->child != NULL) ? pui_dispatch_press(root->child, pushed) : 0;
+    default:
+        return (root->child != NULL) ? pui_dispatch_press(root->child, pushed) : 0;
+    }
+    for (int i = 0; i < n; i++) {
+        if (pui_dispatch_press(children[i], pushed))
+            return 1;
+    }
+    return 0;
+}
+
+// ---------------------------------------------------------------------------
+// Focus traversal
+// ---------------------------------------------------------------------------
+
+static void pui_focus_walk(PuiWidget* w, int target, int* counter)
+{
+    if (w == NULL)
+        return;
+    switch (w->kind) {
+    case PUI_WIDGET_BUTTON:
+        w->as.button.focused = (*counter == target);
+        (*counter)++;
+        pui_focus_walk(w->child, target, counter);
+        return;
+    case PUI_WIDGET_FLEX:
+        for (int i = 0; i < w->as.flex.count; i++)
+            pui_focus_walk(w->as.flex.children[i], target, counter);
+        return;
+    case PUI_WIDGET_WRAP:
+        for (int i = 0; i < w->as.wrap.count; i++)
+            pui_focus_walk(w->as.wrap.children[i], target, counter);
+        return;
+    case PUI_WIDGET_STACK:
+        for (int i = 0; i < w->as.stack.count; i++)
+            pui_focus_walk(w->as.stack.children[i], target, counter);
+        return;
+    case PUI_WIDGET_LIST_VIEW:
+        for (int i = 0; i < w->as.list_view.count; i++)
+            pui_focus_walk(w->as.list_view.children[i], target, counter);
+        return;
+    case PUI_WIDGET_GRID_VIEW:
+        for (int i = 0; i < w->as.grid_view.count; i++)
+            pui_focus_walk(w->as.grid_view.children[i], target, counter);
+        return;
+    case PUI_WIDGET_INDEXED_STACK: {
+        int idx = w->as.indexed_stack.index;
+        if (idx >= 0 && idx < w->as.indexed_stack.count)
+            pui_focus_walk(w->as.indexed_stack.children[idx], target, counter);
+        return;
+    }
+    case PUI_WIDGET_PAGE_VIEW:
+        if (w->as.page_view.count > 0)
+            pui_focus_walk(w->as.page_view.children[pui_page_view_nearest(w)], target, counter);
+        return;
+    case PUI_WIDGET_OVERLAY:
+        if (w->as.overlay.dialog != NULL) {
+            int dead = 0; // clear body focus without consuming indices
+            pui_focus_walk(w->child, -1, &dead);
+            pui_focus_walk(w->as.overlay.dialog, target, counter);
+        } else {
+            pui_focus_walk(w->child, target, counter);
+        }
+        return;
+    case PUI_WIDGET_LIST_VIEW_BUILDER:
+        return; // items don't exist until layout; builder sets focus itself
+    default:
+        pui_focus_walk(w->child, target, counter);
+        return;
+    }
+}
+
+int pui_focus_apply(PuiWidget* root, int index)
+{
+    int count = 0;
+    pui_focus_walk(root, index, &count);
+    return count;
+}
+
+// ---------------------------------------------------------------------------
+// D-pad key repeat
+// ---------------------------------------------------------------------------
+
+int pui_repeat_step(PuiRepeat* r, int held)
+{
+    if (!held) {
+        r->frames = 0;
+        return 0;
+    }
+    r->frames++;
+    if (r->frames == 1)
+        return 1; // immediate response on press
+    if (r->frames < 18)
+        return 0; // initial hold delay (~350ms at 50fps)
+    int interval = (r->frames < 68) ? 5 : 2; // accelerate after ~1s of repeats
+    return ((r->frames - 18) % interval) == 0;
+}

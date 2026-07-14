@@ -30,7 +30,13 @@ set(PLAYDATE_GAME_DEVICE pui_demo_DEVICE)
 project(${PLAYDATE_GAME_NAME} C ASM)
 
 set(PUI_SOURCES
-	src/pui/pui.c
+	src/pui/pui_core.c
+	src/pui/pui_boxes.c
+	src/pui/pui_flex.c
+	src/pui/pui_text.c
+	src/pui/pui_stack.c
+	src/pui/pui_scroll.c
+	src/pui/pui_input.c
 	example/main.c
 )
 

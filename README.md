@@ -49,6 +49,26 @@ pui_render_frame(root, pd);
 | `pui_aspect_ratio(arena, ratio, child)` | `AspectRatio` | Largest size within constraints at `width/height = ratio`; child gets it tightly. |
 | `pui_indexed_stack(arena, index, alignment, children, count)` | `IndexedStack` | Lays out all children, paints only `index`. Cheap page switcher; presses dispatch only to the visible child. |
 | `pui_spacer(arena, flex)` | `Spacer` | Empty `Expanded`: eats leftover Row/Column space. |
+| `pui_paragraph(arena, text, font)` | `Text` (softWrap) | Multiline text: greedy word wrap against the incoming max width, `\n` respected. Same string-not-copied contract as `pui_text`. |
+| `pui_marquee(arena, text, font, shift)` | (Playdate idiom) | Auto-scrolling one-line label for text wider than its box; loops horizontally by `shift` (caller-advanced), clips, draws static when it fits. |
+| `pui_dither_box(arena, level, child)` | `Opacity` (1-bit) | Fills with a Bayer ordered-dither pattern, `level` 0..1 (white→black, 17 steps). Sugar over `pui_colored_box` with an `LCDPattern`. |
+| `pui_list_view_builder(arena, style, item_extent, item_count, offset, builder, userdata)` | `ListView.builder` | Virtualized list: only viewport-intersecting items are built and laid out, so `item_count` can be thousands. Needs a fixed per-item extent. |
+| `pui_grid_view(arena, style, offset, children, count)` | `GridView.count` | Vertically scrolling grid, `cross_count` columns, cell size from viewport width + `aspect_ratio`. Same scroll/scrollbar/cull model as ListView. |
+| `pui_nine_patch(arena, bitmap, slice, child)` | (nine-patch) | Bitmap panel with fixed corners: `slice` marks the borders in bitmap px — corners unscaled, edges/center stretch. Insets its child like Padding. |
+| `pui_page_view(arena, position, children, count)` | `PageView` | Horizontally sliding pages; each gets the full viewport, placed at `(i - position) * width`. Animate `position` per frame; input goes to the nearest page. |
+| `pui_indexed_stack` / `pui_overlay` | `IndexedStack` / dialog layer | (Overlay) paints `body`, then a scrim + `dialog` at `alignment`; while up, the dialog captures all presses and focus. |
+| `pui_button(arena, focused, on_press, userdata, child)` | `GestureDetector` | Interaction base (focus + A). Draws a focus ring; `pui_dispatch_press` fires the focused callback. |
+| `pui_checkbox` / `pui_radio` | `Checkbox` / `Radio` | Button wrapping `[glyph, gap, label]`; state is caller-owned. |
+| `pui_image(arena, bitmap)` | `Image` | Draws an `LCDBitmap` (natural size, or scaled to fit constraints). |
+| `pui_default_text_style(arena, font, child)` | `DefaultTextStyle` | Ambient font for descendant `pui_text(…, NULL)`. |
+| `pui_layout_builder(arena, fn, userdata)` | `LayoutBuilder` | Builds a subtree once constraints are known; runs every frame during layout. |
+
+Scrollables clamp with `pui_*_max_scroll()` / reveal a selection with
+`pui_*_reveal_offset()` after layout. Focus traversal:
+`pui_focus_apply(root, index)` stamps the index-th button in visual order
+(IndexedStack/PageView/Overlay walk only the reachable branch). D-pad
+key-repeat: `pui_repeat_step(&rep, held)` gives the Playdate-keyboard feel
+(initial delay, then acceleration).
 
 Multi-child constructors take `(children, count)`; use `PUI_CHILDREN(a, b, c)` to
 pass an inline list. `NULL` children are dropped, so conditional children

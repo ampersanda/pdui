@@ -1,0 +1,28 @@
+# Matches the style already used across src/pui — WebKit is the closest base
+# (4-space indent, attached braces, pointer binds to the type).
+BasedOnStyle: WebKit
+Language: Cpp
+Standard: c++11            # clang-format has no "C11"; C parses fine under this
+IndentWidth: 4
+TabWidth: 4
+UseTab: Never
+ColumnLimit: 100
+PointerAlignment: Left      # PuiWidget* w, not PuiWidget *w
+AlignAfterOpenBracket: DontAlign
+AllowShortFunctionsOnASingleLine: None
+AllowShortIfStatementsOnASingleLine: Never
+AllowShortLoopsOnASingleLine: false
+BreakBeforeBraces: Custom
+BraceWrapping:
+  AfterFunction: true       # function opening brace on its own line
+  AfterControlStatement: Never
+  AfterEnum: false
+  AfterStruct: false
+  AfterUnion: false
+  BeforeElse: false
+SpaceAfterCStyleCast: false
+SpaceBeforeCpp11BracedList: false   # (PuiSize){ w, h }, not (PuiSize) { w, h }
+Cpp11BracedListStyle: false         # keep the spaces inside { ... }
+KeepEmptyLinesAtTheStartOfBlocks: false
+IndentCaseLabels: false
+SortIncludes: CaseInsensitive

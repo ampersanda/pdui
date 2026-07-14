@@ -48,6 +48,7 @@ function filterNav(q) {
 <a href="pui_align.html" data-name="pui_align">pui_align</a>
 <a href="pui_aspect_ratio.html" data-name="pui_aspect_ratio">pui_aspect_ratio</a>
 <a href="pui_button.html" data-name="pui_button">pui_button</a>
+<a href="pui_button.html" data-name="pui_button">pui_button</a>
 <a href="pui_center.html" data-name="pui_center">pui_center</a>
 <a href="pui_clip_rect.html" data-name="pui_clip_rect">pui_clip_rect</a>
 <a href="pui_colored_box.html" data-name="pui_colored_box">pui_colored_box</a>
@@ -55,16 +56,26 @@ function filterNav(q) {
 <a href="pui_constrained_box.html" data-name="pui_constrained_box">pui_constrained_box</a>
 <a href="pui_decorated_box.html" data-name="pui_decorated_box">pui_decorated_box</a>
 <a href="pui_default_text_style.html" data-name="pui_default_text_style">pui_default_text_style</a>
+<a href="pui_default_text_style.html" data-name="pui_default_text_style">pui_default_text_style</a>
+<a href="pui_dither_box.html" data-name="pui_dither_box">pui_dither_box</a>
 <a href="pui_expanded.html" data-name="pui_expanded">pui_expanded</a>
 <a href="pui_flex.html" data-name="pui_flex">pui_flex</a>
 <a href="pui_flexible.html" data-name="pui_flexible">pui_flexible</a>
 <a href="pui_fractionally_sized_box.html" data-name="pui_fractionally_sized_box">pui_fractionally_sized_box</a>
 <a href="pui_grid_view.html" data-name="pui_grid_view">pui_grid_view</a>
+<a href="pui_grid_view.html" data-name="pui_grid_view">pui_grid_view</a>
+<a href="pui_image.html" data-name="pui_image">pui_image</a>
 <a href="pui_image.html" data-name="pui_image">pui_image</a>
 <a href="pui_indexed_stack.html" data-name="pui_indexed_stack">pui_indexed_stack</a>
 <a href="pui_layout_builder.html" data-name="pui_layout_builder">pui_layout_builder</a>
+<a href="pui_layout_builder.html" data-name="pui_layout_builder">pui_layout_builder</a>
 <a href="pui_list_view.html" data-name="pui_list_view" class="current">pui_list_view</a>
+<a href="pui_list_view_builder.html" data-name="pui_list_view_builder">pui_list_view_builder</a>
+<a href="pui_marquee.html" data-name="pui_marquee">pui_marquee</a>
+<a href="pui_nine_patch.html" data-name="pui_nine_patch">pui_nine_patch</a>
 <a href="pui_padding.html" data-name="pui_padding">pui_padding</a>
+<a href="pui_page_view.html" data-name="pui_page_view">pui_page_view</a>
+<a href="pui_paragraph.html" data-name="pui_paragraph">pui_paragraph</a>
 <a href="pui_positioned.html" data-name="pui_positioned">pui_positioned</a>
 <a href="pui_row.html" data-name="pui_row">pui_row</a>
 <a href="pui_sized_box.html" data-name="pui_sized_box">pui_sized_box</a>
@@ -72,4 +83,4 @@ function filterNav(q) {
 <a href="pui_stack.html" data-name="pui_stack">pui_stack</a>
 <a href="pui_text.html" data-name="pui_text">pui_text</a>
 <a href="pui_wrap.html" data-name="pui_wrap">pui_wrap</a></nav>
-<main><h1><code>pui_list_view</code></h1><p class="equiv">Flutter equivalent: <b>ListView</b></p><pre><code>PuiWidget* pui_list_view(PuiArena* arena, PuiListViewStyle style, float offset, PuiWidget* const* children, int count);</code></pre><p class="desc">Scrolling list along <code>style.axis</code> (vertical default): items get a tight cross axis/unbounded main axis; viewport clips and culls off-screen items; built-in scrollbar auto-shows on overflow (<code>PuiScrollbarMode</code>, custom <code>PuiScrollbarDraw</code>). Scroll offset is caller state — clamp with <code>pui_list_view_max_scroll()</code>; for d-pad selection use <code>pui_list_view_reveal_offset()</code>.</p><h3>Header notes</h3><p class='desc'>Scrolling list along style.axis (vertical by default). Items get a tight cross axis and an unbounded main axis; the ListView fills the incoming max extent and shows the slice at <code>offset</code> (px from the start), clipping to its own bounds and skipping paint for off-screen items. A scrollbar is drawn at the trailing edge whenever the content overflows (see PuiScrollbarMode / PuiScrollbarDraw on the style). Layout is still O(children) — build hundreds of items, not thousands.  Scrolling is the caller&#x27;s state (the tree is rebuilt every frame): keep a float, feed it back in each frame, and clamp it after layout with pui_list_view_max_scroll() — e.g. scroll += pd-&gt;system-&gt;getCrankChange(); ... build tree, pui_render_frame(root, pd) ... scroll = clamp(scroll, 0, pui_list_view_max_scroll(list)); (the widget stays readable until the next arena reset).  For up/down item selection, keep an int index as caller state, move it on d-pad presses, and after layout set scroll = pui_list_view_reveal_offset(list, index); to nudge the offset just enough to bring that item fully into view.</p><p><a href="index.html">&larr; all widgets</a></p></main></div></body></html>
+<main><h1><code>pui_list_view</code></h1><p class="equiv">Flutter equivalent: <b>ListView</b></p><p class="desc">Scrolling list along <code>style.axis</code> (vertical default): items get a tight cross axis/unbounded main axis; viewport clips and culls off-screen items; built-in scrollbar auto-shows on overflow (<code>PuiScrollbarMode</code>, custom <code>PuiScrollbarDraw</code>). Scroll offset is caller state — clamp with <code>pui_list_view_max_scroll()</code>; for d-pad selection use <code>pui_list_view_reveal_offset()</code>.</p><p><a href="index.html">&larr; all widgets</a></p></main></div></body></html>

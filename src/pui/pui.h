@@ -67,8 +67,8 @@ PuiConstraints pui_constraints_tight(float width, float height);
 PuiConstraints pui_constraints_loose(float max_width, float max_height);
 PuiSize pui_constraints_constrain(PuiConstraints c, PuiSize size);
 
-static inline PuiConstraints pui_constraints(float min_width, float max_width,
-    float min_height, float max_height)
+static inline PuiConstraints pui_constraints(
+    float min_width, float max_width, float min_height, float max_height)
 {
     return (PuiConstraints){ min_width, max_width, min_height, max_height };
 }
@@ -139,7 +139,7 @@ typedef enum {
     PUI_WIDGET_FLEX, // Row and Column (see PuiAxis)
     PUI_WIDGET_WRAP,
     PUI_WIDGET_FLEXIBLE, // Expanded / Flexible, only meaningful inside a flex
-    PUI_WIDGET_ALIGN,    // Align / Center
+    PUI_WIDGET_ALIGN, // Align / Center
     PUI_WIDGET_TEXT,
     PUI_WIDGET_STACK,
     PUI_WIDGET_POSITIONED, // only meaningful inside a Stack
@@ -154,6 +154,11 @@ typedef enum {
     PUI_WIDGET_CLIP_RECT,
     PUI_WIDGET_ASPECT_RATIO,
     PUI_WIDGET_INDEXED_STACK,
+    PUI_WIDGET_LIST_VIEW_BUILDER,
+    PUI_WIDGET_NINE_PATCH,
+    PUI_WIDGET_PAGE_VIEW,
+    PUI_WIDGET_OVERLAY,
+    PUI_WIDGET_MARQUEE,
 } PuiWidgetKind;
 
 // VERTICAL is deliberately 0 so a zero-initialized PuiListViewStyle scrolls
@@ -186,7 +191,7 @@ typedef struct {
 
 // Zero-initialized == 1 column; set cross_count. aspect_ratio 0 means 1.
 typedef struct {
-    int cross_count;    // columns (vertical scrolling only for now)
+    int cross_count; // columns (vertical scrolling only for now)
     float main_spacing; // gap between rows
     float cross_spacing; // gap between columns
     float aspect_ratio; // cell width / height
@@ -202,7 +207,12 @@ typedef struct PuiWidget PuiWidget;
 // Builds a subtree once the incoming constraints are known (LayoutBuilder).
 // Runs during layout, every frame — keep it cheap. Returns NULL for "no
 // child".
-typedef PuiWidget* (*PuiLayoutBuilderFn)(PuiArena* arena, PuiConstraints constraints, void* userdata);
+typedef PuiWidget* (*PuiLayoutBuilderFn)(
+    PuiArena* arena, PuiConstraints constraints, void* userdata);
+
+// Builds one item of a pui_list_view_builder. Called during layout for
+// visible indices only. Returns NULL to skip the row.
+typedef PuiWidget* (*PuiItemBuilder)(PuiArena* arena, int index, void* userdata);
 
 // Box decoration: optional fill, optional border, optional rounded corners.
 // `has_fill` exists because kColorBlack is 0 — a zero-initialized decoration
@@ -252,12 +262,12 @@ typedef struct {
 struct PuiWidget {
     PuiWidgetKind kind;
     PuiWidget* child; // NULL when the widget has no child
-    PuiSize size;     // computed by pui_layout()
-    float rel_x;      // offset within the parent, assigned by the parent's layout
+    PuiSize size; // computed by pui_layout()
+    float rel_x; // offset within the parent, assigned by the parent's layout
     float rel_y;
     union {
         struct {
-            float width;  // PUI_UNSET leaves the axis unconstrained
+            float width; // PUI_UNSET leaves the axis unconstrained
             float height; // PUI_UNSET leaves the axis unconstrained
         } sized_box;
         struct {
@@ -267,7 +277,7 @@ struct PuiWidget {
             PuiEdgeInsets insets;
         } padding;
         struct {
-            float width_factor;  // PUI_UNSET passes constraints through
+            float width_factor; // PUI_UNSET passes constraints through
             float height_factor; // PUI_UNSET passes constraints through
         } fractionally_sized_box;
         struct {
@@ -279,11 +289,11 @@ struct PuiWidget {
         struct {
             PuiWidget** children; // arena-copied array, NULL entries dropped
             int count;
-            float spacing;     // gap between items within a run
+            float spacing; // gap between items within a run
             float run_spacing; // gap between runs
         } wrap;
         struct {
-            int flex;  // share of leftover main-axis space (>= 1)
+            int flex; // share of leftover main-axis space (>= 1)
             int tight; // 1 = Expanded (fill the share), 0 = Flexible (up to it)
         } flexible;
         struct {
@@ -293,7 +303,14 @@ struct PuiWidget {
             const char* text; // NOT copied; must outlive the frame
             size_t len;
             LCDFont* font;
+            int wrap; // 0 = single line; 1 = greedy word wrap ('\n' respected)
         } text;
+        struct {
+            const char* text; // NOT copied; must outlive the frame
+            size_t len;
+            LCDFont* font;
+            float shift; // caller-advanced scroll phase in px
+        } marquee;
         struct {
             PuiWidget** children; // arena-copied array, NULL entries dropped
             int count;
@@ -315,7 +332,7 @@ struct PuiWidget {
             PuiWidget** children; // arena-copied array, NULL entries dropped
             int count;
             PuiListViewStyle style;
-            float offset;       // scroll position in px (0 = start)
+            float offset; // scroll position in px (0 = start)
             float content_main; // set by layout; see pui_list_view_max_scroll
         } list_view;
         struct {
@@ -326,7 +343,7 @@ struct PuiWidget {
             float content_main;
         } grid_view;
         struct {
-            int focused;         // draw the focus ring; pui_dispatch_press target
+            int focused; // draw the focus ring; pui_dispatch_press target
             PuiOnPress on_press; // fired by pui_dispatch_press on the A button
             void* userdata;
         } button;
@@ -350,6 +367,34 @@ struct PuiWidget {
             int index; // which child paints; all children are laid out
             PuiAlignment alignment;
         } indexed_stack;
+        struct {
+            PuiItemBuilder builder;
+            void* userdata;
+            PuiArena* arena; // items are built into the same arena
+            PuiListViewStyle style;
+            float item_extent; // fixed main-axis size per item
+            int item_count;
+            float offset;
+            float content_main;
+            PuiWidget** visible; // built during layout: only on-screen items
+            int visible_count;
+            int first_index; // item index of visible[0]
+        } list_view_builder;
+        struct {
+            LCDBitmap* bitmap; // not owned
+            PuiEdgeInsets slice; // fixed corner extents; child padded by these
+        } nine_patch;
+        struct {
+            PuiWidget** children;
+            int count;
+            float position; // in pages; 1.25 = a quarter past page 1
+        } page_view;
+        struct {
+            PuiWidget* dialog; // NULL = overlay inactive (body only)
+            PuiAlignment alignment;
+            LCDColor scrim;
+            int has_scrim;
+        } overlay;
     } as;
 };
 
@@ -379,7 +424,8 @@ PuiWidget* pui_padding_all(PuiArena* arena, float inset, PuiWidget* child);
 // still sizes to the incoming constraints applied to the child's size, so
 // the child may be smaller than (or overflow) this widget, anchored at the
 // top-left until an Align widget exists.
-PuiWidget* pui_fractionally_sized_box(PuiArena* arena, float width_factor, float height_factor, PuiWidget* child);
+PuiWidget* pui_fractionally_sized_box(
+    PuiArena* arena, float width_factor, float height_factor, PuiWidget* child);
 
 // Expands a brace list of children into the (children, count) pair the
 // multi-child constructors take:
@@ -387,8 +433,8 @@ PuiWidget* pui_fractionally_sized_box(PuiArena* arena, float width_factor, float
 // The temporary array lives on the stack; constructors copy it into the
 // arena. NULL entries (e.g. from an exhausted arena, or a conditional
 // `flag ? w : NULL`) are dropped.
-#define PUI_CHILDREN(...) \
-    ((PuiWidget* const[]){ __VA_ARGS__ }), \
+#define PUI_CHILDREN(...)                                                                          \
+    ((PuiWidget* const[]){ __VA_ARGS__ }),                                                         \
         (int)(sizeof((PuiWidget* const[]){ __VA_ARGS__ }) / sizeof(PuiWidget*))
 
 // Lays children out along `axis`; non-flex children get an unbounded main
@@ -396,7 +442,8 @@ PuiWidget* pui_fractionally_sized_box(PuiArena* arena, float width_factor, float
 // Children wrapped in pui_expanded/pui_flexible share the leftover main-axis
 // space by their flex factor — that requires a bounded main axis; on an
 // unbounded one they are laid out like ordinary children.
-PuiWidget* pui_flex(PuiArena* arena, PuiAxis axis, PuiFlexStyle style, PuiWidget* const* children, int count);
+PuiWidget* pui_flex(
+    PuiArena* arena, PuiAxis axis, PuiFlexStyle style, PuiWidget* const* children, int count);
 PuiWidget* pui_row(PuiArena* arena, PuiFlexStyle style, PuiWidget* const* children, int count);
 PuiWidget* pui_column(PuiArena* arena, PuiFlexStyle style, PuiWidget* const* children, int count);
 
@@ -424,7 +471,8 @@ PuiWidget* pui_text(PuiArena* arena, const char* text, LCDFont* font);
 // the biggest non-positioned child (or expands to the incoming max when all
 // children are positioned). pui_positioned children are placed by their
 // edge offsets after the Stack's size is known.
-PuiWidget* pui_stack(PuiArena* arena, PuiAlignment alignment, PuiWidget* const* children, int count);
+PuiWidget* pui_stack(
+    PuiArena* arena, PuiAlignment alignment, PuiWidget* const* children, int count);
 
 // Pins a Stack child's edges: a set `left`/`right` (or `top`/`bottom`)
 // becomes a distance from that Stack edge; PUI_UNSET leaves the side free.
@@ -432,7 +480,8 @@ PuiWidget* pui_stack(PuiArena* arena, PuiAlignment alignment, PuiWidget* const* 
 // one or neither → the child keeps its own size (give it one via SizedBox)
 // and free axes fall back to the Stack's alignment. Outside a Stack it's a
 // transparent pass-through.
-PuiWidget* pui_positioned(PuiArena* arena, float left, float top, float right, float bottom, PuiWidget* child);
+PuiWidget* pui_positioned(
+    PuiArena* arena, float left, float top, float right, float bottom, PuiWidget* child);
 
 // Positioned with all four edges at 0: stretches the child over the Stack.
 PuiWidget* pui_positioned_fill(PuiArena* arena, PuiWidget* child);
@@ -467,7 +516,8 @@ PuiWidget* pui_decorated_box(PuiArena* arena, PuiDecoration decoration, PuiWidge
 // d-pad presses, and after layout set
 //   scroll = pui_list_view_reveal_offset(list, index);
 // to nudge the offset just enough to bring that item fully into view.
-PuiWidget* pui_list_view(PuiArena* arena, PuiListViewStyle style, float offset, PuiWidget* const* children, int count);
+PuiWidget* pui_list_view(
+    PuiArena* arena, PuiListViewStyle style, float offset, PuiWidget* const* children, int count);
 
 // Max useful scroll offset: content extent minus viewport extent (>= 0).
 // Valid only after the enclosing tree was laid out this frame.
@@ -480,7 +530,8 @@ float pui_list_view_reveal_offset(const PuiWidget* list_view, int index);
 // Vertically scrolling grid with style.cross_count fixed columns; cell width
 // comes from the viewport, cell height from style.aspect_ratio. Same
 // offset/scrollbar/culling model as pui_list_view.
-PuiWidget* pui_grid_view(PuiArena* arena, PuiGridViewStyle style, float offset, PuiWidget* const* children, int count);
+PuiWidget* pui_grid_view(
+    PuiArena* arena, PuiGridViewStyle style, float offset, PuiWidget* const* children, int count);
 float pui_grid_view_max_scroll(const PuiWidget* grid_view);
 float pui_grid_view_reveal_offset(const PuiWidget* grid_view, int index);
 
@@ -488,7 +539,8 @@ float pui_grid_view_reveal_offset(const PuiWidget* grid_view, int index);
 // analog is focus + the A button). Purely visual by itself: draws a 2px
 // rounded focus ring around its child when `focused`. Wire behavior with
 // pui_dispatch_press().
-PuiWidget* pui_button(PuiArena* arena, int focused, PuiOnPress on_press, void* userdata, PuiWidget* child);
+PuiWidget* pui_button(
+    PuiArena* arena, int focused, PuiOnPress on_press, void* userdata, PuiWidget* child);
 
 // Fires the focused button's on_press when `pushed` contains kButtonA.
 // Call once per frame with the `pushed` mask from getButtonState(). Returns
@@ -520,16 +572,90 @@ PuiWidget* pui_aspect_ratio(PuiArena* arena, float ratio, PuiWidget* child);
 
 // Lays out all children (loose constraints, sized to the biggest, placed by
 // `alignment`) but paints only children[index]. Cheap page switcher.
-PuiWidget* pui_indexed_stack(PuiArena* arena, int index, PuiAlignment alignment, PuiWidget* const* children, int count);
+PuiWidget* pui_indexed_stack(
+    PuiArena* arena, int index, PuiAlignment alignment, PuiWidget* const* children, int count);
 
 // Empty Expanded: eats `flex` shares of a Row/Column's leftover space.
 PuiWidget* pui_spacer(PuiArena* arena, int flex);
+
+// Multiline text: greedy word wrap against the incoming max width, explicit
+// '\n' respected. Same contract as pui_text otherwise (string not copied,
+// NULL font = DefaultTextStyle). Unbounded width degrades to one line.
+PuiWidget* pui_paragraph(PuiArena* arena, const char* text, LCDFont* font);
+
+// Auto-scrolling one-line text for labels wider than their box: fills the
+// incoming width, clips, and loops the string horizontally offset by
+// `shift` px (caller-advanced each frame, e.g. shift += 1.0f). Draws
+// statically when the text already fits.
+PuiWidget* pui_marquee(PuiArena* arena, const char* text, LCDFont* font, float shift);
+
+// "Opacity" on a 1-bit screen: fills with an ordered-dither pattern.
+// `level` 0.0 = white .. 1.0 = black (quantized to 17 steps). Sugar over
+// pui_colored_box with a Bayer LCDPattern; sizes the same way.
+PuiWidget* pui_dither_box(PuiArena* arena, float level, PuiWidget* child);
+
+// Virtualized ListView: only the items intersecting the viewport are built
+// (via `builder`) and laid out each frame, so item_count can be thousands.
+// Requires a fixed per-item main-axis extent. Same style/offset/scrollbar
+// model as pui_list_view.
+PuiWidget* pui_list_view_builder(PuiArena* arena, PuiListViewStyle style, float item_extent,
+    int item_count, float offset, PuiItemBuilder builder, void* userdata);
+float pui_list_view_builder_max_scroll(const PuiWidget* lvb);
+float pui_list_view_builder_reveal_offset(const PuiWidget* lvb, int index);
+
+// Bitmap panel with fixed corners: `slice` marks the 9-patch borders in
+// bitmap pixels — corners draw unscaled, edges stretch on one axis, the
+// center stretches on both. The child is inset by `slice`, like Padding.
+PuiWidget* pui_nine_patch(
+    PuiArena* arena, LCDBitmap* bitmap, PuiEdgeInsets slice, PuiWidget* child);
+
+// Checkbox / radio sugar: a Button wrapping [glyph, 6px gap, label]. State
+// is caller-owned — pass `checked`/`selected` in, flip it in the callback.
+PuiWidget* pui_checkbox(PuiArena* arena, int checked, int focused, PuiOnPress on_toggle,
+    void* userdata, PuiWidget* label);
+PuiWidget* pui_radio(PuiArena* arena, int selected, int focused, PuiOnPress on_select,
+    void* userdata, PuiWidget* label);
+
+// Horizontally sliding pages: each child gets the full viewport tightly and
+// sits at (index - position) * width. Animate by easing `position` toward a
+// target page each frame (caller state). Presses/focus go to the nearest
+// page (round(position)).
+PuiWidget* pui_page_view(PuiArena* arena, float position, PuiWidget* const* children, int count);
+
+// Modal layer: paints `body`, then (when `dialog` is non-NULL) a scrim over
+// it and the dialog at `alignment`. While the dialog is up it captures all
+// presses and focus — body buttons are unreachable. `has_scrim` exists
+// because kColorBlack is 0; pass a dither pattern LCDColor for a see-through
+// scrim.
+PuiWidget* pui_overlay(PuiArena* arena, PuiWidget* body, PuiWidget* dialog, PuiAlignment alignment,
+    LCDColor scrim, int has_scrim);
+
+// D-pad key-repeat helper (the Playdate keyboard feel): call once per frame
+// per direction with "is the button currently down". Returns the number of
+// steps to take this frame — 1 on the initial press, 0 during the hold
+// delay (~350ms at 50fps), then 1 every few frames, accelerating after a
+// second of holding. Keep one PuiRepeat (zero-initialized) per direction.
+typedef struct {
+    int frames; // internal hold counter
+} PuiRepeat;
+
+int pui_repeat_step(PuiRepeat* r, int held);
+
+// Focus traversal: stamps `focused` on the index-th button (0-based) in
+// visual order among the buttons reachable this frame — IndexedStack only
+// walks the visible page, PageView the nearest page, Overlay the dialog
+// when open. Returns the reachable button count (0 clears all focus). Call
+// after building the tree, before pui_render_frame / pui_dispatch_press.
+// Items inside pui_list_view_builder are not visited (they don't exist
+// until layout) — set `focused` inside the item builder instead.
+int pui_focus_apply(PuiWidget* root, int index);
 
 // Horizontal flow layout: items are placed left-to-right and wrap into a new
 // run when the next item would exceed the incoming max width. `spacing` is
 // the gap within a run, `run_spacing` the gap between runs. Runs are
 // top-left aligned.
-PuiWidget* pui_wrap(PuiArena* arena, float spacing, float run_spacing, PuiWidget* const* children, int count);
+PuiWidget* pui_wrap(
+    PuiArena* arena, float spacing, float run_spacing, PuiWidget* const* children, int count);
 
 // ---------------------------------------------------------------------------
 // Pipeline

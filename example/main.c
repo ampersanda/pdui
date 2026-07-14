@@ -12,7 +12,7 @@
 #include "pd_api.h"
 #include "pui.h"
 
-#define ARENA_CAPACITY (32 * 1024)
+#define ARENA_CAPACITY ((size_t)32 * 1024)
 #define LIST_ITEMS 12
 
 static uint8_t arena_buffer[ARENA_CAPACITY];
@@ -20,14 +20,43 @@ static PuiArena arena;
 static LCDFont* font;
 static LCDBitmap* icon;
 
-static int page;        // IndexedStack index
-static float scroll;    // page 1 list offset
-static int selected;    // page 1 list selection
-static float gscroll;   // page 2 grid offset
+static int page; // IndexedStack index
+static float scroll; // page 1 list offset
+static int selected; // page 1 list selection
+static float gscroll; // page 2 grid offset
 static char status[32] = "press A on an item";
 static char counter_label[32] = "A: 0 presses";
 static char builder_label[32];
 static int presses;
+
+static LCDBitmap* panel; // 9-patch source
+static float ticks; // frame counter (marquee + pager animation)
+static float bscroll; // page 3 builder-list offset
+static float pager_pos; // page 3 mini PageView position
+static int focus_idx; // page 3 focus traversal index
+static int focus_count = 1; // buttons reachable last frame
+static int chk; // checkbox state
+static int radio_sel; // radio group state
+static int dialog_open; // overlay state
+
+static LCDPattern scrim_pattern = {
+    0xAA,
+    0x55,
+    0xAA,
+    0x55,
+    0xAA,
+    0x55,
+    0xAA,
+    0x55, // 50% checker
+    0xFF,
+    0xFF,
+    0xFF,
+    0xFF,
+    0xFF,
+    0xFF,
+    0xFF,
+    0xFF, // opaque mask
+};
 
 static void item_pressed(void* userdata)
 {
@@ -45,78 +74,101 @@ static void counter_pressed(void* userdata)
 static PuiWidget* build_constraints_label(PuiArena* a, PuiConstraints c, void* userdata)
 {
     (void)userdata;
-    snprintf(builder_label, sizeof(builder_label), "LayoutBuilder: max w %d",
-        (int)c.max_width);
+    snprintf(builder_label, sizeof(builder_label), "LayoutBuilder: max w %d", (int)c.max_width);
     return pui_text(a, builder_label, NULL); // NULL font -> DefaultTextStyle
+}
+
+static void chk_toggled(void* userdata)
+{
+    (void)userdata;
+    chk = !chk;
+}
+
+static void radio_selected(void* userdata)
+{
+    radio_sel = (int)(uintptr_t)userdata;
+}
+
+static void dialog_ok(void* userdata)
+{
+    (void)userdata;
+    dialog_open = 0;
+}
+
+// pui_list_view_builder item: label built into the frame arena.
+static PuiWidget* build_list_item(PuiArena* a, int index, void* userdata)
+{
+    (void)userdata;
+    char* label = pui_arena_alloc(a, 16);
+    if (label == NULL)
+        return NULL;
+    snprintf(label, 16, "row %03d", index + 1);
+    return pui_padding(a, (PuiEdgeInsets){ .left = 4.0f, .top = 1.0f }, pui_text(a, label, font));
 }
 
 static PuiWidget* build_page_list(PlaydateAPI* pd, PuiWidget** list_out)
 {
     // Flex factors: 1-share Expanded, fixed 60px, loose Flexible, 2-share.
-    PuiWidget* flex_row =
-        pui_sized_box(&arena, PUI_UNSET, 22.0f,
-            pui_row(&arena,
-                (PuiFlexStyle){
-                    .cross_axis_alignment = PUI_CROSS_AXIS_ALIGNMENT_STRETCH,
-                    .spacing = 6.0f,
-                },
-                PUI_CHILDREN(
-                    pui_expanded(&arena, 1,
-                        pui_colored_box(&arena, kColorBlack, NULL)),
-                    pui_sized_box(&arena, 60.0f, PUI_UNSET,
-                        pui_colored_box(&arena, kColorBlack, NULL)),
-                    pui_flexible(&arena, 1,
-                        pui_sized_box(&arena, 30.0f, PUI_UNSET,
-                            pui_colored_box(&arena, kColorBlack, NULL))),
-                    pui_expanded(&arena, 2,
-                        pui_colored_box(&arena, kColorBlack, NULL)))));
+    PuiWidget* flex_row = pui_sized_box(&arena, PUI_UNSET, 22.0f,
+        pui_row(&arena,
+            (PuiFlexStyle){
+                .cross_axis_alignment = PUI_CROSS_AXIS_ALIGNMENT_STRETCH,
+                .spacing = 6.0f,
+            },
+            PUI_CHILDREN(pui_expanded(&arena, 1, pui_colored_box(&arena, kColorBlack, NULL)),
+                pui_sized_box(&arena, 60.0f, PUI_UNSET, pui_colored_box(&arena, kColorBlack, NULL)),
+                pui_flexible(&arena, 1,
+                    pui_sized_box(
+                        &arena, 30.0f, PUI_UNSET, pui_colored_box(&arena, kColorBlack, NULL))),
+                pui_expanded(&arena, 2, pui_colored_box(&arena, kColorBlack, NULL)))));
 
     // Stack: Positioned-fill base, centered white box, pinned corner marker.
-    PuiWidget* stack_bar =
-        pui_sized_box(&arena, PUI_UNSET, 28.0f,
-            pui_stack(&arena, PUI_ALIGNMENT_CENTER,
-                PUI_CHILDREN(
-                    pui_positioned_fill(&arena,
-                        pui_decorated_box(&arena,
-                            (PuiDecoration){ .has_fill = 1, .fill = kColorBlack },
-                            NULL)),
-                    pui_sized_box(&arena, 16.0f, 16.0f,
-                        pui_colored_box(&arena, kColorWhite, NULL)),
-                    pui_positioned(&arena, PUI_UNSET, 3.0f, 3.0f, PUI_UNSET,
-                        pui_sized_box(&arena, 6.0f, 6.0f,
-                            pui_colored_box(&arena, kColorWhite, NULL))))));
+    PuiWidget* stack_bar = pui_sized_box(&arena, PUI_UNSET, 28.0f,
+        pui_stack(&arena, PUI_ALIGNMENT_CENTER,
+            PUI_CHILDREN(pui_positioned_fill(&arena,
+                             pui_decorated_box(&arena,
+                                 (PuiDecoration){ .has_fill = 1, .fill = kColorBlack }, NULL)),
+                pui_sized_box(&arena, 16.0f, 16.0f, pui_colored_box(&arena, kColorWhite, NULL)),
+                pui_positioned(&arena, PUI_UNSET, 3.0f, 3.0f, PUI_UNSET,
+                    pui_sized_box(
+                        &arena, 6.0f, 6.0f, pui_colored_box(&arena, kColorWhite, NULL))))));
 
     // ConstrainedBox pins the bar height; FSB fills half of it, inset by
     // Padding.
-    PuiWidget* fraction_bar =
-        pui_constrained_box(&arena,
-            pui_constraints(0.0f, PUI_INFINITY, 10.0f, 10.0f),
+    PuiWidget* fraction_bar
+        = pui_constrained_box(&arena, pui_constraints(0.0f, PUI_INFINITY, 10.0f, 10.0f),
             pui_colored_box(&arena, kColorBlack,
                 pui_fractionally_sized_box(&arena, 0.5f, 1.0f,
-                    pui_padding_all(&arena, 2.0f,
-                        pui_colored_box(&arena, kColorWhite, NULL)))));
+                    pui_padding_all(&arena, 2.0f, pui_colored_box(&arena, kColorWhite, NULL)))));
 
     PuiWidget* chips[8];
     for (int i = 0; i < 8; i++)
-        chips[i] = pui_sized_box(&arena, 40.0f, 8.0f,
-            pui_colored_box(&arena, kColorBlack, NULL));
+        chips[i] = pui_sized_box(&arena, 40.0f, 8.0f, pui_colored_box(&arena, kColorBlack, NULL));
 
     static const char* labels[LIST_ITEMS] = {
-        "item 01", "item 02", "item 03", "item 04", "item 05", "item 06",
-        "item 07", "item 08", "item 09", "item 10", "item 11", "item 12",
+        "item 01",
+        "item 02",
+        "item 03",
+        "item 04",
+        "item 05",
+        "item 06",
+        "item 07",
+        "item 08",
+        "item 09",
+        "item 10",
+        "item 11",
+        "item 12",
     };
     PuiWidget* items[3 + LIST_ITEMS];
     items[0] = fraction_bar;
     items[1] = pui_wrap(&arena, 4.0f, 4.0f, chips, 8);
     items[2] = pui_center(&arena, pui_text(&arena, status, font));
     for (int i = 0; i < LIST_ITEMS; i++)
-        items[3 + i] = pui_button(&arena, selected == i, item_pressed,
-            (void*)(uintptr_t)i,
-            pui_padding_all(&arena, 4.0f,
-                pui_text(&arena, labels[i], font)));
+        items[3 + i] = pui_button(&arena, selected == i, item_pressed, (void*)(uintptr_t)i,
+            pui_padding_all(&arena, 4.0f, pui_text(&arena, labels[i], font)));
 
-    PuiWidget* list = pui_list_view(&arena,
-        (PuiListViewStyle){ .spacing = 5.0f }, scroll, items, 3 + LIST_ITEMS);
+    PuiWidget* list = pui_list_view(
+        &arena, (PuiListViewStyle){ .spacing = 5.0f }, scroll, items, 3 + LIST_ITEMS);
     *list_out = list;
 
     (void)pd;
@@ -125,10 +177,7 @@ static PuiWidget* build_page_list(PlaydateAPI* pd, PuiWidget** list_out)
             .cross_axis_alignment = PUI_CROSS_AXIS_ALIGNMENT_STRETCH,
             .spacing = 6.0f,
         },
-        PUI_CHILDREN(
-            pui_text(&arena, "pui 1/2 - core widgets", font),
-            flex_row,
-            stack_bar,
+        PUI_CHILDREN(pui_text(&arena, "pui 1/2 - core widgets", font), flex_row, stack_bar,
             pui_expanded(&arena, 1, list)));
 }
 
@@ -164,31 +213,86 @@ static PuiWidget* build_page_extras(PuiWidget** grid_out)
                 .cross_axis_alignment = PUI_CROSS_AXIS_ALIGNMENT_STRETCH,
                 .spacing = 6.0f,
             },
-            PUI_CHILDREN(
-                pui_row(&arena,
-                    (PuiFlexStyle){
-                        .cross_axis_alignment = PUI_CROSS_AXIS_ALIGNMENT_CENTER,
-                    },
-                    PUI_CHILDREN(
-                        pui_image(&arena, icon),
-                        pui_padding(&arena,
-                            (PuiEdgeInsets){ .left = 6.0f },
-                            pui_text(&arena, "pui 2/2 - extras", NULL)),
-                        pui_spacer(&arena, 1),
-                        pui_text(&arena, "v0.1", NULL))),
+            PUI_CHILDREN(pui_row(&arena,
+                             (PuiFlexStyle){
+                                 .cross_axis_alignment = PUI_CROSS_AXIS_ALIGNMENT_CENTER,
+                             },
+                             PUI_CHILDREN(pui_image(&arena, icon),
+                                 pui_padding(&arena, (PuiEdgeInsets){ .left = 6.0f },
+                                     pui_text(&arena, "pui 2/2 - extras", NULL)),
+                                 pui_spacer(&arena, 1), pui_text(&arena, "v0.1", NULL))),
                 pui_layout_builder(&arena, build_constraints_label, NULL),
                 pui_aspect_ratio(&arena, 24.0f,
-                    pui_decorated_box(&arena,
-                        (PuiDecoration){ .has_fill = 1, .fill = kColorBlack },
+                    pui_decorated_box(&arena, (PuiDecoration){ .has_fill = 1, .fill = kColorBlack },
                         pui_center(&arena,
-                            pui_fractionally_sized_box(&arena, 0.25f, 0.5f,
-                                pui_colored_box(&arena, kColorWhite, NULL))))),
+                            pui_fractionally_sized_box(
+                                &arena, 0.25f, 0.5f, pui_colored_box(&arena, kColorWhite, NULL))))),
                 pui_center(&arena,
                     pui_button(&arena, 1, counter_pressed, NULL,
-                        pui_padding_all(&arena, 4.0f,
-                            pui_text(&arena, counter_label, NULL)))),
-                pui_expanded(&arena, 1,
-                    pui_clip_rect(&arena, grid)))));
+                        pui_padding_all(&arena, 4.0f, pui_text(&arena, counter_label, NULL)))),
+                pui_expanded(&arena, 1, pui_clip_rect(&arena, grid)))));
+}
+
+static PuiWidget* build_page_new(PuiWidget** builder_list_out)
+{
+    // NinePatch panel around a wrapped Paragraph.
+    PuiWidget* np = pui_nine_patch(&arena, panel, pui_edge_insets_all(5.0f),
+        pui_paragraph(
+            &arena, "Paragraph wraps greedily across lines inside a NinePatch panel.", NULL));
+
+    PuiWidget* controls = pui_row(&arena,
+        (PuiFlexStyle){
+            .cross_axis_alignment = PUI_CROSS_AXIS_ALIGNMENT_CENTER,
+            .spacing = 8.0f,
+        },
+        PUI_CHILDREN(pui_checkbox(&arena, chk, 0, chk_toggled, NULL, pui_text(&arena, "chk", NULL)),
+            pui_radio(&arena, radio_sel == 0, 0, radio_selected, (void*)(uintptr_t)0,
+                pui_text(&arena, "r1", NULL)),
+            pui_radio(&arena, radio_sel == 1, 0, radio_selected, (void*)(uintptr_t)1,
+                pui_text(&arena, "r2", NULL))));
+
+    // Mini auto-sliding PageView of three dithered cells.
+    PuiWidget* cells[3];
+    for (int i = 0; i < 3; i++)
+        cells[i] = pui_dither_box(&arena, 0.25f * (float)(i + 1), NULL);
+    PuiWidget* pager
+        = pui_sized_box(&arena, PUI_UNSET, 18.0f, pui_page_view(&arena, pager_pos, cells, 3));
+
+    PuiWidget* blist = pui_list_view_builder(
+        &arena, (PuiListViewStyle){ .spacing = 2.0f }, 16.0f, 200, bscroll, build_list_item, NULL);
+    *builder_list_out = blist;
+
+    return pui_default_text_style(&arena, font,
+        pui_column(&arena,
+            (PuiFlexStyle){
+                .cross_axis_alignment = PUI_CROSS_AXIS_ALIGNMENT_STRETCH,
+                .spacing = 5.0f,
+            },
+            PUI_CHILDREN(pui_marquee(&arena,
+                             "pui 3/3 - builder list, nine-patch, toggles, pager, marquee, dither "
+                             "- B opens the dialog",
+                             NULL, ticks * 1.2f),
+                np, controls, pager, pui_expanded(&arena, 1, blist))));
+}
+
+static PuiWidget* build_dialog(void)
+{
+    if (!dialog_open)
+        return NULL;
+    return pui_sized_box(&arena, 240.0f, PUI_UNSET,
+        pui_nine_patch(&arena, panel, pui_edge_insets_all(5.0f),
+            pui_padding_all(&arena, 6.0f,
+                pui_column(&arena,
+                    (PuiFlexStyle){
+                        .cross_axis_alignment = PUI_CROSS_AXIS_ALIGNMENT_START,
+                        .main_axis_size = PUI_MAIN_AXIS_SIZE_MIN,
+                        .spacing = 6.0f,
+                    },
+                    PUI_CHILDREN(
+                        pui_paragraph(
+                            &arena, "Overlay dialog: captures focus and presses while open.", font),
+                        pui_button(&arena, 0, dialog_ok, NULL,
+                            pui_padding_all(&arena, 4.0f, pui_text(&arena, "OK", font))))))));
 }
 
 static int update(void* userdata)
@@ -197,38 +301,66 @@ static int update(void* userdata)
 
     PDButtons current, pushed, released;
     pd->system->getButtonState(&current, &pushed, &released);
-    if (pushed & kButtonRight)
-        page = 1;
-    if (pushed & kButtonLeft)
-        page = 0;
+
+    ticks += 1.0f;
+
+    if (pushed & kButtonB)
+        dialog_open = !dialog_open;
+
+    // Hold-to-repeat on up/down, like the Playdate keyboard.
+    static PuiRepeat rep_up, rep_down;
+    int up_steps = pui_repeat_step(&rep_up, (current & kButtonUp) != 0);
+    int down_steps = pui_repeat_step(&rep_down, (current & kButtonDown) != 0);
+
     int selection_moved = 0;
-    if (page == 0) {
-        int prev = selected;
-        if (pushed & kButtonDown)
-            selected++;
-        if (pushed & kButtonUp)
-            selected--;
-        if (selected < 0)
-            selected = 0;
-        if (selected >= LIST_ITEMS)
-            selected = LIST_ITEMS - 1;
-        selection_moved = (selected != prev);
-        scroll += pd->system->getCrankChange();
-    } else {
-        gscroll += pd->system->getCrankChange();
+    if (!dialog_open) {
+        if ((pushed & kButtonRight) && page < 2)
+            page++;
+        if ((pushed & kButtonLeft) && page > 0)
+            page--;
+        if (page == 0) {
+            int prev = selected;
+            selected += down_steps - up_steps;
+            if (selected < 0)
+                selected = 0;
+            if (selected >= LIST_ITEMS)
+                selected = LIST_ITEMS - 1;
+            selection_moved = (selected != prev);
+            scroll += pd->system->getCrankChange();
+        } else if (page == 1) {
+            gscroll += pd->system->getCrankChange();
+        } else {
+            focus_idx = (focus_idx + focus_count + down_steps - up_steps) % focus_count;
+            bscroll += pd->system->getCrankChange();
+        }
     }
+
+    // Mini pager eases toward a target page that advances every ~1.5s.
+    float pager_target = (float)(((int)(ticks / 75.0f)) % 3);
+    pager_pos += (pager_target - pager_pos) * 0.15f;
 
     pd->graphics->clear(kColorWhite);
     pui_arena_reset(&arena);
 
     PuiWidget* list = NULL;
     PuiWidget* grid = NULL;
-    PuiWidget* root =
-        pui_padding_all(&arena, 8.0f,
-            pui_indexed_stack(&arena, page, PUI_ALIGNMENT_TOP_LEFT,
-                PUI_CHILDREN(
-                    build_page_list(pd, &list),
-                    build_page_extras(&grid))));
+    PuiWidget* blist = NULL;
+    PuiWidget* body = pui_padding_all(&arena, 8.0f,
+        pui_indexed_stack(&arena, page, PUI_ALIGNMENT_TOP_LEFT,
+            PUI_CHILDREN(
+                build_page_list(pd, &list), build_page_extras(&grid), build_page_new(&blist))));
+    PuiWidget* root = pui_overlay(
+        &arena, body, build_dialog(), PUI_ALIGNMENT_CENTER, (LCDColor)(uintptr_t)scrim_pattern, 1);
+
+    // Focus traversal: the dialog captures focus while open; page 3 uses
+    // d-pad traversal; pages 1-2 manage their own focus flags.
+    if (dialog_open) {
+        pui_focus_apply(root, 0);
+    } else if (page == 2) {
+        focus_count = pui_focus_apply(root, focus_idx);
+        if (focus_count < 1)
+            focus_count = 1;
+    }
 
     pui_render_frame(root, pd);
     pui_dispatch_press(root, pushed);
@@ -247,6 +379,10 @@ static int update(void* userdata)
     if (grid != NULL) {
         float max = pui_grid_view_max_scroll(grid);
         gscroll = (gscroll < 0.0f) ? 0.0f : (gscroll > max) ? max : gscroll;
+    }
+    if (blist != NULL) {
+        float max = pui_list_view_builder_max_scroll(blist);
+        bscroll = (bscroll < 0.0f) ? 0.0f : (bscroll > max) ? max : bscroll;
     }
 
     return 1;
@@ -268,6 +404,12 @@ int eventHandler(PlaydateAPI* pd, PDSystemEvent event, uint32_t arg)
         icon = pd->graphics->newBitmap(16, 16, kColorBlack);
         pd->graphics->pushContext(icon);
         pd->graphics->fillEllipse(2, 2, 12, 12, 0.0f, 360.0f, kColorWhite);
+        pd->graphics->popContext();
+
+        // 9-patch source: white panel, 2px rounded border, 5px slices.
+        panel = pd->graphics->newBitmap(16, 16, kColorWhite);
+        pd->graphics->pushContext(panel);
+        pd->graphics->drawRoundRect(0, 0, 16, 16, 4, 2, kColorBlack);
         pd->graphics->popContext();
 
         pui_init(pd);
