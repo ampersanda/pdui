@@ -68,8 +68,7 @@ PuiConstraints pui_constraints_loose(float max_width, float max_height);
 PuiSize pui_constraints_constrain(PuiConstraints c, PuiSize size);
 
 static inline PuiConstraints pui_constraints(
-    float min_width, float max_width, float min_height, float max_height)
-{
+    float min_width, float max_width, float min_height, float max_height) {
     return (PuiConstraints){ min_width, max_width, min_height, max_height };
 }
 
@@ -80,13 +79,11 @@ typedef struct {
     float bottom;
 } PuiEdgeInsets;
 
-static inline PuiEdgeInsets pui_edge_insets_all(float value)
-{
+static inline PuiEdgeInsets pui_edge_insets_all(float value) {
     return (PuiEdgeInsets){ value, value, value, value };
 }
 
-static inline PuiEdgeInsets pui_edge_insets_symmetric(float horizontal, float vertical)
-{
+static inline PuiEdgeInsets pui_edge_insets_symmetric(float horizontal, float vertical) {
     return (PuiEdgeInsets){ horizontal, vertical, horizontal, vertical };
 }
 

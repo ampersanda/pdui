@@ -8,8 +8,7 @@
 // ---------------------------------------------------------------------------
 
 PuiWidget* pui_button(
-    PuiArena* arena, int focused, PuiOnPress on_press, void* userdata, PuiWidget* child)
-{
+    PuiArena* arena, int focused, PuiOnPress on_press, void* userdata, PuiWidget* child) {
     PuiWidget* w = pui_widget_alloc(arena, PUI_WIDGET_BUTTON, child);
     if (w == NULL)
         return NULL;
@@ -19,8 +18,7 @@ PuiWidget* pui_button(
     return w;
 }
 
-void pui_paint_button(const PuiWidget* widget, PlaydateAPI* pd, float x, float y)
-{
+void pui_paint_button(const PuiWidget* widget, PlaydateAPI* pd, float x, float y) {
     if (widget->as.button.focused)
         pd->graphics->drawRoundRect((int)x, (int)y, (int)(widget->size.width + 0.5f),
             (int)(widget->size.height + 0.5f), 3, 2, kColorBlack);
@@ -31,8 +29,8 @@ void pui_paint_button(const PuiWidget* widget, PlaydateAPI* pd, float x, float y
 // ---------------------------------------------------------------------------
 
 // Shared checkbox/radio glyph: 12x12 outline, 6x6 fill when on.
-static PuiWidget* pui_toggle_glyph(PuiArena* arena, int on, float outer_radius, float inner_radius)
-{
+static PuiWidget* pui_toggle_glyph(
+    PuiArena* arena, int on, float outer_radius, float inner_radius) {
     PuiWidget* fill = NULL;
     if (on)
         fill = pui_center(arena,
@@ -48,8 +46,7 @@ static PuiWidget* pui_toggle_glyph(PuiArena* arena, int on, float outer_radius, 
 }
 
 static PuiWidget* pui_toggle(PuiArena* arena, int on, int focused, PuiOnPress on_press,
-    void* userdata, PuiWidget* label, float outer_radius, float inner_radius)
-{
+    void* userdata, PuiWidget* label, float outer_radius, float inner_radius) {
     return pui_button(arena, focused, on_press, userdata,
         pui_padding_all(arena, 3.0f,
             pui_row(arena,
@@ -62,14 +59,12 @@ static PuiWidget* pui_toggle(PuiArena* arena, int on, int focused, PuiOnPress on
 }
 
 PuiWidget* pui_checkbox(PuiArena* arena, int checked, int focused, PuiOnPress on_toggle,
-    void* userdata, PuiWidget* label)
-{
+    void* userdata, PuiWidget* label) {
     return pui_toggle(arena, checked, focused, on_toggle, userdata, label, 2.0f, 0.0f);
 }
 
 PuiWidget* pui_radio(PuiArena* arena, int selected, int focused, PuiOnPress on_select,
-    void* userdata, PuiWidget* label)
-{
+    void* userdata, PuiWidget* label) {
     return pui_toggle(arena, selected, focused, on_select, userdata, label, 6.0f, 3.0f);
 }
 
@@ -77,8 +72,7 @@ PuiWidget* pui_radio(PuiArena* arena, int selected, int focused, PuiOnPress on_s
 // Press dispatch
 // ---------------------------------------------------------------------------
 
-int pui_dispatch_press(const PuiWidget* root, PDButtons pushed)
-{
+int pui_dispatch_press(const PuiWidget* root, PDButtons pushed) {
     if (root == NULL || (pushed & kButtonA) == 0)
         return 0;
     if (root->kind == PUI_WIDGET_BUTTON && root->as.button.focused
@@ -150,8 +144,7 @@ int pui_dispatch_press(const PuiWidget* root, PDButtons pushed)
 // Focus traversal
 // ---------------------------------------------------------------------------
 
-static void pui_focus_walk(PuiWidget* w, int target, int* counter)
-{
+static void pui_focus_walk(PuiWidget* w, int target, int* counter) {
     if (w == NULL)
         return;
     switch (w->kind) {
@@ -207,8 +200,7 @@ static void pui_focus_walk(PuiWidget* w, int target, int* counter)
     }
 }
 
-int pui_focus_apply(PuiWidget* root, int index)
-{
+int pui_focus_apply(PuiWidget* root, int index) {
     int count = 0;
     pui_focus_walk(root, index, &count);
     return count;
@@ -218,8 +210,7 @@ int pui_focus_apply(PuiWidget* root, int index)
 // D-pad key repeat
 // ---------------------------------------------------------------------------
 
-int pui_repeat_step(PuiRepeat* r, int held)
-{
+int pui_repeat_step(PuiRepeat* r, int held) {
     if (!held) {
         r->frames = 0;
         return 0;

@@ -7,8 +7,7 @@
 // Constructors
 // ---------------------------------------------------------------------------
 
-PuiWidget* pui_align(PuiArena* arena, PuiAlignment alignment, PuiWidget* child)
-{
+PuiWidget* pui_align(PuiArena* arena, PuiAlignment alignment, PuiWidget* child) {
     PuiWidget* w = pui_widget_alloc(arena, PUI_WIDGET_ALIGN, child);
     if (w == NULL)
         return NULL;
@@ -16,13 +15,12 @@ PuiWidget* pui_align(PuiArena* arena, PuiAlignment alignment, PuiWidget* child)
     return w;
 }
 
-PuiWidget* pui_center(PuiArena* arena, PuiWidget* child)
-{
+PuiWidget* pui_center(PuiArena* arena, PuiWidget* child) {
     return pui_align(arena, PUI_ALIGNMENT_CENTER, child);
 }
 
-PuiWidget* pui_stack(PuiArena* arena, PuiAlignment alignment, PuiWidget* const* children, int count)
-{
+PuiWidget* pui_stack(
+    PuiArena* arena, PuiAlignment alignment, PuiWidget* const* children, int count) {
     PuiWidget* w = pui_widget_alloc(arena, PUI_WIDGET_STACK, NULL);
     if (w == NULL)
         return NULL;
@@ -35,8 +33,7 @@ PuiWidget* pui_stack(PuiArena* arena, PuiAlignment alignment, PuiWidget* const* 
 }
 
 PuiWidget* pui_positioned(
-    PuiArena* arena, float left, float top, float right, float bottom, PuiWidget* child)
-{
+    PuiArena* arena, float left, float top, float right, float bottom, PuiWidget* child) {
     PuiWidget* w = pui_widget_alloc(arena, PUI_WIDGET_POSITIONED, child);
     if (w == NULL)
         return NULL;
@@ -47,14 +44,12 @@ PuiWidget* pui_positioned(
     return w;
 }
 
-PuiWidget* pui_positioned_fill(PuiArena* arena, PuiWidget* child)
-{
+PuiWidget* pui_positioned_fill(PuiArena* arena, PuiWidget* child) {
     return pui_positioned(arena, 0.0f, 0.0f, 0.0f, 0.0f, child);
 }
 
 PuiWidget* pui_indexed_stack(
-    PuiArena* arena, int index, PuiAlignment alignment, PuiWidget* const* children, int count)
-{
+    PuiArena* arena, int index, PuiAlignment alignment, PuiWidget* const* children, int count) {
     PuiWidget* w = pui_widget_alloc(arena, PUI_WIDGET_INDEXED_STACK, NULL);
     if (w == NULL)
         return NULL;
@@ -67,8 +62,7 @@ PuiWidget* pui_indexed_stack(
     return w;
 }
 
-PuiWidget* pui_page_view(PuiArena* arena, float position, PuiWidget* const* children, int count)
-{
+PuiWidget* pui_page_view(PuiArena* arena, float position, PuiWidget* const* children, int count) {
     PuiWidget* w = pui_widget_alloc(arena, PUI_WIDGET_PAGE_VIEW, NULL);
     if (w == NULL)
         return NULL;
@@ -81,8 +75,7 @@ PuiWidget* pui_page_view(PuiArena* arena, float position, PuiWidget* const* chil
 }
 
 // Index of the page nearest to the current position (press/focus target).
-int pui_page_view_nearest(const PuiWidget* w)
-{
+int pui_page_view_nearest(const PuiWidget* w) {
     int idx = (int)(w->as.page_view.position + 0.5f);
     if (idx < 0)
         idx = 0;
@@ -92,8 +85,7 @@ int pui_page_view_nearest(const PuiWidget* w)
 }
 
 PuiWidget* pui_overlay(PuiArena* arena, PuiWidget* body, PuiWidget* dialog, PuiAlignment alignment,
-    LCDColor scrim, int has_scrim)
-{
+    LCDColor scrim, int has_scrim) {
     PuiWidget* w = pui_widget_alloc(arena, PUI_WIDGET_OVERLAY, body);
     if (w == NULL)
         return NULL;
@@ -108,8 +100,7 @@ PuiWidget* pui_overlay(PuiArena* arena, PuiWidget* body, PuiWidget* dialog, PuiA
 // Layout
 // ---------------------------------------------------------------------------
 
-void pui_layout_align(PuiWidget* widget, PuiConstraints constraints)
-{
+void pui_layout_align(PuiWidget* widget, PuiConstraints constraints) {
     float own_w = (constraints.max_width < PUI_INFINITY) ? constraints.max_width : 0.0f;
     float own_h = (constraints.max_height < PUI_INFINITY) ? constraints.max_height : 0.0f;
     if (widget->child != NULL) {
@@ -128,8 +119,7 @@ void pui_layout_align(PuiWidget* widget, PuiConstraints constraints)
     }
 }
 
-void pui_layout_stack(PuiWidget* widget, PuiConstraints c)
-{
+void pui_layout_stack(PuiWidget* widget, PuiConstraints c) {
     PuiWidget** children = widget->as.stack.children;
     int n = widget->as.stack.count;
     PuiAlignment al = widget->as.stack.alignment;
@@ -195,8 +185,7 @@ void pui_layout_stack(PuiWidget* widget, PuiConstraints c)
     }
 }
 
-void pui_layout_indexed_stack(PuiWidget* widget, PuiConstraints constraints)
-{
+void pui_layout_indexed_stack(PuiWidget* widget, PuiConstraints constraints) {
     // Same sizing as Stack's non-positioned pass: loose children, biggest
     // wins, all placed by alignment (only `index` paints).
     PuiWidget** children = widget->as.indexed_stack.children;
@@ -219,8 +208,7 @@ void pui_layout_indexed_stack(PuiWidget* widget, PuiConstraints constraints)
     }
 }
 
-void pui_layout_page_view(PuiWidget* widget, PuiConstraints constraints)
-{
+void pui_layout_page_view(PuiWidget* widget, PuiConstraints constraints) {
     float W = (constraints.max_width < PUI_INFINITY) ? constraints.max_width : 0.0f;
     float H = (constraints.max_height < PUI_INFINITY) ? constraints.max_height : 0.0f;
     PuiConstraints cc = pui_constraints_tight(W, H);
@@ -233,8 +221,7 @@ void pui_layout_page_view(PuiWidget* widget, PuiConstraints constraints)
     widget->size = pui_constraints_constrain(constraints, (PuiSize){ W, H });
 }
 
-void pui_layout_overlay(PuiWidget* widget, PuiConstraints constraints)
-{
+void pui_layout_overlay(PuiWidget* widget, PuiConstraints constraints) {
     PuiSize body_size = { constraints.min_width, constraints.min_height };
     if (widget->child != NULL) {
         body_size = pui_layout(widget->child, constraints);
@@ -258,16 +245,14 @@ void pui_layout_overlay(PuiWidget* widget, PuiConstraints constraints)
 // Paint
 // ---------------------------------------------------------------------------
 
-void pui_paint_stack(const PuiWidget* widget, PlaydateAPI* pd, float x, float y)
-{
+void pui_paint_stack(const PuiWidget* widget, PlaydateAPI* pd, float x, float y) {
     for (int i = 0; i < widget->as.stack.count; i++) {
         const PuiWidget* ch = widget->as.stack.children[i];
         pui_paint(ch, pd, x + ch->rel_x, y + ch->rel_y);
     }
 }
 
-void pui_paint_indexed_stack(const PuiWidget* widget, PlaydateAPI* pd, float x, float y)
-{
+void pui_paint_indexed_stack(const PuiWidget* widget, PlaydateAPI* pd, float x, float y) {
     int idx = widget->as.indexed_stack.index;
     if (idx >= 0 && idx < widget->as.indexed_stack.count) {
         const PuiWidget* ch = widget->as.indexed_stack.children[idx];
@@ -275,8 +260,7 @@ void pui_paint_indexed_stack(const PuiWidget* widget, PlaydateAPI* pd, float x, 
     }
 }
 
-void pui_paint_page_view(const PuiWidget* widget, PlaydateAPI* pd, float x, float y)
-{
+void pui_paint_page_view(const PuiWidget* widget, PlaydateAPI* pd, float x, float y) {
     float W = widget->size.width;
     pui_push_clip(pd, (PuiRect){ x, y, W, widget->size.height });
     for (int i = 0; i < widget->as.page_view.count; i++) {
@@ -288,8 +272,7 @@ void pui_paint_page_view(const PuiWidget* widget, PlaydateAPI* pd, float x, floa
     pui_pop_clip(pd);
 }
 
-void pui_paint_overlay(const PuiWidget* widget, PlaydateAPI* pd, float x, float y)
-{
+void pui_paint_overlay(const PuiWidget* widget, PlaydateAPI* pd, float x, float y) {
     if (widget->child != NULL)
         pui_paint(widget->child, pd, x, y);
     const PuiWidget* dialog = widget->as.overlay.dialog;

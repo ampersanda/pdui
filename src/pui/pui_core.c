@@ -6,8 +6,7 @@
 PlaydateAPI* pui_pd;
 LCDFont* pui_ambient_font;
 
-void pui_init(PlaydateAPI* pd)
-{
+void pui_init(PlaydateAPI* pd) {
     pui_pd = pd;
 }
 
@@ -15,8 +14,7 @@ void pui_init(PlaydateAPI* pd)
 // Geometry
 // ---------------------------------------------------------------------------
 
-PuiConstraints pui_constraints_tight(float width, float height)
-{
+PuiConstraints pui_constraints_tight(float width, float height) {
     return (PuiConstraints){
         .min_width = width,
         .max_width = width,
@@ -25,8 +23,7 @@ PuiConstraints pui_constraints_tight(float width, float height)
     };
 }
 
-PuiConstraints pui_constraints_loose(float max_width, float max_height)
-{
+PuiConstraints pui_constraints_loose(float max_width, float max_height) {
     return (PuiConstraints){
         .min_width = 0.0f,
         .max_width = max_width,
@@ -35,8 +32,7 @@ PuiConstraints pui_constraints_loose(float max_width, float max_height)
     };
 }
 
-PuiSize pui_constraints_constrain(PuiConstraints c, PuiSize size)
-{
+PuiSize pui_constraints_constrain(PuiConstraints c, PuiSize size) {
     return (PuiSize){
         .width = pui_clampf(size.width, c.min_width, c.max_width),
         .height = pui_clampf(size.height, c.min_height, c.max_height),
@@ -49,20 +45,17 @@ PuiSize pui_constraints_constrain(PuiConstraints c, PuiSize size)
 
 #define PUI_ARENA_ALIGN 8u
 
-void pui_arena_init(PuiArena* arena, void* buffer, size_t capacity)
-{
+void pui_arena_init(PuiArena* arena, void* buffer, size_t capacity) {
     arena->base = (uint8_t*)buffer;
     arena->capacity = capacity;
     arena->used = 0;
 }
 
-void pui_arena_reset(PuiArena* arena)
-{
+void pui_arena_reset(PuiArena* arena) {
     arena->used = 0;
 }
 
-void* pui_arena_alloc(PuiArena* arena, size_t size)
-{
+void* pui_arena_alloc(PuiArena* arena, size_t size) {
     size_t offset = (arena->used + (PUI_ARENA_ALIGN - 1)) & ~(size_t)(PUI_ARENA_ALIGN - 1);
     if (size > arena->capacity - offset || offset > arena->capacity)
         return NULL;
@@ -83,13 +76,11 @@ void* pui_arena_alloc(PuiArena* arena, size_t size)
 static PuiRect pui_clip_stack[PUI_CLIP_MAX];
 static int pui_clip_depth;
 
-void pui_reset_clip(void)
-{
+void pui_reset_clip(void) {
     pui_clip_depth = 0;
 }
 
-void pui_push_clip(PlaydateAPI* pd, PuiRect r)
-{
+void pui_push_clip(PlaydateAPI* pd, PuiRect r) {
     if (pui_clip_depth > 0) {
         PuiRect top = pui_clip_stack[pui_clip_depth - 1];
         float x0 = (r.x > top.x) ? r.x : top.x;
@@ -110,8 +101,7 @@ void pui_push_clip(PlaydateAPI* pd, PuiRect r)
     pd->graphics->setClipRect((int)r.x, (int)r.y, (int)(r.width + 0.5f), (int)(r.height + 0.5f));
 }
 
-void pui_pop_clip(PlaydateAPI* pd)
-{
+void pui_pop_clip(PlaydateAPI* pd) {
     if (pui_clip_depth > 0)
         pui_clip_depth--;
     if (pui_clip_depth > 0 && pui_clip_depth <= PUI_CLIP_MAX) {
@@ -127,8 +117,7 @@ void pui_pop_clip(PlaydateAPI* pd)
 // Widget allocation
 // ---------------------------------------------------------------------------
 
-PuiWidget* pui_widget_alloc(PuiArena* arena, PuiWidgetKind kind, PuiWidget* child)
-{
+PuiWidget* pui_widget_alloc(PuiArena* arena, PuiWidgetKind kind, PuiWidget* child) {
     PuiWidget* w = pui_arena_alloc(arena, sizeof(PuiWidget));
     if (w == NULL)
         return NULL;
@@ -143,8 +132,7 @@ PuiWidget* pui_widget_alloc(PuiArena* arena, PuiWidgetKind kind, PuiWidget* chil
 // Copies the caller's (typically stack-temporary) child list into the arena,
 // dropping NULL entries. Returns the surviving count; *out is NULL only when
 // the arena is exhausted (count 0 yields an empty, valid widget).
-int pui_copy_children(PuiArena* arena, PuiWidget* const* children, int count, PuiWidget*** out)
-{
+int pui_copy_children(PuiArena* arena, PuiWidget* const* children, int count, PuiWidget*** out) {
     int kept = 0;
     for (int i = 0; i < count; i++) {
         if (children[i] != NULL)
@@ -166,8 +154,7 @@ int pui_copy_children(PuiArena* arena, PuiWidget* const* children, int count, Pu
 }
 
 // Shared layout shape: size to the child, or to the smallest allowed size.
-void pui_layout_child_or_min(PuiWidget* w, PuiConstraints c)
-{
+void pui_layout_child_or_min(PuiWidget* w, PuiConstraints c) {
     if (w->child != NULL)
         w->size = pui_layout(w->child, c);
     else
@@ -178,8 +165,7 @@ void pui_layout_child_or_min(PuiWidget* w, PuiConstraints c)
 // Layout dispatch: constraints down, sizes up
 // ---------------------------------------------------------------------------
 
-PuiSize pui_layout(PuiWidget* widget, PuiConstraints constraints)
-{
+PuiSize pui_layout(PuiWidget* widget, PuiConstraints constraints) {
     switch (widget->kind) {
     case PUI_WIDGET_SIZED_BOX:
         pui_layout_sized_box(widget, constraints);
@@ -261,8 +247,7 @@ PuiSize pui_layout(PuiWidget* widget, PuiConstraints constraints)
 // Paint dispatch
 // ---------------------------------------------------------------------------
 
-void pui_paint(const PuiWidget* widget, PlaydateAPI* pd, float x, float y)
-{
+void pui_paint(const PuiWidget* widget, PlaydateAPI* pd, float x, float y) {
     switch (widget->kind) {
     // Kinds that draw something, then let the generic child paint below run.
     case PUI_WIDGET_COLORED_BOX:
@@ -337,8 +322,7 @@ void pui_paint(const PuiWidget* widget, PlaydateAPI* pd, float x, float y)
 // Frame driver
 // ---------------------------------------------------------------------------
 
-void pui_render_frame(PuiWidget* root, PlaydateAPI* pd)
-{
+void pui_render_frame(PuiWidget* root, PlaydateAPI* pd) {
     pui_pd = pd;
     pui_reset_clip();
     pd->graphics->clearClipRect();

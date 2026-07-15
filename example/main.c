@@ -58,46 +58,39 @@ static LCDPattern scrim_pattern = {
     0xFF, // opaque mask
 };
 
-static void item_pressed(void* userdata)
-{
+static void item_pressed(void* userdata) {
     snprintf(status, sizeof(status), "pressed item %02d", (int)(uintptr_t)userdata + 1);
 }
 
-static void counter_pressed(void* userdata)
-{
+static void counter_pressed(void* userdata) {
     (void)userdata;
     presses++;
     snprintf(counter_label, sizeof(counter_label), "A: %d presses", presses);
 }
 
 // LayoutBuilder callback: shows the constraints it was given.
-static PuiWidget* build_constraints_label(PuiArena* a, PuiConstraints c, void* userdata)
-{
+static PuiWidget* build_constraints_label(PuiArena* a, PuiConstraints c, void* userdata) {
     (void)userdata;
     snprintf(builder_label, sizeof(builder_label), "LayoutBuilder: max w %d", (int)c.max_width);
     return pui_text(a, builder_label, NULL); // NULL font -> DefaultTextStyle
 }
 
-static void chk_toggled(void* userdata)
-{
+static void chk_toggled(void* userdata) {
     (void)userdata;
     chk = !chk;
 }
 
-static void radio_selected(void* userdata)
-{
+static void radio_selected(void* userdata) {
     radio_sel = (int)(uintptr_t)userdata;
 }
 
-static void dialog_ok(void* userdata)
-{
+static void dialog_ok(void* userdata) {
     (void)userdata;
     dialog_open = 0;
 }
 
 // pui_list_view_builder item: label built into the frame arena.
-static PuiWidget* build_list_item(PuiArena* a, int index, void* userdata)
-{
+static PuiWidget* build_list_item(PuiArena* a, int index, void* userdata) {
     (void)userdata;
     char* label = pui_arena_alloc(a, 16);
     if (label == NULL)
@@ -106,8 +99,7 @@ static PuiWidget* build_list_item(PuiArena* a, int index, void* userdata)
     return pui_padding(a, (PuiEdgeInsets){ .left = 4.0f, .top = 1.0f }, pui_text(a, label, font));
 }
 
-static PuiWidget* build_page_list(PlaydateAPI* pd, PuiWidget** list_out)
-{
+static PuiWidget* build_page_list(PlaydateAPI* pd, PuiWidget** list_out) {
     // Flex factors: 1-share Expanded, fixed 60px, loose Flexible, 2-share.
     PuiWidget* flex_row = pui_sized_box(&arena, PUI_UNSET, 22.0f,
         pui_row(&arena,
@@ -181,8 +173,7 @@ static PuiWidget* build_page_list(PlaydateAPI* pd, PuiWidget** list_out)
             pui_expanded(&arena, 1, list)));
 }
 
-static PuiWidget* build_page_extras(PuiWidget** grid_out)
-{
+static PuiWidget* build_page_extras(PuiWidget** grid_out) {
     // GridView cells: bordered boxes with centered labels.
     static const char* cell_labels[9] = { "a", "b", "c", "d", "e", "f", "g", "h", "i" };
     PuiWidget* cells[9];
@@ -233,8 +224,7 @@ static PuiWidget* build_page_extras(PuiWidget** grid_out)
                 pui_expanded(&arena, 1, pui_clip_rect(&arena, grid)))));
 }
 
-static PuiWidget* build_page_new(PuiWidget** builder_list_out)
-{
+static PuiWidget* build_page_new(PuiWidget** builder_list_out) {
     // NinePatch panel around a wrapped Paragraph.
     PuiWidget* np = pui_nine_patch(&arena, panel, pui_edge_insets_all(5.0f),
         pui_paragraph(
@@ -275,8 +265,7 @@ static PuiWidget* build_page_new(PuiWidget** builder_list_out)
                 np, controls, pager, pui_expanded(&arena, 1, blist))));
 }
 
-static PuiWidget* build_dialog(void)
-{
+static PuiWidget* build_dialog(void) {
     if (!dialog_open)
         return NULL;
     return pui_sized_box(&arena, 240.0f, PUI_UNSET,
@@ -295,8 +284,7 @@ static PuiWidget* build_dialog(void)
                             pui_padding_all(&arena, 4.0f, pui_text(&arena, "OK", font))))))));
 }
 
-static int update(void* userdata)
-{
+static int update(void* userdata) {
     PlaydateAPI* pd = userdata;
 
     PDButtons current, pushed, released;
@@ -391,8 +379,7 @@ static int update(void* userdata)
 #ifdef _WINDLL
 __declspec(dllexport)
 #endif
-int eventHandler(PlaydateAPI* pd, PDSystemEvent event, uint32_t arg)
-{
+int eventHandler(PlaydateAPI* pd, PDSystemEvent event, uint32_t arg) {
     (void)arg;
 
     if (event == kEventInit) {

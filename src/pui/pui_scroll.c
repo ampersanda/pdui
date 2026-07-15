@@ -7,8 +7,7 @@
 // ---------------------------------------------------------------------------
 
 // Built-in bar: 4px gutter at the trailing edge, 1px frame, 2px thumb.
-static void pui_scrollbar_builtin(PlaydateAPI* pd, PuiRect track, PuiRect thumb, void* userdata)
-{
+static void pui_scrollbar_builtin(PlaydateAPI* pd, PuiRect track, PuiRect thumb, void* userdata) {
     (void)userdata;
     pd->graphics->fillRect((int)track.x, (int)track.y, (int)(track.width + 0.5f),
         (int)(track.height + 0.5f), kColorWhite);
@@ -19,8 +18,7 @@ static void pui_scrollbar_builtin(PlaydateAPI* pd, PuiRect track, PuiRect thumb,
 }
 
 void pui_draw_scrollbar(PlaydateAPI* pd, PuiAxis axis, float x, float y, PuiSize size, float offset,
-    float content, PuiScrollbarMode mode, PuiScrollbarDraw draw, void* userdata)
-{
+    float content, PuiScrollbarMode mode, PuiScrollbarDraw draw, void* userdata) {
     if (mode == PUI_SCROLLBAR_HIDDEN)
         return;
     float viewport = (axis == PUI_AXIS_VERTICAL) ? size.height : size.width;
@@ -48,8 +46,7 @@ void pui_draw_scrollbar(PlaydateAPI* pd, PuiAxis axis, float x, float y, PuiSize
 }
 
 // Smallest offset change that reveals [item_start, item_end) in `viewport`.
-float pui_reveal(float offset, float viewport, float item_start, float item_end, float max_scroll)
-{
+float pui_reveal(float offset, float viewport, float item_start, float item_end, float max_scroll) {
     if (item_start < offset)
         offset = item_start;
     else if (item_end > offset + viewport)
@@ -62,8 +59,7 @@ float pui_reveal(float offset, float viewport, float item_start, float item_end,
 // ---------------------------------------------------------------------------
 
 PuiWidget* pui_list_view(
-    PuiArena* arena, PuiListViewStyle style, float offset, PuiWidget* const* children, int count)
-{
+    PuiArena* arena, PuiListViewStyle style, float offset, PuiWidget* const* children, int count) {
     PuiWidget* w = pui_widget_alloc(arena, PUI_WIDGET_LIST_VIEW, NULL);
     if (w == NULL)
         return NULL;
@@ -77,8 +73,7 @@ PuiWidget* pui_list_view(
     return w;
 }
 
-float pui_list_view_max_scroll(const PuiWidget* list_view)
-{
+float pui_list_view_max_scroll(const PuiWidget* list_view) {
     if (list_view == NULL || list_view->kind != PUI_WIDGET_LIST_VIEW)
         return 0.0f;
     float viewport = (list_view->as.list_view.style.axis == PUI_AXIS_VERTICAL)
@@ -88,8 +83,7 @@ float pui_list_view_max_scroll(const PuiWidget* list_view)
     return (max > 0.0f) ? max : 0.0f;
 }
 
-float pui_list_view_reveal_offset(const PuiWidget* list_view, int index)
-{
+float pui_list_view_reveal_offset(const PuiWidget* list_view, int index) {
     if (list_view == NULL || list_view->kind != PUI_WIDGET_LIST_VIEW)
         return 0.0f;
     int n = list_view->as.list_view.count;
@@ -108,8 +102,7 @@ float pui_list_view_reveal_offset(const PuiWidget* list_view, int index)
     return pui_reveal(offset, viewport, start, start + extent, pui_list_view_max_scroll(list_view));
 }
 
-void pui_layout_list_view(PuiWidget* widget, PuiConstraints constraints)
-{
+void pui_layout_list_view(PuiWidget* widget, PuiConstraints constraints) {
     // Items: tight cross axis (viewport extent), unbounded main axis.
     PuiWidget** children = widget->as.list_view.children;
     int n = widget->as.list_view.count;
@@ -150,8 +143,7 @@ void pui_layout_list_view(PuiWidget* widget, PuiConstraints constraints)
         vertical ? (PuiSize){ own_cross, own_main } : (PuiSize){ own_main, own_cross });
 }
 
-void pui_paint_list_view(const PuiWidget* widget, PlaydateAPI* pd, float x, float y)
-{
+void pui_paint_list_view(const PuiWidget* widget, PlaydateAPI* pd, float x, float y) {
     // Clip to the viewport, cull items entirely outside it, then draw the
     // scrollbar on top.
     int vertical = (widget->as.list_view.style.axis == PUI_AXIS_VERTICAL);
@@ -177,8 +169,7 @@ void pui_paint_list_view(const PuiWidget* widget, PlaydateAPI* pd, float x, floa
 // ---------------------------------------------------------------------------
 
 PuiWidget* pui_grid_view(
-    PuiArena* arena, PuiGridViewStyle style, float offset, PuiWidget* const* children, int count)
-{
+    PuiArena* arena, PuiGridViewStyle style, float offset, PuiWidget* const* children, int count) {
     PuiWidget* w = pui_widget_alloc(arena, PUI_WIDGET_GRID_VIEW, NULL);
     if (w == NULL)
         return NULL;
@@ -192,16 +183,14 @@ PuiWidget* pui_grid_view(
     return w;
 }
 
-float pui_grid_view_max_scroll(const PuiWidget* grid_view)
-{
+float pui_grid_view_max_scroll(const PuiWidget* grid_view) {
     if (grid_view == NULL || grid_view->kind != PUI_WIDGET_GRID_VIEW)
         return 0.0f;
     float max = grid_view->as.grid_view.content_main - grid_view->size.height;
     return (max > 0.0f) ? max : 0.0f;
 }
 
-float pui_grid_view_reveal_offset(const PuiWidget* grid_view, int index)
-{
+float pui_grid_view_reveal_offset(const PuiWidget* grid_view, int index) {
     if (grid_view == NULL || grid_view->kind != PUI_WIDGET_GRID_VIEW)
         return 0.0f;
     int n = grid_view->as.grid_view.count;
@@ -218,8 +207,7 @@ float pui_grid_view_reveal_offset(const PuiWidget* grid_view, int index)
         pui_grid_view_max_scroll(grid_view));
 }
 
-void pui_layout_grid_view(PuiWidget* widget, PuiConstraints constraints)
-{
+void pui_layout_grid_view(PuiWidget* widget, PuiConstraints constraints) {
     PuiWidget** children = widget->as.grid_view.children;
     int n = widget->as.grid_view.count;
     PuiGridViewStyle st = widget->as.grid_view.style;
@@ -245,8 +233,7 @@ void pui_layout_grid_view(PuiWidget* widget, PuiConstraints constraints)
     widget->size = pui_constraints_constrain(constraints, (PuiSize){ vw, own_h });
 }
 
-void pui_paint_grid_view(const PuiWidget* widget, PlaydateAPI* pd, float x, float y)
-{
+void pui_paint_grid_view(const PuiWidget* widget, PlaydateAPI* pd, float x, float y) {
     float h = widget->size.height;
     pui_push_clip(pd, (PuiRect){ x, y, widget->size.width, h });
     for (int i = 0; i < widget->as.grid_view.count; i++) {
@@ -266,8 +253,7 @@ void pui_paint_grid_view(const PuiWidget* widget, PlaydateAPI* pd, float x, floa
 // ---------------------------------------------------------------------------
 
 PuiWidget* pui_list_view_builder(PuiArena* arena, PuiListViewStyle style, float item_extent,
-    int item_count, float offset, PuiItemBuilder builder, void* userdata)
-{
+    int item_count, float offset, PuiItemBuilder builder, void* userdata) {
     PuiWidget* w = pui_widget_alloc(arena, PUI_WIDGET_LIST_VIEW_BUILDER, NULL);
     if (w == NULL)
         return NULL;
@@ -285,8 +271,7 @@ PuiWidget* pui_list_view_builder(PuiArena* arena, PuiListViewStyle style, float 
     return w;
 }
 
-float pui_list_view_builder_max_scroll(const PuiWidget* lvb)
-{
+float pui_list_view_builder_max_scroll(const PuiWidget* lvb) {
     if (lvb == NULL || lvb->kind != PUI_WIDGET_LIST_VIEW_BUILDER)
         return 0.0f;
     float viewport = (lvb->as.list_view_builder.style.axis == PUI_AXIS_VERTICAL) ? lvb->size.height
@@ -295,8 +280,7 @@ float pui_list_view_builder_max_scroll(const PuiWidget* lvb)
     return (max > 0.0f) ? max : 0.0f;
 }
 
-float pui_list_view_builder_reveal_offset(const PuiWidget* lvb, int index)
-{
+float pui_list_view_builder_reveal_offset(const PuiWidget* lvb, int index) {
     if (lvb == NULL || lvb->kind != PUI_WIDGET_LIST_VIEW_BUILDER)
         return 0.0f;
     int n = lvb->as.list_view_builder.item_count;
@@ -314,8 +298,7 @@ float pui_list_view_builder_reveal_offset(const PuiWidget* lvb, int index)
         start + lvb->as.list_view_builder.item_extent, pui_list_view_builder_max_scroll(lvb));
 }
 
-void pui_layout_list_view_builder(PuiWidget* widget, PuiConstraints constraints)
-{
+void pui_layout_list_view_builder(PuiWidget* widget, PuiConstraints constraints) {
     int vertical = (widget->as.list_view_builder.style.axis == PUI_AXIS_VERTICAL);
     float extent = widget->as.list_view_builder.item_extent;
     float spacing = widget->as.list_view_builder.style.spacing;
@@ -370,8 +353,7 @@ void pui_layout_list_view_builder(PuiWidget* widget, PuiConstraints constraints)
     }
 }
 
-void pui_paint_list_view_builder(const PuiWidget* widget, PlaydateAPI* pd, float x, float y)
-{
+void pui_paint_list_view_builder(const PuiWidget* widget, PlaydateAPI* pd, float x, float y) {
     int vertical = (widget->as.list_view_builder.style.axis == PUI_AXIS_VERTICAL);
     float main_extent = vertical ? widget->size.height : widget->size.width;
     pui_push_clip(pd, (PuiRect){ x, y, widget->size.width, widget->size.height });

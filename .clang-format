@@ -14,7 +14,7 @@ AllowShortIfStatementsOnASingleLine: Never
 AllowShortLoopsOnASingleLine: false
 BreakBeforeBraces: Custom
 BraceWrapping:
-  AfterFunction: true       # function opening brace on its own line
+  AfterFunction: false      # opening brace stays on the declaration line
   AfterControlStatement: Never
   AfterEnum: false
   AfterStruct: false

@@ -8,8 +8,7 @@
 // Constructors
 // ---------------------------------------------------------------------------
 
-PuiWidget* pui_text(PuiArena* arena, const char* text, LCDFont* font)
-{
+PuiWidget* pui_text(PuiArena* arena, const char* text, LCDFont* font) {
     PuiWidget* w = pui_widget_alloc(arena, PUI_WIDGET_TEXT, NULL);
     if (w == NULL)
         return NULL;
@@ -20,16 +19,14 @@ PuiWidget* pui_text(PuiArena* arena, const char* text, LCDFont* font)
     return w;
 }
 
-PuiWidget* pui_paragraph(PuiArena* arena, const char* text, LCDFont* font)
-{
+PuiWidget* pui_paragraph(PuiArena* arena, const char* text, LCDFont* font) {
     PuiWidget* w = pui_text(arena, text, font);
     if (w != NULL)
         w->as.text.wrap = 1;
     return w;
 }
 
-PuiWidget* pui_marquee(PuiArena* arena, const char* text, LCDFont* font, float shift)
-{
+PuiWidget* pui_marquee(PuiArena* arena, const char* text, LCDFont* font, float shift) {
     PuiWidget* w = pui_widget_alloc(arena, PUI_WIDGET_MARQUEE, NULL);
     if (w == NULL)
         return NULL;
@@ -49,8 +46,7 @@ PuiWidget* pui_marquee(PuiArena* arena, const char* text, LCDFont* font, float s
 // ---------------------------------------------------------------------------
 
 int pui_wrap_lines(PlaydateAPI* pd, LCDFont* font, const char* text, size_t len, float max_width,
-    int draw, float x, float y, float* out_width)
-{
+    int draw, float x, float y, float* out_width) {
     float line_h = (float)pd->graphics->getFontHeight(font);
     float widest = 0.0f;
     int lines = 0;
@@ -106,8 +102,7 @@ int pui_wrap_lines(PlaydateAPI* pd, LCDFont* font, const char* text, size_t len,
 // Layout
 // ---------------------------------------------------------------------------
 
-void pui_layout_text(PuiWidget* widget, PuiConstraints constraints)
-{
+void pui_layout_text(PuiWidget* widget, PuiConstraints constraints) {
     // A NULL font resolves to the nearest DefaultTextStyle ancestor (stored
     // back so paint sees the same font).
     if (widget->as.text.font == NULL)
@@ -129,8 +124,7 @@ void pui_layout_text(PuiWidget* widget, PuiConstraints constraints)
     widget->size = pui_constraints_constrain(constraints, s);
 }
 
-void pui_layout_marquee(PuiWidget* widget, PuiConstraints constraints)
-{
+void pui_layout_marquee(PuiWidget* widget, PuiConstraints constraints) {
     // Fills the incoming width; one line tall.
     if (widget->as.marquee.font == NULL)
         widget->as.marquee.font = pui_ambient_font;
@@ -148,8 +142,7 @@ void pui_layout_marquee(PuiWidget* widget, PuiConstraints constraints)
 // Paint
 // ---------------------------------------------------------------------------
 
-void pui_paint_text(const PuiWidget* widget, PlaydateAPI* pd, float x, float y)
-{
+void pui_paint_text(const PuiWidget* widget, PlaydateAPI* pd, float x, float y) {
     if (widget->as.text.text == NULL)
         return;
     pd->graphics->setFont(widget->as.text.font);
@@ -161,8 +154,7 @@ void pui_paint_text(const PuiWidget* widget, PlaydateAPI* pd, float x, float y)
             widget->as.text.text, widget->as.text.len, kUTF8Encoding, (int)x, (int)y);
 }
 
-void pui_paint_marquee(const PuiWidget* widget, PlaydateAPI* pd, float x, float y)
-{
+void pui_paint_marquee(const PuiWidget* widget, PlaydateAPI* pd, float x, float y) {
     if (widget->as.marquee.text == NULL)
         return;
     pd->graphics->setFont(widget->as.marquee.font);

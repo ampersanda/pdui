@@ -7,8 +7,7 @@
 // ---------------------------------------------------------------------------
 
 PuiWidget* pui_flex(
-    PuiArena* arena, PuiAxis axis, PuiFlexStyle style, PuiWidget* const* children, int count)
-{
+    PuiArena* arena, PuiAxis axis, PuiFlexStyle style, PuiWidget* const* children, int count) {
     PuiWidget* w = pui_widget_alloc(arena, PUI_WIDGET_FLEX, NULL);
     if (w == NULL)
         return NULL;
@@ -21,19 +20,16 @@ PuiWidget* pui_flex(
     return w;
 }
 
-PuiWidget* pui_row(PuiArena* arena, PuiFlexStyle style, PuiWidget* const* children, int count)
-{
+PuiWidget* pui_row(PuiArena* arena, PuiFlexStyle style, PuiWidget* const* children, int count) {
     return pui_flex(arena, PUI_AXIS_HORIZONTAL, style, children, count);
 }
 
-PuiWidget* pui_column(PuiArena* arena, PuiFlexStyle style, PuiWidget* const* children, int count)
-{
+PuiWidget* pui_column(PuiArena* arena, PuiFlexStyle style, PuiWidget* const* children, int count) {
     return pui_flex(arena, PUI_AXIS_VERTICAL, style, children, count);
 }
 
 PuiWidget* pui_wrap(
-    PuiArena* arena, float spacing, float run_spacing, PuiWidget* const* children, int count)
-{
+    PuiArena* arena, float spacing, float run_spacing, PuiWidget* const* children, int count) {
     PuiWidget* w = pui_widget_alloc(arena, PUI_WIDGET_WRAP, NULL);
     if (w == NULL)
         return NULL;
@@ -46,8 +42,7 @@ PuiWidget* pui_wrap(
     return w;
 }
 
-static PuiWidget* pui_flexible_make(PuiArena* arena, int flex, int tight, PuiWidget* child)
-{
+static PuiWidget* pui_flexible_make(PuiArena* arena, int flex, int tight, PuiWidget* child) {
     PuiWidget* w = pui_widget_alloc(arena, PUI_WIDGET_FLEXIBLE, child);
     if (w == NULL)
         return NULL;
@@ -56,18 +51,15 @@ static PuiWidget* pui_flexible_make(PuiArena* arena, int flex, int tight, PuiWid
     return w;
 }
 
-PuiWidget* pui_expanded(PuiArena* arena, int flex, PuiWidget* child)
-{
+PuiWidget* pui_expanded(PuiArena* arena, int flex, PuiWidget* child) {
     return pui_flexible_make(arena, flex, 1, child);
 }
 
-PuiWidget* pui_flexible(PuiArena* arena, int flex, PuiWidget* child)
-{
+PuiWidget* pui_flexible(PuiArena* arena, int flex, PuiWidget* child) {
     return pui_flexible_make(arena, flex, 0, child);
 }
 
-PuiWidget* pui_spacer(PuiArena* arena, int flex)
-{
+PuiWidget* pui_spacer(PuiArena* arena, int flex) {
     return pui_expanded(arena, flex, NULL);
 }
 
@@ -75,8 +67,7 @@ PuiWidget* pui_spacer(PuiArena* arena, int flex)
 // Layout
 // ---------------------------------------------------------------------------
 
-void pui_layout_flex(PuiWidget* widget, PuiConstraints c)
-{
+void pui_layout_flex(PuiWidget* widget, PuiConstraints c) {
     PuiAxis axis = widget->as.flex.axis;
     PuiFlexStyle st = widget->as.flex.style;
     PuiWidget** children = widget->as.flex.children;
@@ -211,8 +202,7 @@ void pui_layout_flex(PuiWidget* widget, PuiConstraints c)
     widget->size = horizontal ? (PuiSize){ own_main, own_cross } : (PuiSize){ own_cross, own_main };
 }
 
-void pui_layout_wrap(PuiWidget* widget, PuiConstraints c)
-{
+void pui_layout_wrap(PuiWidget* widget, PuiConstraints c) {
     PuiWidget** children = widget->as.wrap.children;
     int n = widget->as.wrap.count;
     float spacing = widget->as.wrap.spacing;

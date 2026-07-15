@@ -9,8 +9,7 @@
 // Constructors
 // ---------------------------------------------------------------------------
 
-PuiWidget* pui_sized_box(PuiArena* arena, float width, float height, PuiWidget* child)
-{
+PuiWidget* pui_sized_box(PuiArena* arena, float width, float height, PuiWidget* child) {
     PuiWidget* w = pui_widget_alloc(arena, PUI_WIDGET_SIZED_BOX, child);
     if (w == NULL)
         return NULL;
@@ -19,8 +18,7 @@ PuiWidget* pui_sized_box(PuiArena* arena, float width, float height, PuiWidget* 
     return w;
 }
 
-PuiWidget* pui_colored_box(PuiArena* arena, LCDColor color, PuiWidget* child)
-{
+PuiWidget* pui_colored_box(PuiArena* arena, LCDColor color, PuiWidget* child) {
     PuiWidget* w = pui_widget_alloc(arena, PUI_WIDGET_COLORED_BOX, child);
     if (w == NULL)
         return NULL;
@@ -28,8 +26,7 @@ PuiWidget* pui_colored_box(PuiArena* arena, LCDColor color, PuiWidget* child)
     return w;
 }
 
-PuiWidget* pui_padding(PuiArena* arena, PuiEdgeInsets insets, PuiWidget* child)
-{
+PuiWidget* pui_padding(PuiArena* arena, PuiEdgeInsets insets, PuiWidget* child) {
     PuiWidget* w = pui_widget_alloc(arena, PUI_WIDGET_PADDING, child);
     if (w == NULL)
         return NULL;
@@ -37,14 +34,12 @@ PuiWidget* pui_padding(PuiArena* arena, PuiEdgeInsets insets, PuiWidget* child)
     return w;
 }
 
-PuiWidget* pui_padding_all(PuiArena* arena, float inset, PuiWidget* child)
-{
+PuiWidget* pui_padding_all(PuiArena* arena, float inset, PuiWidget* child) {
     return pui_padding(arena, pui_edge_insets_all(inset), child);
 }
 
 PuiWidget* pui_fractionally_sized_box(
-    PuiArena* arena, float width_factor, float height_factor, PuiWidget* child)
-{
+    PuiArena* arena, float width_factor, float height_factor, PuiWidget* child) {
     PuiWidget* w = pui_widget_alloc(arena, PUI_WIDGET_FRACTIONALLY_SIZED_BOX, child);
     if (w == NULL)
         return NULL;
@@ -53,8 +48,7 @@ PuiWidget* pui_fractionally_sized_box(
     return w;
 }
 
-PuiWidget* pui_constrained_box(PuiArena* arena, PuiConstraints extra, PuiWidget* child)
-{
+PuiWidget* pui_constrained_box(PuiArena* arena, PuiConstraints extra, PuiWidget* child) {
     PuiWidget* w = pui_widget_alloc(arena, PUI_WIDGET_CONSTRAINED_BOX, child);
     if (w == NULL)
         return NULL;
@@ -62,8 +56,7 @@ PuiWidget* pui_constrained_box(PuiArena* arena, PuiConstraints extra, PuiWidget*
     return w;
 }
 
-PuiWidget* pui_decorated_box(PuiArena* arena, PuiDecoration decoration, PuiWidget* child)
-{
+PuiWidget* pui_decorated_box(PuiArena* arena, PuiDecoration decoration, PuiWidget* child) {
     PuiWidget* w = pui_widget_alloc(arena, PUI_WIDGET_DECORATED_BOX, child);
     if (w == NULL)
         return NULL;
@@ -71,8 +64,7 @@ PuiWidget* pui_decorated_box(PuiArena* arena, PuiDecoration decoration, PuiWidge
     return w;
 }
 
-PuiWidget* pui_image(PuiArena* arena, LCDBitmap* bitmap)
-{
+PuiWidget* pui_image(PuiArena* arena, LCDBitmap* bitmap) {
     PuiWidget* w = pui_widget_alloc(arena, PUI_WIDGET_IMAGE, NULL);
     if (w == NULL)
         return NULL;
@@ -80,8 +72,7 @@ PuiWidget* pui_image(PuiArena* arena, LCDBitmap* bitmap)
     return w;
 }
 
-PuiWidget* pui_default_text_style(PuiArena* arena, LCDFont* font, PuiWidget* child)
-{
+PuiWidget* pui_default_text_style(PuiArena* arena, LCDFont* font, PuiWidget* child) {
     PuiWidget* w = pui_widget_alloc(arena, PUI_WIDGET_DEFAULT_TEXT_STYLE, child);
     if (w == NULL)
         return NULL;
@@ -89,8 +80,7 @@ PuiWidget* pui_default_text_style(PuiArena* arena, LCDFont* font, PuiWidget* chi
     return w;
 }
 
-PuiWidget* pui_layout_builder(PuiArena* arena, PuiLayoutBuilderFn fn, void* userdata)
-{
+PuiWidget* pui_layout_builder(PuiArena* arena, PuiLayoutBuilderFn fn, void* userdata) {
     PuiWidget* w = pui_widget_alloc(arena, PUI_WIDGET_LAYOUT_BUILDER, NULL);
     if (w == NULL)
         return NULL;
@@ -100,13 +90,11 @@ PuiWidget* pui_layout_builder(PuiArena* arena, PuiLayoutBuilderFn fn, void* user
     return w;
 }
 
-PuiWidget* pui_clip_rect(PuiArena* arena, PuiWidget* child)
-{
+PuiWidget* pui_clip_rect(PuiArena* arena, PuiWidget* child) {
     return pui_widget_alloc(arena, PUI_WIDGET_CLIP_RECT, child);
 }
 
-PuiWidget* pui_aspect_ratio(PuiArena* arena, float ratio, PuiWidget* child)
-{
+PuiWidget* pui_aspect_ratio(PuiArena* arena, float ratio, PuiWidget* child) {
     PuiWidget* w = pui_widget_alloc(arena, PUI_WIDGET_ASPECT_RATIO, child);
     if (w == NULL)
         return NULL;
@@ -114,8 +102,8 @@ PuiWidget* pui_aspect_ratio(PuiArena* arena, float ratio, PuiWidget* child)
     return w;
 }
 
-PuiWidget* pui_nine_patch(PuiArena* arena, LCDBitmap* bitmap, PuiEdgeInsets slice, PuiWidget* child)
-{
+PuiWidget* pui_nine_patch(
+    PuiArena* arena, LCDBitmap* bitmap, PuiEdgeInsets slice, PuiWidget* child) {
     PuiWidget* w = pui_widget_alloc(arena, PUI_WIDGET_NINE_PATCH, child);
     if (w == NULL)
         return NULL;
@@ -129,8 +117,7 @@ PuiWidget* pui_nine_patch(PuiArena* arena, LCDBitmap* bitmap, PuiEdgeInsets slic
 static LCDPattern pui_dither_patterns[17];
 static int pui_dither_built;
 
-static void pui_build_dither_patterns(void)
-{
+static void pui_build_dither_patterns(void) {
     static const uint8_t bayer[4][4] = {
         { 0, 8, 2, 10 },
         { 12, 4, 14, 6 },
@@ -151,8 +138,7 @@ static void pui_build_dither_patterns(void)
     pui_dither_built = 1;
 }
 
-PuiWidget* pui_dither_box(PuiArena* arena, float level, PuiWidget* child)
-{
+PuiWidget* pui_dither_box(PuiArena* arena, float level, PuiWidget* child) {
     if (!pui_dither_built)
         pui_build_dither_patterns();
     int idx = (int)(pui_clampf(level, 0.0f, 1.0f) * 16.0f + 0.5f);
@@ -163,8 +149,7 @@ PuiWidget* pui_dither_box(PuiArena* arena, float level, PuiWidget* child)
 // Layout
 // ---------------------------------------------------------------------------
 
-void pui_layout_sized_box(PuiWidget* widget, PuiConstraints constraints)
-{
+void pui_layout_sized_box(PuiWidget* widget, PuiConstraints constraints) {
     // Tighten the requested axes, clamped by the incoming constraints
     // (a parent can always override a child's wish, as in Flutter).
     PuiConstraints inner = constraints;
@@ -184,8 +169,7 @@ void pui_layout_sized_box(PuiWidget* widget, PuiConstraints constraints)
 }
 
 // Padding and NinePatch both deflate by fixed insets and offset the child.
-void pui_layout_with_insets(PuiWidget* widget, PuiConstraints constraints, PuiEdgeInsets in)
-{
+void pui_layout_with_insets(PuiWidget* widget, PuiConstraints constraints, PuiEdgeInsets in) {
     float h = in.left + in.right;
     float v = in.top + in.bottom;
     if (widget->child != NULL) {
@@ -208,18 +192,15 @@ void pui_layout_with_insets(PuiWidget* widget, PuiConstraints constraints, PuiEd
     }
 }
 
-void pui_layout_padding(PuiWidget* widget, PuiConstraints constraints)
-{
+void pui_layout_padding(PuiWidget* widget, PuiConstraints constraints) {
     pui_layout_with_insets(widget, constraints, widget->as.padding.insets);
 }
 
-void pui_layout_nine_patch(PuiWidget* widget, PuiConstraints constraints)
-{
+void pui_layout_nine_patch(PuiWidget* widget, PuiConstraints constraints) {
     pui_layout_with_insets(widget, constraints, widget->as.nine_patch.slice);
 }
 
-void pui_layout_fractionally_sized_box(PuiWidget* widget, PuiConstraints constraints)
-{
+void pui_layout_fractionally_sized_box(PuiWidget* widget, PuiConstraints constraints) {
     float wf = widget->as.fractionally_sized_box.width_factor;
     float hf = widget->as.fractionally_sized_box.height_factor;
     if (widget->child != NULL) {
@@ -247,8 +228,7 @@ void pui_layout_fractionally_sized_box(PuiWidget* widget, PuiConstraints constra
     }
 }
 
-void pui_layout_constrained_box(PuiWidget* widget, PuiConstraints constraints)
-{
+void pui_layout_constrained_box(PuiWidget* widget, PuiConstraints constraints) {
     // Flutter's enforce: clamp the extra constraints into the incoming
     // range, so the parent always wins a conflict.
     PuiConstraints ex = widget->as.constrained_box.extra;
@@ -261,8 +241,7 @@ void pui_layout_constrained_box(PuiWidget* widget, PuiConstraints constraints)
     pui_layout_child_or_min(widget, inner);
 }
 
-void pui_layout_image(PuiWidget* widget, PuiConstraints constraints)
-{
+void pui_layout_image(PuiWidget* widget, PuiConstraints constraints) {
     PuiSize s = { 0.0f, 0.0f };
     if (pui_pd != NULL && widget->as.image.bitmap != NULL) {
         int bw = 0, bh = 0, rowbytes = 0;
@@ -273,16 +252,14 @@ void pui_layout_image(PuiWidget* widget, PuiConstraints constraints)
     widget->size = pui_constraints_constrain(constraints, s);
 }
 
-void pui_layout_default_text_style(PuiWidget* widget, PuiConstraints constraints)
-{
+void pui_layout_default_text_style(PuiWidget* widget, PuiConstraints constraints) {
     LCDFont* saved = pui_ambient_font;
     pui_ambient_font = widget->as.default_text_style.font;
     pui_layout_child_or_min(widget, constraints);
     pui_ambient_font = saved;
 }
 
-void pui_layout_run_layout_builder(PuiWidget* widget, PuiConstraints constraints)
-{
+void pui_layout_run_layout_builder(PuiWidget* widget, PuiConstraints constraints) {
     widget->child = (widget->as.layout_builder.fn != NULL)
         ? widget->as.layout_builder.fn(
               widget->as.layout_builder.arena, constraints, widget->as.layout_builder.userdata)
@@ -290,8 +267,7 @@ void pui_layout_run_layout_builder(PuiWidget* widget, PuiConstraints constraints
     pui_layout_child_or_min(widget, constraints);
 }
 
-void pui_layout_aspect_ratio(PuiWidget* widget, PuiConstraints constraints)
-{
+void pui_layout_aspect_ratio(PuiWidget* widget, PuiConstraints constraints) {
     float r = widget->as.aspect_ratio.ratio;
     float w
         = (constraints.max_width < PUI_INFINITY) ? constraints.max_width : constraints.min_width;
@@ -310,14 +286,12 @@ void pui_layout_aspect_ratio(PuiWidget* widget, PuiConstraints constraints)
 // Paint
 // ---------------------------------------------------------------------------
 
-void pui_paint_colored_box(const PuiWidget* widget, PlaydateAPI* pd, float x, float y)
-{
+void pui_paint_colored_box(const PuiWidget* widget, PlaydateAPI* pd, float x, float y) {
     pd->graphics->fillRect((int)x, (int)y, (int)(widget->size.width + 0.5f),
         (int)(widget->size.height + 0.5f), widget->as.colored_box.color);
 }
 
-void pui_paint_decorated_box(const PuiWidget* widget, PlaydateAPI* pd, float x, float y)
-{
+void pui_paint_decorated_box(const PuiWidget* widget, PlaydateAPI* pd, float x, float y) {
     const PuiDecoration* dec = &widget->as.decorated_box.decoration;
     int ix = (int)x;
     int iy = (int)y;
@@ -335,8 +309,7 @@ void pui_paint_decorated_box(const PuiWidget* widget, PlaydateAPI* pd, float x, 
             ix, iy, iw, ih, radius, (int)(dec->border_width + 0.5f), dec->border_color);
 }
 
-void pui_paint_image(const PuiWidget* widget, PlaydateAPI* pd, float x, float y)
-{
+void pui_paint_image(const PuiWidget* widget, PlaydateAPI* pd, float x, float y) {
     if (widget->as.image.bitmap == NULL)
         return;
     int bw = 0, bh = 0, rowbytes = 0;
@@ -348,16 +321,14 @@ void pui_paint_image(const PuiWidget* widget, PlaydateAPI* pd, float x, float y)
             widget->size.width / (float)bw, widget->size.height / (float)bh);
 }
 
-void pui_paint_clip_rect(const PuiWidget* widget, PlaydateAPI* pd, float x, float y)
-{
+void pui_paint_clip_rect(const PuiWidget* widget, PlaydateAPI* pd, float x, float y) {
     pui_push_clip(pd, (PuiRect){ x, y, widget->size.width, widget->size.height });
     if (widget->child != NULL)
         pui_paint(widget->child, pd, x + widget->child->rel_x, y + widget->child->rel_y);
     pui_pop_clip(pd);
 }
 
-void pui_paint_nine_patch(const PuiWidget* widget, PlaydateAPI* pd, float x, float y)
-{
+void pui_paint_nine_patch(const PuiWidget* widget, PlaydateAPI* pd, float x, float y) {
     LCDBitmap* bmp = widget->as.nine_patch.bitmap;
     if (bmp == NULL)
         return;

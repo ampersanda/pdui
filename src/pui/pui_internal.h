@@ -14,8 +14,7 @@ extern PlaydateAPI* pui_pd;
 // each DefaultTextStyle saves/restores around its child).
 extern LCDFont* pui_ambient_font;
 
-static inline float pui_clampf(float v, float lo, float hi)
-{
+static inline float pui_clampf(float v, float lo, float hi) {
     if (v < lo)
         return lo;
     if (v > hi)
