@@ -45,6 +45,7 @@ pui_render_frame(root, pd);
 | `pui_image(arena, bitmap)` | `Image` | Draws an `LCDBitmap*` at natural size (`drawScaledBitmap` when constraints force another size). Bitmap not owned. |
 | `pui_default_text_style(arena, font, child)` | `DefaultTextStyle` | Ambient font for descendant `pui_text(…, NULL)`; resolved at layout, nests correctly. |
 | `pui_layout_builder(arena, fn, userdata)` | `LayoutBuilder` | Defers building a subtree until constraints are known; the builder callback runs every frame during layout. |
+| `pui_repaint_boundary(arena, cache, version, child)` | `RepaintBoundary` | Caches its child's *paint* into an offscreen bitmap; re-renders only when `version` (or the child's size) changes, else blits — turning a whole subtree into one `drawBitmap`. `cache` is caller-owned persistent state (`PuiRepaintCache`, zero-init); free with `pui_repaint_cache_free()`. The biggest per-frame CPU lever for static content. |
 | `pui_clip_rect(arena, child)` | `ClipRect` | Clips child painting to its bounds. Clips nest (internal intersecting clip stack). Always rectangular — no ClipRRect on Playdate; use a DecoratedBox border for rounded looks. |
 | `pui_aspect_ratio(arena, ratio, child)` | `AspectRatio` | Largest size within constraints at `width/height = ratio`; child gets it tightly. |
 | `pui_indexed_stack(arena, index, alignment, children, count)` | `IndexedStack` | Lays out all children, paints only `index`. Cheap page switcher; presses dispatch only to the visible child. |

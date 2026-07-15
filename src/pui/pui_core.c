@@ -80,6 +80,16 @@ void pui_reset_clip(void) {
     pui_clip_depth = 0;
 }
 
+int pui_clip_stash(void) {
+    int saved = pui_clip_depth;
+    pui_clip_depth = 0;
+    return saved;
+}
+
+void pui_clip_unstash(int saved) {
+    pui_clip_depth = saved;
+}
+
 void pui_push_clip(PlaydateAPI* pd, PuiRect r) {
     if (pui_clip_depth > 0) {
         PuiRect top = pui_clip_stack[pui_clip_depth - 1];
@@ -236,6 +246,7 @@ PuiSize pui_layout(PuiWidget* widget, PuiConstraints constraints) {
     case PUI_WIDGET_DECORATED_BOX:
     case PUI_WIDGET_BUTTON:
     case PUI_WIDGET_CLIP_RECT:
+    case PUI_WIDGET_REPAINT_BOUNDARY:
         // Size-transparent wrappers (and paint-only decorators).
         pui_layout_child_or_min(widget, constraints);
         break;
@@ -274,6 +285,9 @@ void pui_paint(const PuiWidget* widget, PlaydateAPI* pd, float x, float y) {
         return;
     case PUI_WIDGET_CLIP_RECT:
         pui_paint_clip_rect(widget, pd, x, y);
+        return;
+    case PUI_WIDGET_REPAINT_BOUNDARY:
+        pui_paint_repaint_boundary(widget, pd, x, y);
         return;
     case PUI_WIDGET_FLEX:
         for (int i = 0; i < widget->as.flex.count; i++) {

@@ -1,9 +1,74 @@
 // Single-child boxes and decorators: SizedBox, ColoredBox, Padding,
 // FractionallySizedBox, ConstrainedBox, DecoratedBox, Image,
 // DefaultTextStyle, LayoutBuilder, ClipRect, AspectRatio, NinePatch,
-// DitherBox.
+// DitherBox, RepaintBoundary.
 
 #include "pui_internal.h"
+
+PuiWidget* pui_repaint_boundary(
+    PuiArena* arena, PuiRepaintCache* cache, int version, PuiWidget* child) {
+    PuiWidget* w = pui_widget_alloc(arena, PUI_WIDGET_REPAINT_BOUNDARY, child);
+    if (w == NULL)
+        return NULL;
+    w->as.repaint_boundary.cache = cache;
+    w->as.repaint_boundary.version = version;
+    return w;
+}
+
+void pui_repaint_cache_free(PuiRepaintCache* cache, PlaydateAPI* pd) {
+    if (cache == NULL || cache->bitmap == NULL)
+        return;
+    pd->graphics->freeBitmap(cache->bitmap);
+    cache->bitmap = NULL;
+    cache->width = 0;
+    cache->height = 0;
+}
+
+void pui_paint_repaint_boundary(const PuiWidget* widget, PlaydateAPI* pd, float x, float y) {
+    PuiRepaintCache* cache = widget->as.repaint_boundary.cache;
+    const PuiWidget* child = widget->child;
+    int w = (int)(widget->size.width + 0.5f);
+    int h = (int)(widget->size.height + 0.5f);
+
+    // No cache, empty size, or no child: just paint through, uncached.
+    if (cache == NULL || w <= 0 || h <= 0) {
+        if (child != NULL)
+            pui_paint(child, pd, x + child->rel_x, y + child->rel_y);
+        return;
+    }
+
+    int size_changed = (cache->width != w || cache->height != h);
+    if (size_changed && cache->bitmap != NULL) {
+        pd->graphics->freeBitmap(cache->bitmap);
+        cache->bitmap = NULL;
+    }
+    if (cache->bitmap == NULL) {
+        cache->bitmap = pd->graphics->newBitmap(w, h, kColorClear);
+        cache->width = w;
+        cache->height = h;
+        size_changed = 1; // force a render into the fresh bitmap
+    }
+    if (cache->bitmap == NULL) {
+        // Allocation failed: fall back to painting through, uncached.
+        if (child != NULL)
+            pui_paint(child, pd, x + child->rel_x, y + child->rel_y);
+        return;
+    }
+
+    // Re-render only when the caller bumped the version or the size changed.
+    if (size_changed || cache->version != widget->as.repaint_boundary.version) {
+        int saved = pui_clip_stash(); // child clips are bitmap-local while here
+        pd->graphics->pushContext(cache->bitmap);
+        pd->graphics->clear(kColorClear);
+        if (child != NULL)
+            pui_paint(child, pd, 0.0f, 0.0f);
+        pd->graphics->popContext();
+        pui_clip_unstash(saved);
+        cache->version = widget->as.repaint_boundary.version;
+    }
+
+    pd->graphics->drawBitmap(cache->bitmap, (int)x, (int)y, kBitmapUnflipped);
+}
 
 // ---------------------------------------------------------------------------
 // Constructors

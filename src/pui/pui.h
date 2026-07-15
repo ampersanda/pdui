@@ -156,7 +156,20 @@ typedef enum {
     PUI_WIDGET_PAGE_VIEW,
     PUI_WIDGET_OVERLAY,
     PUI_WIDGET_MARQUEE,
+    PUI_WIDGET_REPAINT_BOUNDARY,
 } PuiWidgetKind;
+
+// Caller-owned cache for a RepaintBoundary. Because the widget tree is
+// rebuilt from the arena every frame, the cached bitmap cannot live in the
+// tree — keep one of these in your own persistent state (like a scroll
+// offset) and pass its address in each frame. Zero-initialize it; free it
+// with pui_repaint_cache_free() when the owning screen goes away.
+typedef struct {
+    LCDBitmap* bitmap; // owned; (re)allocated by the RepaintBoundary
+    int version; // version last rendered into `bitmap`
+    int width; // size last rendered (px)
+    int height;
+} PuiRepaintCache;
 
 // VERTICAL is deliberately 0 so a zero-initialized PuiListViewStyle scrolls
 // vertically, matching Flutter's ListView default.
@@ -308,6 +321,10 @@ struct PuiWidget {
             LCDFont* font;
             float shift; // caller-advanced scroll phase in px
         } marquee;
+        struct {
+            PuiRepaintCache* cache; // caller-owned; survives the arena reset
+            int version; // re-render when this changes
+        } repaint_boundary;
         struct {
             PuiWidget** children; // arena-copied array, NULL entries dropped
             int count;
@@ -574,6 +591,24 @@ PuiWidget* pui_indexed_stack(
 
 // Empty Expanded: eats `flex` shares of a Row/Column's leftover space.
 PuiWidget* pui_spacer(PuiArena* arena, int flex);
+
+// Caches its child's *painting* into an offscreen bitmap (like Flutter's
+// RepaintBoundary, but version-gated). The child is still laid out every
+// frame, but its paint calls only run when `version` differs from what the
+// cache last rendered (or when the child's size changed) — otherwise the
+// cached bitmap is blitted, turning a whole subtree into one drawBitmap.
+// Bump `version` whenever the subtree's appearance changes.
+//
+// `cache` is caller-owned persistent state (see PuiRepaintCache): keep one
+// per boundary in your own storage, zero-initialized, and pass its address
+// each frame. The bitmap has a transparent background, so the cached layer
+// composites correctly over whatever is behind it.
+PuiWidget* pui_repaint_boundary(
+    PuiArena* arena, PuiRepaintCache* cache, int version, PuiWidget* child);
+
+// Releases a cache's bitmap (call when the owning screen is torn down). Safe
+// on a zero-initialized or already-freed cache; leaves it reusable.
+void pui_repaint_cache_free(PuiRepaintCache* cache, PlaydateAPI* pd);
 
 // Multiline text: greedy word wrap against the incoming max width, explicit
 // '\n' respected. Same contract as pui_text otherwise (string not copied,

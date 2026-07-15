@@ -39,6 +39,9 @@ static int chk; // checkbox state
 static int radio_sel; // radio group state
 static int dialog_open; // overlay state
 
+static PuiRepaintCache rb_cache; // page 2 RepaintBoundary cache (persists)
+static char cached_label[40]; // rewritten every frame; only painted on bump
+
 static LCDPattern scrim_pattern = {
     0xAA,
     0x55,
@@ -213,6 +216,13 @@ static PuiWidget* build_page_extras(PuiWidget** grid_out) {
                                      pui_text(&arena, "pui 2/2 - extras", NULL)),
                                  pui_spacer(&arena, 1), pui_text(&arena, "v0.1", NULL))),
                 pui_layout_builder(&arena, build_constraints_label, NULL),
+                // RepaintBoundary proof: cached_label is rewritten every
+                // frame, but version only advances once per second, so the
+                // blitted text freezes between bumps while drawFPS animates.
+                pui_repaint_boundary(&arena, &rb_cache, (int)ticks / 50,
+                    pui_decorated_box(&arena,
+                        (PuiDecoration){ .border_width = 1.0f, .border_color = kColorBlack },
+                        pui_padding_all(&arena, 3.0f, pui_text(&arena, cached_label, NULL)))),
                 pui_aspect_ratio(&arena, 24.0f,
                     pui_decorated_box(&arena, (PuiDecoration){ .has_fill = 1, .fill = kColorBlack },
                         pui_center(&arena,
@@ -291,6 +301,9 @@ static int update(void* userdata) {
     pd->system->getButtonState(&current, &pushed, &released);
 
     ticks += 1.0f;
+    // Written every frame, but the RepaintBoundary on page 2 only re-paints
+    // it when (int)ticks/50 changes — so it visibly lags the live FPS.
+    snprintf(cached_label, sizeof(cached_label), "RepaintBoundary cached t=%d", (int)ticks);
 
     if (pushed & kButtonB)
         dialog_open = !dialog_open;

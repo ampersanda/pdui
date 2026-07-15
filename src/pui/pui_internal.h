@@ -33,6 +33,12 @@ void pui_push_clip(PlaydateAPI* pd, PuiRect r);
 void pui_pop_clip(PlaydateAPI* pd);
 void pui_reset_clip(void);
 
+// Save/restore the software clip depth around an offscreen render: inside a
+// pushContext the stack's screen-space rects don't apply, so RepaintBoundary
+// stashes the depth to 0 before painting its child and restores it after.
+int pui_clip_stash(void);
+void pui_clip_unstash(int saved);
+
 // Shared layout shapes.
 void pui_layout_child_or_min(PuiWidget* w, PuiConstraints c); // size = child | smallest
 void pui_layout_with_insets(
@@ -54,6 +60,7 @@ void pui_paint_decorated_box(const PuiWidget* w, PlaydateAPI* pd, float x, float
 void pui_paint_image(const PuiWidget* w, PlaydateAPI* pd, float x, float y);
 void pui_paint_clip_rect(const PuiWidget* w, PlaydateAPI* pd, float x, float y);
 void pui_paint_nine_patch(const PuiWidget* w, PlaydateAPI* pd, float x, float y);
+void pui_paint_repaint_boundary(const PuiWidget* w, PlaydateAPI* pd, float x, float y);
 
 // --- pui_flex.c -------------------------------------------------------------
 
