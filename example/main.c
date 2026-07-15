@@ -42,6 +42,34 @@ static int dialog_open; // overlay state
 static PuiRepaintCache rb_cache; // page 2 RepaintBoundary cache (persists)
 static char cached_label[40]; // rewritten every frame; only painted on bump
 
+static PDSynth* bump_synth; // short tick when a scroll hits its limit
+static int bump_cooldown; // frames until the next tick may play
+
+// Plays a soft square-wave tick, rate-limited so held overscroll ticks
+// rhythmically instead of buzzing every frame.
+static void play_bump(PlaydateAPI* pd) {
+    if (bump_cooldown > 0 || bump_synth == NULL)
+        return;
+    pd->sound->synth->playNote(bump_synth, 180.0f, 0.35f, 0.03f, 0);
+    bump_cooldown = 6;
+}
+
+// Clamps `value` to [0, max]; when the clamp actually clips an over-the-edge
+// value AND the input was pushing that way, plays the boundary tick.
+static float clamp_scroll(PlaydateAPI* pd, float value, float max, float delta) {
+    if (value < 0.0f) {
+        if (delta < -0.5f)
+            play_bump(pd);
+        return 0.0f;
+    }
+    if (value > max) {
+        if (delta > 0.5f)
+            play_bump(pd);
+        return max;
+    }
+    return value;
+}
+
 static LCDPattern scrim_pattern = {
     0xAA,
     0x55,
@@ -301,6 +329,9 @@ static int update(void* userdata) {
     pd->system->getButtonState(&current, &pushed, &released);
 
     ticks += 1.0f;
+    if (bump_cooldown > 0)
+        bump_cooldown--;
+    float crank = pd->system->getCrankChange();
     // Written every frame, but the RepaintBoundary on page 2 only re-paints
     // it when (int)ticks/50 changes — so it visibly lags the live FPS.
     snprintf(cached_label, sizeof(cached_label), "RepaintBoundary cached t=%d", (int)ticks);
@@ -327,12 +358,12 @@ static int update(void* userdata) {
             if (selected >= LIST_ITEMS)
                 selected = LIST_ITEMS - 1;
             selection_moved = (selected != prev);
-            scroll += pd->system->getCrankChange();
+            scroll += crank;
         } else if (page == 1) {
-            gscroll += pd->system->getCrankChange();
+            gscroll += crank;
         } else {
             focus_idx = (focus_idx + focus_count + down_steps - up_steps) % focus_count;
-            bscroll += pd->system->getCrankChange();
+            bscroll += crank;
         }
     }
 
@@ -369,22 +400,20 @@ static int update(void* userdata) {
 
     // Post-layout scroll bookkeeping for the next frame: snap to the
     // selection only when it moved, so the crank can still scroll freely.
+    // Only the active page's crank drives the boundary tick; the off-page
+    // scrollables (still built inside the IndexedStack) clamp silently.
     if (page == 0 && list != NULL) {
-        if (selection_moved) {
+        if (selection_moved)
             scroll = pui_list_view_reveal_offset(list, 3 + selected);
-        } else {
-            float max = pui_list_view_max_scroll(list);
-            scroll = (scroll < 0.0f) ? 0.0f : (scroll > max) ? max : scroll;
-        }
+        else
+            scroll = clamp_scroll(pd, scroll, pui_list_view_max_scroll(list), crank);
     }
-    if (grid != NULL) {
-        float max = pui_grid_view_max_scroll(grid);
-        gscroll = (gscroll < 0.0f) ? 0.0f : (gscroll > max) ? max : gscroll;
-    }
-    if (blist != NULL) {
-        float max = pui_list_view_builder_max_scroll(blist);
-        bscroll = (bscroll < 0.0f) ? 0.0f : (bscroll > max) ? max : bscroll;
-    }
+    if (grid != NULL)
+        gscroll
+            = clamp_scroll(pd, gscroll, pui_grid_view_max_scroll(grid), page == 1 ? crank : 0.0f);
+    if (blist != NULL)
+        bscroll = clamp_scroll(
+            pd, bscroll, pui_list_view_builder_max_scroll(blist), page == 2 ? crank : 0.0f);
 
     return 1;
 }
@@ -411,6 +440,9 @@ int eventHandler(PlaydateAPI* pd, PDSystemEvent event, uint32_t arg) {
         pd->graphics->pushContext(panel);
         pd->graphics->drawRoundRect(0, 0, 16, 16, 4, 2, kColorBlack);
         pd->graphics->popContext();
+
+        bump_synth = pd->sound->synth->newSynth();
+        pd->sound->synth->setWaveform(bump_synth, kWaveformSquare);
 
         pui_init(pd);
         pui_arena_init(&arena, arena_buffer, ARENA_CAPACITY);
