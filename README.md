@@ -97,14 +97,101 @@ Out-of-memory is safe: constructors return `NULL` when the arena is
 exhausted, accept `NULL` children, and `pui_render_frame(NULL, pd)` skips the
 frame — size the arena generously (a `PuiWidget` is ~32 bytes).
 
-## Layout
+## Repo layout
 
-- `src/pui/` — the library (`pui.h`, `pui.c`); drop these two files into any
-  Playdate C project.
-- `example/main.c` — demo app; the crank resizes the inner box, rebuilding
-  the tree every frame.
+- `src/pui/` — the library: public header `pui.h`, internal shared header
+  `pui_internal.h`, and the module sources `pui_core.c`, `pui_boxes.c`,
+  `pui_flex.c`, `pui_text.c`, `pui_stack.c`, `pui_scroll.c`, `pui_input.c`.
+- `example/main.c` — demo app (three pages exercising every widget).
+- `docs/` — generator (`generate.py`) + generated API reference (`site/`).
+- `scripts/lint.sh` — clang-format + clang-tidy.
 
-## Build
+## Using pui in another project
+
+pui is a plain C source library — no build artifact, you compile its sources
+into your game.
+
+**1. Copy the sources.** Drop the whole `src/pui/` directory into your
+project (9 files: `pui.h`, `pui_internal.h`, and the seven `pui_*.c`). Only
+`pui.h` is public; include it from your code.
+
+**2. Add them to your build.** With the standard Playdate CMake setup, list
+the sources and the include dir:
+
+```cmake
+file(GLOB PUI_SOURCES src/pui/*.c)
+# ... add ${PUI_SOURCES} to your add_executable / add_library call ...
+target_include_directories(${PLAYDATE_GAME_NAME} PRIVATE src/pui)
+```
+
+(A plain Makefile works too — just add `src/pui/*.c` to your sources and
+`-Isrc/pui` to the compile flags. The library needs only the Playdate C_API
+and libm; no other dependencies.)
+
+**3. Wire it into your update loop.** One static arena buffer, reset each
+frame; build the tree, render it. Minimal `main.c`:
+
+```c
+#include "pd_api.h"
+#include "pui.h"
+
+#define ARENA_CAPACITY ((size_t)16 * 1024)   // ~500 widgets; size to taste
+static uint8_t arena_buffer[ARENA_CAPACITY];
+static PuiArena arena;
+static LCDFont* font;
+
+static int update(void* userdata) {
+    PlaydateAPI* pd = userdata;
+    pd->graphics->clear(kColorWhite);
+    pui_arena_reset(&arena);              // O(1): free the whole tree
+
+    PuiWidget* root =
+        pui_center(&arena,
+            pui_padding_all(&arena, 8.0f,
+                pui_decorated_box(&arena,
+                    (PuiDecoration){ .border_width = 2.0f,
+                                     .border_color = kColorBlack,
+                                     .corner_radius = 4.0f },
+                    pui_padding_all(&arena, 6.0f,
+                        pui_text(&arena, "Hello, pui", font)))));
+
+    pui_render_frame(root, pd);           // layout + paint
+    return 1;                             // 1 = we drew this frame
+}
+
+int eventHandler(PlaydateAPI* pd, PDSystemEvent event, uint32_t arg) {
+    (void)arg;
+    if (event == kEventInit) {
+        const char* err = NULL;
+        font = pd->graphics->loadFont("/System/Fonts/Asheville-Sans-14-Bold.pft", &err);
+        pui_init(pd);                     // needed before Text/Image measuring
+        pui_arena_init(&arena, arena_buffer, ARENA_CAPACITY);
+        pd->system->setUpdateCallback(update, pd);
+    }
+    return 0;
+}
+```
+
+**Rules of the road:**
+
+- Rebuild the whole tree every frame from the arena — never keep a widget
+  pointer across frames (the arena is reset). *Persistent* state (scroll
+  offsets, selection indices, `PuiRepaintCache`) lives in your own variables
+  and is passed back in each frame.
+- Strings and bitmaps are **not copied** — `pui_text(...)` / `pui_image(...)`
+  borrow the pointer, so it must stay alive until `pui_render_frame` returns
+  (a `static`/global buffer or a string literal is fine).
+- Input is your loop's job: read `getButtonState`, move your selection/scroll
+  ints, then call `pui_focus_apply` / `pui_dispatch_press` on the built tree
+  (see `example/main.c`).
+- If the arena runs out mid-build, constructors return `NULL`, which
+  propagates safely to the root and skips the frame — bump `ARENA_CAPACITY`
+  if you see dropped frames.
+
+The full [API reference](docs/site/index.html) (open `docs/site/index.html`)
+lists every widget; regenerate it with `python3 docs/generate.py`.
+
+## Build (this repo's demo)
 
 Requires the [Playdate SDK](https://play.date/dev/) with `PLAYDATE_SDK_PATH`
 set.
