@@ -4,7 +4,7 @@
 // Controls:
 //   left/right  switch page (IndexedStack)
 //   up/down     move list selection (page 1) — the list auto-scrolls
-//   crank       scroll the list (page 1) / the grid (page 2)
+//   crank       page 1: advance the selection (detented); page 2: scroll grid
 //   A           press the focused button
 
 #include <stdio.h>
@@ -14,6 +14,7 @@
 
 #define ARENA_CAPACITY ((size_t)32 * 1024)
 #define LIST_ITEMS 12
+#define CRANK_DETENT 30.0f // crank degrees per list-item step
 
 static uint8_t arena_buffer[ARENA_CAPACITY];
 static PuiArena arena;
@@ -352,13 +353,33 @@ static int update(void* userdata) {
             page--;
         if (page == 0) {
             int prev = selected;
-            selected += down_steps - up_steps;
-            if (selected < 0)
+            // d-pad steps plus detented crank: every CRANK_DETENT degrees
+            // advances the selection one item (Playdate-picker feel).
+            static float crank_accum;
+            int step = down_steps - up_steps;
+            crank_accum += crank;
+            while (crank_accum >= CRANK_DETENT) {
+                step++;
+                crank_accum -= CRANK_DETENT;
+            }
+            while (crank_accum <= -CRANK_DETENT) {
+                step--;
+                crank_accum += CRANK_DETENT;
+            }
+            selected += step;
+            if (selected < 0) {
                 selected = 0;
-            if (selected >= LIST_ITEMS)
+                if (step < 0)
+                    play_bump(pd); // hit the top edge
+            }
+            if (selected >= LIST_ITEMS) {
                 selected = LIST_ITEMS - 1;
+                if (step > 0)
+                    play_bump(pd); // hit the bottom edge
+            }
             selection_moved = (selected != prev);
-            scroll += crank;
+            if (selection_moved)
+                play_bump(pd); // soft click per item advance
         } else if (page == 1) {
             gscroll += crank;
         } else {
@@ -403,10 +424,12 @@ static int update(void* userdata) {
     // Only the active page's crank drives the boundary tick; the off-page
     // scrollables (still built inside the IndexedStack) clamp silently.
     if (page == 0 && list != NULL) {
+        // Scroll follows the selection now (crank moves the highlight, not the
+        // viewport), so reveal on move and clamp silently otherwise.
         if (selection_moved)
             scroll = pui_list_view_reveal_offset(list, 3 + selected);
         else
-            scroll = clamp_scroll(pd, scroll, pui_list_view_max_scroll(list), crank);
+            scroll = clamp_scroll(pd, scroll, pui_list_view_max_scroll(list), 0.0f);
     }
     if (grid != NULL)
         gscroll
