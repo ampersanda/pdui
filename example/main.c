@@ -425,9 +425,11 @@ static int update(void* userdata) {
     // scrollables (still built inside the IndexedStack) clamp silently.
     if (page == 0 && list != NULL) {
         // Scroll follows the selection now (crank moves the highlight, not the
-        // viewport), so reveal on move and clamp silently otherwise.
+        // viewport), so reveal on move and clamp silently otherwise. On the
+        // first item, snap to the very top so the header widgets above the
+        // list (not just item 01) come back into view.
         if (selection_moved)
-            scroll = pui_list_view_reveal_offset(list, 3 + selected);
+            scroll = (selected == 0) ? 0.0f : pui_list_view_reveal_offset(list, 3 + selected);
         else
             scroll = clamp_scroll(pd, scroll, pui_list_view_max_scroll(list), 0.0f);
     }
