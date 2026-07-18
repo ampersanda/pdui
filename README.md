@@ -129,6 +129,11 @@ frame — size the arena generously (a `PuiWidget` is ~32 bytes).
   Scene/Mesh/Geometry/Material/Camera over a software pipeline (euler
   rotation, perspective projection, backface culling, painter's-algorithm
   depth sort, dither flat shading).
+- `example/netimg.{h,c}` — Image.network for the demo: async fetch over the
+  SDK's HTTP API into a caller-owned state machine (permission → loading →
+  bitmap/error), decoding a raw 1-bit "P1B" payload
+  (`scripts/gen_netimg.py` generates one; serve it with
+  `python3 -m http.server 8383` and press *fetch* on page 6's fx tab).
 - `docs/` — generator (`generate.py`) + generated API reference (`site/`).
 - `scripts/lint.sh` — clang-format + clang-tidy.
 

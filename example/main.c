@@ -14,6 +14,7 @@
 
 #include <stdio.h>
 
+#include "netimg.h"
 #include "p3d.h"
 #include "pd_api.h"
 #include "pui.h"
@@ -58,6 +59,9 @@ static float tscroll; // page 6 builder-grid offset
 static LCDBitmap* snap; // render_to_bitmap result, made once at init
 static PuiAnim shake_anim; // offset_box shake on the fx tab
 static float shake_dx;
+static NetImage netimg; // fx tab Image.network demo (zero-init = idle)
+static char net_label[44];
+static PlaydateAPI* g_pd; // for callbacks that only get userdata
 
 static float slider_val = 0.5f; // page 4 slider (crank-driven)
 static float prog_val; // page 4 progress bar (PuiAnim loop)
@@ -161,6 +165,11 @@ static void tab_selected(int index, void* userdata) {
 static void shake_pressed(void* userdata) {
     (void)userdata;
     pui_anim_start(&shake_anim, 0.4f);
+}
+
+static void fetch_pressed(void* userdata) {
+    (void)userdata;
+    netimg_fetch(&netimg, g_pd, "localhost", 8383, "/netimg.p1b");
 }
 
 // pui_grid_view_builder cell: numbered bordered box, built on demand.
@@ -616,14 +625,48 @@ static PuiWidget* build_tab_fx(void) {
     PuiWidget* shaker = pui_offset_box(&arena, shake_dx, 0.0f,
         pui_button(&arena, 0, shake_pressed, NULL,
             pui_padding_all(&arena, 4.0f, pui_text(&arena, "shake (OffsetBox)", NULL))));
+
+    // Image.network idiom: caller-owned NetImage state decides what to show.
+    PuiWidget* net_row;
+    if (netimg.bitmap != NULL) {
+        net_row = pui_image(&arena, netimg.bitmap);
+    } else {
+        switch (netimg.state) {
+        case NETIMG_ASKING:
+            snprintf(net_label, sizeof(net_label), "waiting for permission...");
+            break;
+        case NETIMG_LOADING:
+            snprintf(
+                net_label, sizeof(net_label), "loading %d/%d bytes", netimg.read, netimg.total);
+            break;
+        case NETIMG_ERROR:
+            snprintf(net_label, sizeof(net_label), "error %d (http %d)", (int)netimg.err,
+                netimg.http_status);
+            break;
+        default:
+            snprintf(net_label, sizeof(net_label), "(no image fetched)");
+            break;
+        }
+        net_row = pui_text(&arena, net_label, NULL);
+    }
+    PuiWidget* fetch = pui_row(&arena,
+        (PuiFlexStyle){
+            .cross_axis_alignment = PUI_CROSS_AXIS_ALIGNMENT_CENTER,
+            .main_axis_size = PUI_MAIN_AXIS_SIZE_MIN,
+            .spacing = 6.0f,
+        },
+        PUI_CHILDREN(pui_button(&arena, 0, fetch_pressed, NULL,
+                         pui_padding_all(&arena, 4.0f, pui_text(&arena, "fetch", NULL))),
+            pui_text(&arena, "netimg (Image.network):", NULL)));
+
     return pui_column(&arena,
         (PuiFlexStyle){
             .cross_axis_alignment = PUI_CROSS_AXIS_ALIGNMENT_START,
             .main_axis_size = PUI_MAIN_AXIS_SIZE_MIN,
-            .spacing = 6.0f,
+            .spacing = 5.0f,
         },
         PUI_CHILDREN(shaker, pui_text(&arena, "pui_render_to_bitmap (made once at init):", NULL),
-            pui_image(&arena, snap)));
+            pui_image(&arena, snap), fetch, net_row));
 }
 
 static PuiWidget* build_page_tabs(PuiWidget** grid_out) {
@@ -785,6 +828,7 @@ static int update(void* userdata) {
     } else {
         shake_dx = 0.0f;
     }
+    netimg_poll(&netimg); // pump the async image fetch (no-op when idle)
 
     // Mini pager eases toward a target page that advances every ~1.5s.
     float pager_target = (float)(((int)(ticks / 75.0f)) % 3);
@@ -875,6 +919,7 @@ int eventHandler(PlaydateAPI* pd, PDSystemEvent event, uint32_t arg) {
     (void)arg;
 
     if (event == kEventInit) {
+        g_pd = pd;
         const char* err = NULL;
         font = pd->graphics->loadFont("/System/Fonts/Asheville-Sans-14-Bold.pft", &err);
         if (font == NULL)

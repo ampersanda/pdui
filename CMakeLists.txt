@@ -38,6 +38,7 @@ set(PUI_SOURCES
 	src/pui/pui_scroll.c
 	src/pui/pui_input.c
 	example/p3d.c
+	example/netimg.c
 	example/main.c
 )
 
