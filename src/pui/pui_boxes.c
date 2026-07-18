@@ -220,6 +220,15 @@ PuiWidget* pui_progress_bar(PuiArena* arena, float value) {
     return w;
 }
 
+PuiWidget* pui_custom_paint(PuiArena* arena, PuiCustomPaintFn fn, void* userdata) {
+    PuiWidget* w = pui_widget_alloc(arena, PUI_WIDGET_CUSTOM_PAINT, NULL);
+    if (w == NULL)
+        return NULL;
+    w->as.custom_paint.fn = fn;
+    w->as.custom_paint.userdata = userdata;
+    return w;
+}
+
 // 4x4 Bayer ordered-dither patterns, 17 darkness levels (0 = white,
 // 16 = black), tiled to the 8x8 LCDPattern with an opaque mask.
 static LCDPattern pui_dither_patterns[17];
@@ -421,6 +430,16 @@ void pui_layout_progress_bar(PuiWidget* widget, PuiConstraints constraints) {
     widget->size = pui_constraints_constrain(constraints, (PuiSize){ w, 8.0f });
 }
 
+void pui_layout_custom_paint(PuiWidget* widget, PuiConstraints constraints) {
+    // Fill the incoming max where bounded (like Align); unbounded axes get
+    // the min — size it explicitly with SizedBox/Expanded.
+    PuiSize s = {
+        (constraints.max_width < PUI_INFINITY) ? constraints.max_width : constraints.min_width,
+        (constraints.max_height < PUI_INFINITY) ? constraints.max_height : constraints.min_height,
+    };
+    widget->size = pui_constraints_constrain(constraints, s);
+}
+
 void pui_layout_aspect_ratio(PuiWidget* widget, PuiConstraints constraints) {
     float r = widget->as.aspect_ratio.ratio;
     float w
@@ -499,6 +518,15 @@ void pui_paint_progress_bar(const PuiWidget* widget, PlaydateAPI* pd, float x, f
     int fill = (int)((float)(iw - 4) * widget->as.progress_bar.value + 0.5f);
     if (fill > 0 && ih > 4)
         pd->graphics->fillRoundRect(ix + 2, iy + 2, fill, ih - 4, 2, kColorBlack);
+}
+
+void pui_paint_custom_paint(const PuiWidget* widget, PlaydateAPI* pd, float x, float y) {
+    if (widget->as.custom_paint.fn == NULL)
+        return;
+    PuiRect bounds = { x, y, widget->size.width, widget->size.height };
+    pui_push_clip(pd, bounds);
+    widget->as.custom_paint.fn(pd, bounds, widget->as.custom_paint.userdata);
+    pui_pop_clip(pd);
 }
 
 void pui_paint_clip_rect(const PuiWidget* widget, PlaydateAPI* pd, float x, float y) {

@@ -57,6 +57,8 @@ void pui_layout_aspect_ratio(PuiWidget* w, PuiConstraints c);
 void pui_layout_nine_patch(PuiWidget* w, PuiConstraints c);
 void pui_layout_fitted_box(PuiWidget* w, PuiConstraints c);
 void pui_layout_progress_bar(PuiWidget* w, PuiConstraints c);
+void pui_layout_custom_paint(PuiWidget* w, PuiConstraints c);
+void pui_paint_custom_paint(const PuiWidget* w, PlaydateAPI* pd, float x, float y);
 void pui_paint_colored_box(const PuiWidget* w, PlaydateAPI* pd, float x, float y);
 void pui_paint_invert_box(const PuiWidget* w, PlaydateAPI* pd, float x, float y);
 void pui_paint_fitted_box(const PuiWidget* w, PlaydateAPI* pd, float x, float y);

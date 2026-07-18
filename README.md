@@ -69,6 +69,7 @@ pui_render_frame(root, pd);
 | `pui_divider(arena, thickness)` / `pui_vertical_divider` | `Divider` / `VerticalDivider` | Thin black rule filling the incoming width (in a Column) or height (in a Row); `thickness <= 0` means 1px. |
 | `pui_slider(arena, value, focused)` | `Slider` | Track + round thumb at `value` 0..1. Purely visual, state caller-owned: move the value on crank/d-pad, pass it back. `focused` fills the thumb (slider focus is caller-managed). Fills the incoming width, 16px tall. |
 | `pui_progress_bar(arena, value)` | `LinearProgressIndicator` | Determinate bar, `value` 0..1: rounded 1px outline, black fill growing left→right. Fills the incoming width, 8px tall. |
+| `pui_custom_paint(arena, fn, userdata)` | `CustomPaint` | Escape hatch into raw drawing: layout hands `fn` its absolute bounds every frame (clipped); draw anything with `pd->graphics` — canvases, charts, particles, software 3D (the demo's spinning cube). Fills the incoming max on bounded axes. |
 
 Scrollables clamp with `pui_*_max_scroll()` / reveal a selection with
 `pui_*_reveal_offset()` after layout. Focus traversal:

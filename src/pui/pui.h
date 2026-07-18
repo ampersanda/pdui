@@ -162,7 +162,12 @@ typedef enum {
     PUI_WIDGET_FITTED_BOX,
     PUI_WIDGET_SLIDER,
     PUI_WIDGET_PROGRESS_BAR,
+    PUI_WIDGET_CUSTOM_PAINT,
 } PuiWidgetKind;
+
+// CustomPaint callback: draw anything inside `bounds` (absolute screen px;
+// painting is clipped to it). Runs during the paint pass, every frame.
+typedef void (*PuiCustomPaintFn)(PlaydateAPI* pd, PuiRect bounds, void* userdata);
 
 // How a FittedBox scales its child into the available space.
 typedef enum {
@@ -431,6 +436,10 @@ struct PuiWidget {
         struct {
             float value; // 0..1
         } progress_bar;
+        struct {
+            PuiCustomPaintFn fn;
+            void* userdata;
+        } custom_paint;
     } as;
 };
 
@@ -765,6 +774,13 @@ PuiWidget* pui_slider(PuiArena* arena, float value, int focused);
 // growing left to right. Fills the incoming width (120 px when unbounded),
 // 8 px tall. Wrap in a SizedBox for other extents.
 PuiWidget* pui_progress_bar(PuiArena* arena, float value);
+
+// Flutter's CustomPaint: an escape hatch into raw Playdate drawing. Layout
+// gives it a rect (fills the incoming max on bounded axes, min on unbounded
+// — wrap in a SizedBox/Expanded to size it), then `fn` is called every
+// frame with the absolute bounds, clipped to them. Draw with the full
+// pd->graphics API inside — canvases, charts, 3D, particles.
+PuiWidget* pui_custom_paint(PuiArena* arena, PuiCustomPaintFn fn, void* userdata);
 
 // ---------------------------------------------------------------------------
 // Scroll physics
