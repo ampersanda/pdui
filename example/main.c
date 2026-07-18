@@ -2,14 +2,15 @@
 // style.
 //
 // Controls:
-//   left/right  switch page (IndexedStack); on page 4 they move focus, and
-//               walking off an edge with no button that way changes page
-//               (left -> page 3, right -> page 5); page 5: left exits
+//   left/right  switch page (IndexedStack); on pages 4 and 6 they move
+//               focus spatially, and walking off an edge with no button
+//               that way changes page; page 5: left/right switch page
 //   up/down     move list selection (page 1) — the list auto-scrolls;
-//               page 4: move focus spatially (pui_focus_move)
+//               pages 4/6: move focus spatially (pui_focus_move)
 //   crank       page 1: advance the selection (detented); page 2: scroll
-//               grid; page 4: drive the slider; page 5: spin the cube
-//   A           press the focused button
+//               grid; page 4: drive the slider; page 5: spin the cube;
+//               page 6: scroll the builder grid
+//   A           press the focused button (page 6: switch tab)
 
 #include <stdio.h>
 
@@ -17,7 +18,7 @@
 #include "pd_api.h"
 #include "pui.h"
 
-#define ARENA_CAPACITY ((size_t)48 * 1024)
+#define ARENA_CAPACITY ((size_t)64 * 1024)
 #define LIST_ITEMS 12
 #define CRANK_DETENT 30.0f // crank degrees per list-item step
 
@@ -50,6 +51,13 @@ static char cached_label[40]; // rewritten every frame; only painted on bump
 
 static float cube_yaw; // page 5 cube rotation (crank + auto-drift)
 static float cube_pitch;
+
+static int tab_active; // page 6 TabBar selection
+static int focus6; // page 6 spatial focus index
+static float tscroll; // page 6 builder-grid offset
+static LCDBitmap* snap; // render_to_bitmap result, made once at init
+static PuiAnim shake_anim; // offset_box shake on the fx tab
+static float shake_dx;
 
 static float slider_val = 0.5f; // page 4 slider (crank-driven)
 static float prog_val; // page 4 progress bar (PuiAnim loop)
@@ -145,6 +153,28 @@ static void p4_vis_toggled(void* userdata) {
     vis_on = !vis_on;
 }
 
+static void tab_selected(int index, void* userdata) {
+    (void)userdata;
+    tab_active = index;
+}
+
+static void shake_pressed(void* userdata) {
+    (void)userdata;
+    pui_anim_start(&shake_anim, 0.4f);
+}
+
+// pui_grid_view_builder cell: numbered bordered box, built on demand.
+static PuiWidget* build_grid_cell(PuiArena* a, int index, void* userdata) {
+    (void)userdata;
+    char* label = pui_arena_alloc(a, 12);
+    if (label == NULL)
+        return NULL;
+    snprintf(label, 12, "%d", index + 1);
+    return pui_decorated_box(a,
+        (PuiDecoration){ .border_width = 1.0f, .border_color = kColorBlack, .corner_radius = 2.0f },
+        pui_center(a, pui_text(a, label, font)));
+}
+
 // pui_list_view_builder item: label built into the frame arena.
 static PuiWidget* build_list_item(PuiArena* a, int index, void* userdata) {
     (void)userdata;
@@ -225,7 +255,7 @@ static PuiWidget* build_page_list(PlaydateAPI* pd, PuiWidget** list_out) {
             .cross_axis_alignment = PUI_CROSS_AXIS_ALIGNMENT_STRETCH,
             .spacing = 6.0f,
         },
-        PUI_CHILDREN(pui_text(&arena, "pui 1/5 - core widgets", font), flex_row, stack_bar,
+        PUI_CHILDREN(pui_text(&arena, "pui 1/6 - core widgets", font), flex_row, stack_bar,
             pui_expanded(&arena, 1, list)));
 }
 
@@ -266,7 +296,7 @@ static PuiWidget* build_page_extras(PuiWidget** grid_out) {
                              },
                              PUI_CHILDREN(pui_image(&arena, icon),
                                  pui_padding(&arena, (PuiEdgeInsets){ .left = 6.0f },
-                                     pui_text(&arena, "pui 2/5 - extras", NULL)),
+                                     pui_text(&arena, "pui 2/6 - extras", NULL)),
                                  pui_spacer(&arena, 1), pui_text(&arena, "v0.1", NULL))),
                 pui_layout_builder(&arena, build_constraints_label, NULL),
                 // RepaintBoundary proof: cached_label is rewritten every
@@ -322,7 +352,7 @@ static PuiWidget* build_page_new(PuiWidget** builder_list_out) {
                 .spacing = 5.0f,
             },
             PUI_CHILDREN(pui_marquee(&arena,
-                             "pui 3/5 - builder list, nine-patch, toggles, pager, marquee, dither "
+                             "pui 3/6 - builder list, nine-patch, toggles, pager, marquee, dither "
                              "- B opens the dialog",
                              NULL, ticks * 1.2f),
                 np, controls, pager, pui_expanded(&arena, 1, blist))));
@@ -399,7 +429,7 @@ static PuiWidget* build_page_controls(void) {
                 .cross_axis_alignment = PUI_CROSS_AXIS_ALIGNMENT_STRETCH,
                 .spacing = 3.0f,
             },
-            PUI_CHILDREN(pui_text(&arena, "pui 4/5 - controls & focus", NULL), slider_row,
+            PUI_CHILDREN(pui_text(&arena, "pui 4/6 - controls & focus", NULL), slider_row,
                 progress_row, pui_divider(&arena, 1.0f), fit_row, invert_row,
                 pui_visibility(
                     &arena, vis_on, 1, pui_text(&arena, "Visibility: hidden keeps this gap", NULL)),
@@ -537,9 +567,85 @@ static PuiWidget* build_page_cube(void) {
                 .cross_axis_alignment = PUI_CROSS_AXIS_ALIGNMENT_STRETCH,
                 .spacing = 4.0f,
             },
-            PUI_CHILDREN(pui_text(&arena, "pui 5/5 - CustomPaint 3D (p3d)", NULL),
+            PUI_CHILDREN(pui_text(&arena, "pui 5/6 - CustomPaint 3D (p3d)", NULL),
                 pui_expanded(&arena, 1, pui_custom_paint(&arena, scene_paint, NULL)),
                 pui_center(&arena, pui_text(&arena, hero_label, NULL)))));
+}
+
+// ---------------------------------------------------------------------------
+// Page 6: TabBar + builder grid, ellipsis text, OffsetBox, render_to_bitmap.
+// ---------------------------------------------------------------------------
+
+static PuiWidget* build_tab_grid(PuiWidget** grid_out) {
+    PuiWidget* g = pui_grid_view_builder(&arena,
+        (PuiGridViewStyle){
+            .cross_count = 4,
+            .main_spacing = 4.0f,
+            .cross_spacing = 4.0f,
+            .aspect_ratio = 2.4f,
+        },
+        400, tscroll, build_grid_cell, NULL);
+    *grid_out = g;
+    return g;
+}
+
+static PuiWidget* build_tab_list(void) {
+    // The same long string clipped (plain text) vs. truncated (ellipsis) at
+    // two widths.
+    static const char* long_str = "The quick brown fox jumps over the lazy dog";
+    PuiWidget* boxed[3];
+    static const float widths[3] = { 130.0f, 200.0f, PUI_UNSET };
+    for (int i = 0; i < 3; i++)
+        boxed[i] = pui_decorated_box(&arena,
+            (PuiDecoration){ .border_width = 1.0f, .border_color = kColorBlack },
+            pui_sized_box(&arena, widths[i], PUI_UNSET,
+                pui_padding_all(&arena, 2.0f, pui_text_ellipsis(&arena, long_str, NULL))));
+    return pui_column(&arena,
+        (PuiFlexStyle){
+            .cross_axis_alignment = PUI_CROSS_AXIS_ALIGNMENT_START,
+            .main_axis_size = PUI_MAIN_AXIS_SIZE_MIN,
+            .spacing = 5.0f,
+        },
+        PUI_CHILDREN(pui_text(&arena, "pui_text_ellipsis at 130 / 200 / full:", NULL), boxed[0],
+            boxed[1], boxed[2]));
+}
+
+static PuiWidget* build_tab_fx(void) {
+    // OffsetBox: the button's painting shakes while its layout slot (and
+    // focus geometry) stays put.
+    PuiWidget* shaker = pui_offset_box(&arena, shake_dx, 0.0f,
+        pui_button(&arena, 0, shake_pressed, NULL,
+            pui_padding_all(&arena, 4.0f, pui_text(&arena, "shake (OffsetBox)", NULL))));
+    return pui_column(&arena,
+        (PuiFlexStyle){
+            .cross_axis_alignment = PUI_CROSS_AXIS_ALIGNMENT_START,
+            .main_axis_size = PUI_MAIN_AXIS_SIZE_MIN,
+            .spacing = 6.0f,
+        },
+        PUI_CHILDREN(shaker, pui_text(&arena, "pui_render_to_bitmap (made once at init):", NULL),
+            pui_image(&arena, snap)));
+}
+
+static PuiWidget* build_page_tabs(PuiWidget** grid_out) {
+    static const char* tab_labels[3] = { "grid", "list", "fx" };
+    *grid_out = NULL;
+    PuiWidget* content = (tab_active == 0) ? build_tab_grid(grid_out)
+        : (tab_active == 1)                ? build_tab_list()
+                                           : build_tab_fx();
+    return pui_default_text_style(&arena, font,
+        pui_column(&arena,
+            (PuiFlexStyle){
+                .cross_axis_alignment = PUI_CROSS_AXIS_ALIGNMENT_STRETCH,
+                .spacing = 5.0f,
+            },
+            PUI_CHILDREN(
+                pui_row(&arena,
+                    (PuiFlexStyle){
+                        .cross_axis_alignment = PUI_CROSS_AXIS_ALIGNMENT_CENTER,
+                    },
+                    PUI_CHILDREN(pui_tab_bar(&arena, tab_labels, 3, tab_active, tab_selected, NULL),
+                        pui_spacer(&arena, 1), pui_text(&arena, "pui 6/6", NULL))),
+                pui_expanded(&arena, 1, content))));
 }
 
 static PuiWidget* build_dialog(void) {
@@ -585,6 +691,7 @@ static int update(void* userdata) {
 
     int selection_moved = 0;
     PDButtons nav4 = 0; // page 4 spatial-nav presses, applied after layout
+    PDButtons nav6 = 0; // page 6 likewise
     if (!dialog_open) {
         int prev_page = page;
         if (page < 3) {
@@ -638,6 +745,15 @@ static int update(void* userdata) {
                 hero_wire = !hero_wire;
             if (pushed & kButtonLeft)
                 page = 3;
+            if (pushed & kButtonRight)
+                page = 5;
+        } else if (page == 5) {
+            // Tabs page: spatial focus over the tabs (and the fx tab's
+            // button); crank scrolls the builder grid.
+            if (prev_page == 5)
+                nav6 = pushed & (kButtonUp | kButtonDown | kButtonLeft | kButtonRight);
+            if (tab_active == 0)
+                tscroll += crank;
         } else if (prev_page == 3) {
             // Crank drives the slider (full sweep ~3/4 turn), with the edge
             // tick; d-pad presses feed pui_focus_move after layout.
@@ -662,6 +778,13 @@ static int update(void* userdata) {
     if (pui_anim_done(&prog_anim))
         pui_anim_start(&prog_anim, 3.0f);
     prog_val = pui_ease_in_out_quad(pui_anim_tick(&prog_anim, 0.02f));
+    // OffsetBox shake: a decaying sine while the anim runs.
+    if (!pui_anim_done(&shake_anim)) {
+        float st = pui_anim_tick(&shake_anim, 0.02f);
+        shake_dx = sinf(st * 18.85f) * 8.0f * (1.0f - st);
+    } else {
+        shake_dx = 0.0f;
+    }
 
     // Mini pager eases toward a target page that advances every ~1.5s.
     float pager_target = (float)(((int)(ticks / 75.0f)) % 3);
@@ -673,10 +796,12 @@ static int update(void* userdata) {
     PuiWidget* list = NULL;
     PuiWidget* grid = NULL;
     PuiWidget* blist = NULL;
+    PuiWidget* tgrid = NULL;
     PuiWidget* body = pui_padding_all(&arena, 8.0f,
         pui_indexed_stack(&arena, page, PUI_ALIGNMENT_TOP_LEFT,
             PUI_CHILDREN(build_page_list(pd, &list), build_page_extras(&grid),
-                build_page_new(&blist), build_page_controls(), build_page_cube())));
+                build_page_new(&blist), build_page_controls(), build_page_cube(),
+                build_page_tabs(&tgrid))));
     PuiWidget* root = pui_overlay(
         &arena, body, build_dialog(), PUI_ALIGNMENT_CENTER, (LCDColor)(uintptr_t)scrim_pattern, 1);
 
@@ -690,6 +815,8 @@ static int update(void* userdata) {
             focus_count = 1;
     } else if (page == 3) {
         pui_focus_apply(root, focus4);
+    } else if (page == 5) {
+        pui_focus_apply(root, focus6);
     }
 
     pui_render_frame(root, pd);
@@ -707,6 +834,13 @@ static int update(void* userdata) {
             page = 4; // walked off the right edge: on to the cube
         else
             focus4 = next;
+    }
+    if (page == 5 && nav6 != 0 && !dialog_open) {
+        int next = pui_focus_move(root, focus6, nav6);
+        if (next == focus6 && (nav6 & kButtonLeft))
+            page = 4; // walked off the left edge: back to the 3D page
+        else
+            focus6 = next;
     }
 
     // Post-layout scroll bookkeeping for the next frame. Only the active
@@ -727,6 +861,9 @@ static int update(void* userdata) {
     if (blist != NULL)
         bscroll = clamp_scroll(
             pd, bscroll, pui_list_view_builder_max_scroll(blist), page == 2 ? crank : 0.0f);
+    if (tgrid != NULL)
+        tscroll = clamp_scroll(pd, tscroll, pui_grid_view_builder_max_scroll(tgrid),
+            (page == 5 && tab_active == 0) ? crank : 0.0f);
 
     return 1;
 }
@@ -762,6 +899,20 @@ int eventHandler(PlaydateAPI* pd, PDSystemEvent event, uint32_t arg) {
 
         pui_init(pd);
         pui_arena_init(&arena, arena_buffer, ARENA_CAPACITY);
+
+        // render_to_bitmap demo: a small card rendered once into a bitmap
+        // (page 6 shows it via pui_image); the tree is frame-arena temp.
+        PuiWidget* card = pui_decorated_box(&arena,
+            (PuiDecoration){
+                .has_fill = 1,
+                .fill = kColorWhite,
+                .border_width = 2.0f,
+                .border_color = kColorBlack,
+                .corner_radius = 4.0f,
+            },
+            pui_center(&arena, pui_text(&arena, "bitmap", font)));
+        snap = pui_render_to_bitmap(card, pd, 100, 36);
+        pui_arena_reset(&arena);
         pd->system->setUpdateCallback(update, pd);
         pd->display->setRefreshRate(50.0f);
     }
