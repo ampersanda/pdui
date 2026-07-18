@@ -70,6 +70,55 @@ PuiWidget* pui_radio(PuiArena* arena, int selected, int focused, PuiOnPress on_s
 }
 
 // ---------------------------------------------------------------------------
+// TabBar (composition over Button)
+// ---------------------------------------------------------------------------
+
+// Arena-allocated per-tab trampoline: PuiOnPress carries one pointer, the
+// tab callback needs (index, userdata).
+typedef struct {
+    PuiOnSelect fn;
+    void* userdata;
+    int index;
+} PuiTabThunk;
+
+static void pui_tab_pressed(void* userdata) {
+    const PuiTabThunk* t = (const PuiTabThunk*)userdata;
+    if (t->fn != NULL)
+        t->fn(t->index, t->userdata);
+}
+
+PuiWidget* pui_tab_bar(PuiArena* arena, const char* const* labels, int count, int active,
+    PuiOnSelect on_select, void* userdata) {
+    if (labels == NULL || count <= 0)
+        return NULL;
+    if (count > 8)
+        count = 8;
+    PuiWidget* tabs[8];
+    for (int i = 0; i < count; i++) {
+        PuiTabThunk* t = (PuiTabThunk*)pui_arena_alloc(arena, sizeof(PuiTabThunk));
+        if (t == NULL)
+            return NULL;
+        t->fn = on_select;
+        t->userdata = userdata;
+        t->index = i;
+        // The label sits on 3px of bottom padding; the active tab pins a 2px
+        // underline (stretched to the label width) into that space.
+        PuiWidget* label = pui_padding(
+            arena, (PuiEdgeInsets){ .bottom = 3.0f }, pui_text(arena, labels[i], NULL));
+        PuiWidget* content = label;
+        if (i == active)
+            content = pui_stack(arena, PUI_ALIGNMENT_TOP_LEFT,
+                PUI_CHILDREN(label,
+                    pui_positioned(arena, 0.0f, PUI_UNSET, 0.0f, 0.0f,
+                        pui_sized_box(
+                            arena, PUI_UNSET, 2.0f, pui_colored_box(arena, kColorBlack, NULL)))));
+        tabs[i] = pui_button(arena, 0, pui_tab_pressed, t, pui_padding_all(arena, 3.0f, content));
+    }
+    return pui_row(arena,
+        (PuiFlexStyle){ .main_axis_size = PUI_MAIN_AXIS_SIZE_MIN, .spacing = 6.0f }, tabs, count);
+}
+
+// ---------------------------------------------------------------------------
 // Slider
 // ---------------------------------------------------------------------------
 
@@ -156,6 +205,13 @@ int pui_dispatch_press(const PuiWidget* root, PDButtons pushed) {
                 return 1;
         }
         return 0;
+    case PUI_WIDGET_GRID_VIEW_BUILDER:
+        for (int i = 0; i < root->as.grid_view_builder.visible_count; i++) {
+            if (root->as.grid_view_builder.visible[i] != NULL
+                && pui_dispatch_press(root->as.grid_view_builder.visible[i], pushed))
+                return 1;
+        }
+        return 0;
     case PUI_WIDGET_PAGE_VIEW:
         // Presses go to the page nearest the current position.
         if (root->as.page_view.count > 0)
@@ -232,6 +288,7 @@ static void pui_focus_walk(PuiWidget* w, int target, int* counter) {
         }
         return;
     case PUI_WIDGET_LIST_VIEW_BUILDER:
+    case PUI_WIDGET_GRID_VIEW_BUILDER:
         return; // items don't exist until layout; builder sets focus itself
     case PUI_WIDGET_VISIBILITY:
         return; // hidden subtree: unreachable, consumes no indices
@@ -324,6 +381,7 @@ static void pui_button_walk(
         }
         return;
     case PUI_WIDGET_LIST_VIEW_BUILDER:
+    case PUI_WIDGET_GRID_VIEW_BUILDER:
         return; // parity with pui_focus_walk: builder items aren't indexed
     case PUI_WIDGET_VISIBILITY:
         return;

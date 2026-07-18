@@ -67,6 +67,7 @@ function filterNav(q) {
 <a href="pui_fractionally_sized_box.html" data-name="pui_fractionally_sized_box">pui_fractionally_sized_box</a>
 <a href="pui_grid_view.html" data-name="pui_grid_view">pui_grid_view</a>
 <a href="pui_grid_view.html" data-name="pui_grid_view">pui_grid_view</a>
+<a href="pui_grid_view_builder.html" data-name="pui_grid_view_builder">pui_grid_view_builder</a>
 <a href="pui_image.html" data-name="pui_image">pui_image</a>
 <a href="pui_image.html" data-name="pui_image">pui_image</a>
 <a href="pui_indexed_stack.html" data-name="pui_indexed_stack">pui_indexed_stack</a>
@@ -77,6 +78,7 @@ function filterNav(q) {
 <a href="pui_list_view_builder.html" data-name="pui_list_view_builder">pui_list_view_builder</a>
 <a href="pui_marquee.html" data-name="pui_marquee">pui_marquee</a>
 <a href="pui_nine_patch.html" data-name="pui_nine_patch">pui_nine_patch</a>
+<a href="pui_offset_box.html" data-name="pui_offset_box">pui_offset_box</a>
 <a href="pui_padding.html" data-name="pui_padding">pui_padding</a>
 <a href="pui_page_view.html" data-name="pui_page_view">pui_page_view</a>
 <a href="pui_paragraph.html" data-name="pui_paragraph">pui_paragraph</a>
@@ -88,7 +90,9 @@ function filterNav(q) {
 <a href="pui_slider.html" data-name="pui_slider">pui_slider</a>
 <a href="pui_spacer.html" data-name="pui_spacer">pui_spacer</a>
 <a href="pui_stack.html" data-name="pui_stack">pui_stack</a>
+<a href="pui_tab_bar.html" data-name="pui_tab_bar">pui_tab_bar</a>
 <a href="pui_text.html" data-name="pui_text">pui_text</a>
+<a href="pui_text_ellipsis.html" data-name="pui_text_ellipsis">pui_text_ellipsis</a>
 <a href="pui_visibility.html" data-name="pui_visibility" class="current">pui_visibility</a>
 <a href="pui_wrap.html" data-name="pui_wrap">pui_wrap</a></nav>
 <main><h1><code>pui_visibility</code></h1><p class="equiv">Flutter equivalent: <b>Visibility</b></p><pre><code>PuiWidget* pui_visibility(PuiArena* arena, int visible, int maintain_size, PuiWidget* child);</code></pre><p class="desc">Visible → returns the child as-is. Hidden + <code>maintain_size</code> → laid out (keeps its slot) but never painted; its buttons drop out of focus/press. Hidden without → returns <code>NULL</code> (child is gone).</p><h3>Header notes</h3><p class='desc'>Flutter&#x27;s Visibility: when <code>visible</code> the child is returned as-is (zero overhead); when hidden with <code>maintain_size</code> the child is laid out (keeps its slot in a Row/Column) but not painted, and its buttons drop out of focus/press traversal; when hidden without <code>maintain_size</code> returns NULL (multi-child constructors drop NULL entries — the child is simply gone).</p><p><a href="index.html">&larr; all widgets</a></p></main></div></body></html>

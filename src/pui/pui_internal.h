@@ -59,6 +59,7 @@ void pui_layout_fitted_box(PuiWidget* w, PuiConstraints c);
 void pui_layout_progress_bar(PuiWidget* w, PuiConstraints c);
 void pui_layout_custom_paint(PuiWidget* w, PuiConstraints c);
 void pui_paint_custom_paint(const PuiWidget* w, PlaydateAPI* pd, float x, float y);
+void pui_paint_offset_box(const PuiWidget* w, PlaydateAPI* pd, float x, float y);
 void pui_paint_colored_box(const PuiWidget* w, PlaydateAPI* pd, float x, float y);
 void pui_paint_invert_box(const PuiWidget* w, PlaydateAPI* pd, float x, float y);
 void pui_paint_fitted_box(const PuiWidget* w, PlaydateAPI* pd, float x, float y);
@@ -108,9 +109,11 @@ void pui_draw_scrollbar(PlaydateAPI* pd, PuiAxis axis, float x, float y, PuiSize
 void pui_layout_list_view(PuiWidget* w, PuiConstraints c);
 void pui_layout_grid_view(PuiWidget* w, PuiConstraints c);
 void pui_layout_list_view_builder(PuiWidget* w, PuiConstraints c);
+void pui_layout_grid_view_builder(PuiWidget* w, PuiConstraints c);
 void pui_paint_list_view(const PuiWidget* w, PlaydateAPI* pd, float x, float y);
 void pui_paint_grid_view(const PuiWidget* w, PlaydateAPI* pd, float x, float y);
 void pui_paint_list_view_builder(const PuiWidget* w, PlaydateAPI* pd, float x, float y);
+void pui_paint_grid_view_builder(const PuiWidget* w, PlaydateAPI* pd, float x, float y);
 
 // --- pui_input.c ------------------------------------------------------------
 

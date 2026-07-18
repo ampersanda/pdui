@@ -163,6 +163,8 @@ typedef enum {
     PUI_WIDGET_SLIDER,
     PUI_WIDGET_PROGRESS_BAR,
     PUI_WIDGET_CUSTOM_PAINT,
+    PUI_WIDGET_OFFSET_BOX,
+    PUI_WIDGET_GRID_VIEW_BUILDER,
 } PuiWidgetKind;
 
 // CustomPaint callback: draw anything inside `bounds` (absolute screen px;
@@ -330,7 +332,7 @@ struct PuiWidget {
             const char* text; // NOT copied; must outlive the frame
             size_t len;
             LCDFont* font;
-            int wrap; // 0 = single line; 1 = greedy word wrap ('\n' respected)
+            int wrap; // 0 = single line; 1 = word wrap; 2 = ellipsis (see pui_text_ellipsis)
         } text;
         struct {
             const char* text; // NOT copied; must outlive the frame
@@ -440,6 +442,22 @@ struct PuiWidget {
             PuiCustomPaintFn fn;
             void* userdata;
         } custom_paint;
+        struct {
+            float dx; // paint-time translation in px; layout is unaffected
+            float dy;
+        } offset_box;
+        struct {
+            PuiItemBuilder builder;
+            void* userdata;
+            PuiArena* arena; // items are built into the same arena
+            PuiGridViewStyle style;
+            int item_count;
+            float offset;
+            float content_main;
+            PuiWidget** visible; // built during layout: on-screen rows only
+            int visible_count;
+            int first_index; // item index of visible[0]
+        } grid_view_builder;
     } as;
 };
 
@@ -782,6 +800,42 @@ PuiWidget* pui_progress_bar(PuiArena* arena, float value);
 // pd->graphics API inside — canvases, charts, 3D, particles.
 PuiWidget* pui_custom_paint(PuiArena* arena, PuiCustomPaintFn fn, void* userdata);
 
+// Single-line text that truncates with "..." when the incoming max width is
+// too small (Flutter's TextOverflow.ellipsis). Sizes like pui_text, capped
+// at the max width; the cut respects UTF-8 boundaries. Same string-not-
+// copied contract as pui_text; NULL font = DefaultTextStyle.
+PuiWidget* pui_text_ellipsis(PuiArena* arena, const char* text, LCDFont* font);
+
+// Translates its child's *painting* by (dx, dy) px — layout, size, and
+// hit/focus geometry are unaffected (Flutter's Transform.translate). Cheap
+// per-frame animation lever: drive dx/dy from a PuiAnim for shakes and
+// slide-ins. Painting is NOT clipped to the box, so the child may draw
+// outside it (wrap in pui_clip_rect to contain it).
+PuiWidget* pui_offset_box(PuiArena* arena, float dx, float dy, PuiWidget* child);
+
+// Virtualized GridView (vertical, style.cross_count columns): only the rows
+// intersecting the viewport are built via `builder` and laid out, so
+// item_count can be thousands. Cell size comes from the viewport width and
+// style.aspect_ratio, like pui_grid_view; same offset/scrollbar model.
+// Items are not visited by pui_focus_apply/pui_focus_move — set `focused`
+// inside the builder, as with pui_list_view_builder.
+PuiWidget* pui_grid_view_builder(PuiArena* arena, PuiGridViewStyle style, int item_count,
+    float offset, PuiItemBuilder builder, void* userdata);
+float pui_grid_view_builder_max_scroll(const PuiWidget* gvb);
+float pui_grid_view_builder_reveal_offset(const PuiWidget* gvb, int index);
+
+// Tab-selection callback: `index` is the pressed tab.
+typedef void (*PuiOnSelect)(int index, void* userdata);
+
+// Tab bar sugar: a Row of Buttons, one per label, with a 2px underline
+// under the `active` tab. Pressing a tab (focus + A, via the normal
+// pui_focus_apply / pui_dispatch_press flow) calls on_select(index,
+// userdata) — flip your own active-index state there and pair it with an
+// IndexedStack for the pages. `labels` must outlive the frame; count is
+// capped at 8.
+PuiWidget* pui_tab_bar(PuiArena* arena, const char* const* labels, int count, int active,
+    PuiOnSelect on_select, void* userdata);
+
 // ---------------------------------------------------------------------------
 // Scroll physics
 // ---------------------------------------------------------------------------
@@ -883,6 +937,13 @@ void pui_paint(const PuiWidget* widget, PlaydateAPI* pd, float x, float y);
 // Convenience: lays `root` out against the full screen and paints it at the
 // origin. Tolerates a NULL root (draws nothing).
 void pui_render_frame(PuiWidget* root, PlaydateAPI* pd);
+
+// Renders a widget tree into a fresh LCDBitmap of the given size (laid out
+// tightly against it, transparent background). The caller owns the bitmap
+// (freeBitmap when done) — don't call it every frame. Bridges pui into the
+// sprite system, screen-transition wipes, or any bitmap pipeline. Returns
+// NULL on a NULL root or allocation failure.
+LCDBitmap* pui_render_to_bitmap(PuiWidget* root, PlaydateAPI* pd, int width, int height);
 
 #ifdef __cplusplus
 }

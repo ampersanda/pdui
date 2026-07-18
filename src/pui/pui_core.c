@@ -216,6 +216,9 @@ PuiSize pui_layout(PuiWidget* widget, PuiConstraints constraints) {
     case PUI_WIDGET_LIST_VIEW_BUILDER:
         pui_layout_list_view_builder(widget, constraints);
         break;
+    case PUI_WIDGET_GRID_VIEW_BUILDER:
+        pui_layout_grid_view_builder(widget, constraints);
+        break;
     case PUI_WIDGET_IMAGE:
         pui_layout_image(widget, constraints);
         break;
@@ -261,6 +264,7 @@ PuiSize pui_layout(PuiWidget* widget, PuiConstraints constraints) {
     case PUI_WIDGET_REPAINT_BOUNDARY:
     case PUI_WIDGET_INVERT_BOX:
     case PUI_WIDGET_VISIBILITY:
+    case PUI_WIDGET_OFFSET_BOX:
         // Size-transparent wrappers (and paint-only decorators).
         pui_layout_child_or_min(widget, constraints);
         break;
@@ -353,6 +357,12 @@ void pui_paint(const PuiWidget* widget, PlaydateAPI* pd, float x, float y) {
     case PUI_WIDGET_LIST_VIEW_BUILDER:
         pui_paint_list_view_builder(widget, pd, x, y);
         return;
+    case PUI_WIDGET_GRID_VIEW_BUILDER:
+        pui_paint_grid_view_builder(widget, pd, x, y);
+        return;
+    case PUI_WIDGET_OFFSET_BOX:
+        pui_paint_offset_box(widget, pd, x, y);
+        return;
     default:
         break;
     }
@@ -375,4 +385,20 @@ void pui_render_frame(PuiWidget* root, PlaydateAPI* pd) {
         return; // arena exhausted mid-build, or empty tree: skip the frame
     pui_layout(root, pui_constraints_loose((float)LCD_COLUMNS, (float)LCD_ROWS));
     pui_paint(root, pd, 0.0f, 0.0f);
+}
+
+LCDBitmap* pui_render_to_bitmap(PuiWidget* root, PlaydateAPI* pd, int width, int height) {
+    if (root == NULL || width <= 0 || height <= 0)
+        return NULL;
+    pui_pd = pd;
+    LCDBitmap* bitmap = pd->graphics->newBitmap(width, height, kColorClear);
+    if (bitmap == NULL)
+        return NULL;
+    pui_layout(root, pui_constraints_tight((float)width, (float)height));
+    int saved = pui_clip_stash(); // clips inside are bitmap-local
+    pd->graphics->pushContext(bitmap);
+    pui_paint(root, pd, 0.0f, 0.0f);
+    pd->graphics->popContext();
+    pui_clip_unstash(saved);
+    return bitmap;
 }

@@ -26,6 +26,13 @@ PuiWidget* pui_paragraph(PuiArena* arena, const char* text, LCDFont* font) {
     return w;
 }
 
+PuiWidget* pui_text_ellipsis(PuiArena* arena, const char* text, LCDFont* font) {
+    PuiWidget* w = pui_text(arena, text, font);
+    if (w != NULL)
+        w->as.text.wrap = 2;
+    return w;
+}
+
 PuiWidget* pui_marquee(PuiArena* arena, const char* text, LCDFont* font, float shift) {
     PuiWidget* w = pui_widget_alloc(arena, PUI_WIDGET_MARQUEE, NULL);
     if (w == NULL)
@@ -109,7 +116,7 @@ void pui_layout_text(PuiWidget* widget, PuiConstraints constraints) {
         widget->as.text.font = pui_ambient_font;
     PuiSize s = { 0.0f, 0.0f };
     if (pui_pd != NULL && widget->as.text.text != NULL) {
-        if (widget->as.text.wrap && constraints.max_width < PUI_INFINITY) {
+        if (widget->as.text.wrap == 1 && constraints.max_width < PUI_INFINITY) {
             float widest = 0.0f;
             int lines = pui_wrap_lines(pui_pd, widget->as.text.font, widget->as.text.text,
                 widget->as.text.len, constraints.max_width, 0, 0.0f, 0.0f, &widest);
@@ -142,16 +149,55 @@ void pui_layout_marquee(PuiWidget* widget, PuiConstraints constraints) {
 // Paint
 // ---------------------------------------------------------------------------
 
+// Longest UTF-8-safe prefix of text whose width (plus `extra` px) fits in
+// `avail`, found by binary search over the byte length.
+static size_t pui_ellipsis_fit(
+    PlaydateAPI* pd, LCDFont* font, const char* text, size_t len, float avail, float extra) {
+    size_t lo = 0;
+    size_t hi = len;
+    while (lo < hi) {
+        size_t mid = (lo + hi + 1) / 2;
+        while (mid < len && ((unsigned char)text[mid] & 0xC0) == 0x80)
+            mid++; // never split a UTF-8 sequence
+        float wpx = (float)pd->graphics->getTextWidth(font, text, mid, kUTF8Encoding, 0);
+        if (wpx + extra <= avail)
+            lo = mid;
+        else {
+            hi = mid - 1;
+            while (hi > lo && ((unsigned char)text[hi] & 0xC0) == 0x80)
+                hi--;
+        }
+    }
+    return lo;
+}
+
 void pui_paint_text(const PuiWidget* widget, PlaydateAPI* pd, float x, float y) {
     if (widget->as.text.text == NULL)
         return;
     pd->graphics->setFont(widget->as.text.font);
-    if (widget->as.text.wrap)
+    if (widget->as.text.wrap == 1) {
         pui_wrap_lines(pd, widget->as.text.font, widget->as.text.text, widget->as.text.len,
             widget->size.width, 1, x, y, NULL);
-    else
-        pd->graphics->drawText(
-            widget->as.text.text, widget->as.text.len, kUTF8Encoding, (int)x, (int)y);
+        return;
+    }
+    if (widget->as.text.wrap == 2) {
+        float full = (float)pd->graphics->getTextWidth(
+            widget->as.text.font, widget->as.text.text, widget->as.text.len, kUTF8Encoding, 0);
+        if (full > widget->size.width + 0.5f) {
+            static const char ell[] = "...";
+            float ew = (float)pd->graphics->getTextWidth(
+                widget->as.text.font, ell, sizeof(ell) - 1, kUTF8Encoding, 0);
+            size_t keep = pui_ellipsis_fit(pd, widget->as.text.font, widget->as.text.text,
+                widget->as.text.len, widget->size.width, ew);
+            float kept_w = (float)pd->graphics->getTextWidth(
+                widget->as.text.font, widget->as.text.text, keep, kUTF8Encoding, 0);
+            pd->graphics->drawText(widget->as.text.text, keep, kUTF8Encoding, (int)x, (int)y);
+            pd->graphics->drawText(ell, sizeof(ell) - 1, kUTF8Encoding, (int)(x + kept_w), (int)y);
+            return;
+        }
+    }
+    pd->graphics->drawText(
+        widget->as.text.text, widget->as.text.len, kUTF8Encoding, (int)x, (int)y);
 }
 
 void pui_paint_marquee(const PuiWidget* widget, PlaydateAPI* pd, float x, float y) {

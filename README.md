@@ -70,6 +70,10 @@ pui_render_frame(root, pd);
 | `pui_slider(arena, value, focused)` | `Slider` | Track + round thumb at `value` 0..1. Purely visual, state caller-owned: move the value on crank/d-pad, pass it back. `focused` fills the thumb (slider focus is caller-managed). Fills the incoming width, 16px tall. |
 | `pui_progress_bar(arena, value)` | `LinearProgressIndicator` | Determinate bar, `value` 0..1: rounded 1px outline, black fill growing left→right. Fills the incoming width, 8px tall. |
 | `pui_custom_paint(arena, fn, userdata)` | `CustomPaint` | Escape hatch into raw drawing: layout hands `fn` its absolute bounds every frame (clipped); draw anything with `pd->graphics` — canvases, charts, particles, software 3D (the demo's spinning cube). Fills the incoming max on bounded axes. |
+| `pui_text_ellipsis(arena, text, font)` | `Text` (ellipsis) | Single line that truncates with "..." when the incoming max width is too small; the cut respects UTF-8 boundaries. Same contract as `pui_text`. |
+| `pui_offset_box(arena, dx, dy, child)` | `Transform.translate` | Translates the child's *painting* by (dx, dy) px; layout, size, and focus geometry are unaffected. Drive from a `PuiAnim` for shakes/slide-ins. Not clipped — wrap in ClipRect to contain it. |
+| `pui_grid_view_builder(arena, style, item_count, offset, builder, userdata)` | `GridView.builder` | Virtualized grid: only viewport-intersecting rows are built and laid out, so `item_count` can be thousands. Cell size from viewport width + `aspect_ratio`; same offset/scrollbar model (`pui_grid_view_builder_max_scroll` / `_reveal_offset`). |
+| `pui_tab_bar(arena, labels, count, active, on_select, userdata)` | `TabBar` | Row of Buttons with a 2px underline under `active`; pressing a tab calls `on_select(index, userdata)` — flip your own state and pair with an IndexedStack. |
 
 Scrollables clamp with `pui_*_max_scroll()` / reveal a selection with
 `pui_*_reveal_offset()` after layout. Focus traversal:
@@ -84,7 +88,10 @@ key-repeat: `pui_repeat_step(&rep, held)` gives the Playdate-keyboard feel
 crank drag (`pui_scroll_by`), and eased scroll-to-target (`pui_scroll_to`,
 pairs with `pui_*_reveal_offset`). Animation: `PuiAnim` +
 `pui_anim_tick(&a, dt)` gives 0..1 progress to shape with `pui_ease_*`
-curves and `pui_lerpf` (e.g. easing a PageView's `position`).
+curves and `pui_lerpf` (e.g. easing a PageView's `position`). Bitmap
+bridge: `pui_render_to_bitmap(root, pd, w, h)` renders a tree into a fresh
+caller-owned `LCDBitmap` (sprite-system interop, transition wipes) — not a
+per-frame call.
 
 Multi-child constructors take `(children, count)`; use `PUI_CHILDREN(a, b, c)` to
 pass an inline list. `NULL` children are dropped, so conditional children

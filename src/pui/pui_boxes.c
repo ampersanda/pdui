@@ -229,6 +229,15 @@ PuiWidget* pui_custom_paint(PuiArena* arena, PuiCustomPaintFn fn, void* userdata
     return w;
 }
 
+PuiWidget* pui_offset_box(PuiArena* arena, float dx, float dy, PuiWidget* child) {
+    PuiWidget* w = pui_widget_alloc(arena, PUI_WIDGET_OFFSET_BOX, child);
+    if (w == NULL)
+        return NULL;
+    w->as.offset_box.dx = dx;
+    w->as.offset_box.dy = dy;
+    return w;
+}
+
 // 4x4 Bayer ordered-dither patterns, 17 darkness levels (0 = white,
 // 16 = black), tiled to the 8x8 LCDPattern with an opaque mask.
 static LCDPattern pui_dither_patterns[17];
@@ -518,6 +527,12 @@ void pui_paint_progress_bar(const PuiWidget* widget, PlaydateAPI* pd, float x, f
     int fill = (int)((float)(iw - 4) * widget->as.progress_bar.value + 0.5f);
     if (fill > 0 && ih > 4)
         pd->graphics->fillRoundRect(ix + 2, iy + 2, fill, ih - 4, 2, kColorBlack);
+}
+
+void pui_paint_offset_box(const PuiWidget* widget, PlaydateAPI* pd, float x, float y) {
+    if (widget->child != NULL)
+        pui_paint(widget->child, pd, x + widget->as.offset_box.dx + widget->child->rel_x,
+            y + widget->as.offset_box.dy + widget->child->rel_y);
 }
 
 void pui_paint_custom_paint(const PuiWidget* widget, PlaydateAPI* pd, float x, float y) {

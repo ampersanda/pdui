@@ -409,6 +409,134 @@ void pui_layout_list_view_builder(PuiWidget* widget, PuiConstraints constraints)
     }
 }
 
+// ---------------------------------------------------------------------------
+// GridView.builder (virtualized)
+// ---------------------------------------------------------------------------
+
+PuiWidget* pui_grid_view_builder(PuiArena* arena, PuiGridViewStyle style, int item_count,
+    float offset, PuiItemBuilder builder, void* userdata) {
+    PuiWidget* w = pui_widget_alloc(arena, PUI_WIDGET_GRID_VIEW_BUILDER, NULL);
+    if (w == NULL)
+        return NULL;
+    w->as.grid_view_builder.builder = builder;
+    w->as.grid_view_builder.userdata = userdata;
+    w->as.grid_view_builder.arena = arena;
+    w->as.grid_view_builder.style = style;
+    w->as.grid_view_builder.item_count = (item_count > 0) ? item_count : 0;
+    w->as.grid_view_builder.offset = offset;
+    w->as.grid_view_builder.content_main = 0.0f;
+    w->as.grid_view_builder.visible = NULL;
+    w->as.grid_view_builder.visible_count = 0;
+    w->as.grid_view_builder.first_index = 0;
+    return w;
+}
+
+float pui_grid_view_builder_max_scroll(const PuiWidget* gvb) {
+    if (gvb == NULL || gvb->kind != PUI_WIDGET_GRID_VIEW_BUILDER)
+        return 0.0f;
+    float max = gvb->as.grid_view_builder.content_main - gvb->size.height;
+    return (max > 0.0f) ? max : 0.0f;
+}
+
+float pui_grid_view_builder_reveal_offset(const PuiWidget* gvb, int index) {
+    if (gvb == NULL || gvb->kind != PUI_WIDGET_GRID_VIEW_BUILDER)
+        return 0.0f;
+    int n = gvb->as.grid_view_builder.item_count;
+    if (n == 0)
+        return gvb->as.grid_view_builder.offset;
+    if (index < 0)
+        index = 0;
+    if (index >= n)
+        index = n - 1;
+    PuiGridViewStyle st = gvb->as.grid_view_builder.style;
+    int cols = (st.cross_count >= 1) ? st.cross_count : 1;
+    float ratio = (st.aspect_ratio > 0.0f) ? st.aspect_ratio : 1.0f;
+    float cell_w = (gvb->size.width - st.cross_spacing * (float)(cols - 1)) / (float)cols;
+    if (cell_w < 0.0f)
+        cell_w = 0.0f;
+    float cell_h = cell_w / ratio;
+    float start = (float)(index / cols) * (cell_h + st.main_spacing);
+    return pui_reveal(gvb->as.grid_view_builder.offset, gvb->size.height, start, start + cell_h,
+        pui_grid_view_builder_max_scroll(gvb));
+}
+
+void pui_layout_grid_view_builder(PuiWidget* widget, PuiConstraints constraints) {
+    PuiGridViewStyle st = widget->as.grid_view_builder.style;
+    int cols = (st.cross_count >= 1) ? st.cross_count : 1;
+    float ratio = (st.aspect_ratio > 0.0f) ? st.aspect_ratio : 1.0f;
+    int count = widget->as.grid_view_builder.item_count;
+    float offset = widget->as.grid_view_builder.offset;
+
+    float vw = (constraints.max_width < PUI_INFINITY) ? constraints.max_width : 0.0f;
+    float cell_w = (vw - st.cross_spacing * (float)(cols - 1)) / (float)cols;
+    if (cell_w < 0.0f)
+        cell_w = 0.0f;
+    float cell_h = cell_w / ratio;
+    float stride = cell_h + st.main_spacing;
+
+    int rows = (count + cols - 1) / cols;
+    float content = (rows > 0) ? (float)rows * cell_h + (float)(rows - 1) * st.main_spacing : 0.0f;
+    widget->as.grid_view_builder.content_main = content;
+    float own_h = (constraints.max_height < PUI_INFINITY) ? constraints.max_height : content;
+    widget->size = pui_constraints_constrain(constraints, (PuiSize){ vw, own_h });
+
+    // Build only the rows intersecting the viewport.
+    int first_row = (stride > 0.0f) ? (int)(offset / stride) : 0;
+    if (first_row < 0)
+        first_row = 0;
+    int last_row = (stride > 0.0f) ? (int)((offset + widget->size.height) / stride) : -1;
+    if (last_row >= rows)
+        last_row = rows - 1;
+    int first = first_row * cols;
+    int n_vis = (count > 0 && last_row >= first_row) ? (last_row - first_row + 1) * cols : 0;
+    if (first + n_vis > count)
+        n_vis = count - first;
+    widget->as.grid_view_builder.first_index = first;
+    widget->as.grid_view_builder.visible_count = 0;
+    widget->as.grid_view_builder.visible = NULL;
+    if (n_vis > 0 && widget->as.grid_view_builder.builder != NULL) {
+        PuiWidget** vis = (PuiWidget**)pui_arena_alloc(
+            widget->as.grid_view_builder.arena, (size_t)n_vis * sizeof(PuiWidget*));
+        if (vis != NULL) {
+            PuiConstraints cc = pui_constraints_tight(cell_w, cell_h);
+            for (int i = 0; i < n_vis; i++) {
+                PuiWidget* item
+                    = widget->as.grid_view_builder.builder(widget->as.grid_view_builder.arena,
+                        first + i, widget->as.grid_view_builder.userdata);
+                vis[i] = item;
+                if (item == NULL)
+                    continue;
+                pui_layout(item, cc);
+                int col = (first + i) % cols;
+                int row = (first + i) / cols;
+                item->rel_x = (float)col * (cell_w + st.cross_spacing);
+                item->rel_y = (float)row * stride - offset;
+            }
+            widget->as.grid_view_builder.visible = vis;
+            widget->as.grid_view_builder.visible_count = n_vis;
+        }
+    }
+}
+
+void pui_paint_grid_view_builder(const PuiWidget* widget, PlaydateAPI* pd, float x, float y) {
+    float h = widget->size.height;
+    pui_push_clip(pd, (PuiRect){ x, y, widget->size.width, h });
+    for (int i = 0; i < widget->as.grid_view_builder.visible_count; i++) {
+        const PuiWidget* ch = widget->as.grid_view_builder.visible[i];
+        if (ch == NULL)
+            continue;
+        if (ch->rel_y + ch->size.height <= 0.0f || ch->rel_y >= h)
+            continue;
+        pui_paint(ch, pd, x + ch->rel_x, y + ch->rel_y);
+    }
+    pui_draw_scrollbar(pd, PUI_AXIS_VERTICAL, x, y, widget->size,
+        widget->as.grid_view_builder.offset, widget->as.grid_view_builder.content_main,
+        widget->as.grid_view_builder.style.scrollbar,
+        widget->as.grid_view_builder.style.scrollbar_draw,
+        widget->as.grid_view_builder.style.scrollbar_userdata);
+    pui_pop_clip(pd);
+}
+
 void pui_paint_list_view_builder(const PuiWidget* widget, PlaydateAPI* pd, float x, float y) {
     int vertical = (widget->as.list_view_builder.style.axis == PUI_AXIS_VERTICAL);
     float main_extent = vertical ? widget->size.height : widget->size.width;
