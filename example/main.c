@@ -3,11 +3,12 @@
 //
 // Controls:
 //   left/right  switch page (IndexedStack); on page 4 they move focus, and
-//               walking off the left edge leaves the page
+//               walking off an edge with no button that way changes page
+//               (left -> page 3, right -> page 5); page 5: left exits
 //   up/down     move list selection (page 1) — the list auto-scrolls;
 //               page 4: move focus spatially (pui_focus_move)
 //   crank       page 1: advance the selection (detented); page 2: scroll
-//               grid; page 4: drive the slider
+//               grid; page 4: drive the slider; page 5: spin the cube
 //   A           press the focused button
 
 #include <stdio.h>
@@ -45,6 +46,9 @@ static int dialog_open; // overlay state
 
 static PuiRepaintCache rb_cache; // page 2 RepaintBoundary cache (persists)
 static char cached_label[40]; // rewritten every frame; only painted on bump
+
+static float cube_yaw; // page 5 cube rotation (crank + auto-drift)
+static float cube_pitch;
 
 static float slider_val = 0.5f; // page 4 slider (crank-driven)
 static float prog_val; // page 4 progress bar (PuiAnim loop)
@@ -220,7 +224,7 @@ static PuiWidget* build_page_list(PlaydateAPI* pd, PuiWidget** list_out) {
             .cross_axis_alignment = PUI_CROSS_AXIS_ALIGNMENT_STRETCH,
             .spacing = 6.0f,
         },
-        PUI_CHILDREN(pui_text(&arena, "pui 1/4 - core widgets", font), flex_row, stack_bar,
+        PUI_CHILDREN(pui_text(&arena, "pui 1/5 - core widgets", font), flex_row, stack_bar,
             pui_expanded(&arena, 1, list)));
 }
 
@@ -261,7 +265,7 @@ static PuiWidget* build_page_extras(PuiWidget** grid_out) {
                              },
                              PUI_CHILDREN(pui_image(&arena, icon),
                                  pui_padding(&arena, (PuiEdgeInsets){ .left = 6.0f },
-                                     pui_text(&arena, "pui 2/4 - extras", NULL)),
+                                     pui_text(&arena, "pui 2/5 - extras", NULL)),
                                  pui_spacer(&arena, 1), pui_text(&arena, "v0.1", NULL))),
                 pui_layout_builder(&arena, build_constraints_label, NULL),
                 // RepaintBoundary proof: cached_label is rewritten every
@@ -317,7 +321,7 @@ static PuiWidget* build_page_new(PuiWidget** builder_list_out) {
                 .spacing = 5.0f,
             },
             PUI_CHILDREN(pui_marquee(&arena,
-                             "pui 3/4 - builder list, nine-patch, toggles, pager, marquee, dither "
+                             "pui 3/5 - builder list, nine-patch, toggles, pager, marquee, dither "
                              "- B opens the dialog",
                              NULL, ticks * 1.2f),
                 np, controls, pager, pui_expanded(&arena, 1, blist))));
@@ -394,12 +398,120 @@ static PuiWidget* build_page_controls(void) {
                 .cross_axis_alignment = PUI_CROSS_AXIS_ALIGNMENT_STRETCH,
                 .spacing = 3.0f,
             },
-            PUI_CHILDREN(pui_text(&arena, "pui 4/4 - controls & focus", NULL), slider_row,
+            PUI_CHILDREN(pui_text(&arena, "pui 4/5 - controls & focus", NULL), slider_row,
                 progress_row, pui_divider(&arena, 1.0f), fit_row, invert_row,
                 pui_visibility(
                     &arena, vis_on, 1, pui_text(&arena, "Visibility: hidden keeps this gap", NULL)),
                 pui_divider(&arena, 1.0f), row1, row2,
                 pui_center(&arena, pui_text(&arena, p4_status, NULL)))));
+}
+
+// ---------------------------------------------------------------------------
+// Page 5: CustomPaint 3D — a flat-shaded cube, software-projected.
+// ---------------------------------------------------------------------------
+
+// Face shading: 4 dither densities (bit set = white pixel), opaque mask.
+static LCDPattern cube_shades[4] = {
+    // ~12% black
+    { 0xFF, 0xBB, 0xFF, 0xEE, 0xFF, 0xBB, 0xFF, 0xEE, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+        0xFF },
+    // 25% black
+    { 0xDD, 0x77, 0xDD, 0x77, 0xDD, 0x77, 0xDD, 0x77, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+        0xFF },
+    // 50% black
+    { 0xAA, 0x55, 0xAA, 0x55, 0xAA, 0x55, 0xAA, 0x55, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+        0xFF },
+    // 75% black
+    { 0x44, 0x11, 0x44, 0x11, 0x44, 0x11, 0x44, 0x11, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+        0xFF },
+};
+
+// CustomPaint callback: rotate (yaw then pitch), perspective-project, cull
+// faces pointing away, fill front faces with a dither level from a fixed
+// light, outline the edges. Camera sits on -z looking at the origin.
+static void cube_paint(PlaydateAPI* pd, PuiRect b, void* userdata) {
+    (void)userdata;
+    static const float V[8][3] = {
+        { -1.0f, -1.0f, -1.0f },
+        { 1.0f, -1.0f, -1.0f },
+        { 1.0f, 1.0f, -1.0f },
+        { -1.0f, 1.0f, -1.0f },
+        { -1.0f, -1.0f, 1.0f },
+        { 1.0f, -1.0f, 1.0f },
+        { 1.0f, 1.0f, 1.0f },
+        { -1.0f, 1.0f, 1.0f },
+    };
+    static const int F[6][4] = {
+        { 0, 1, 2, 3 }, // -z
+        { 5, 4, 7, 6 }, // +z
+        { 4, 0, 3, 7 }, // -x
+        { 1, 5, 6, 2 }, // +x
+        { 4, 5, 1, 0 }, // -y
+        { 3, 2, 6, 7 }, // +y
+    };
+    static const float N[6][3] = {
+        { 0.0f, 0.0f, -1.0f },
+        { 0.0f, 0.0f, 1.0f },
+        { -1.0f, 0.0f, 0.0f },
+        { 1.0f, 0.0f, 0.0f },
+        { 0.0f, -1.0f, 0.0f },
+        { 0.0f, 1.0f, 0.0f },
+    };
+    static const float L[3] = { 0.40f, -0.60f, -0.69f }; // toward the light
+
+    float cy = cosf(cube_yaw), sy = sinf(cube_yaw);
+    float cp = cosf(cube_pitch), sp = sinf(cube_pitch);
+    float cx = b.x + b.width * 0.5f;
+    float cyc = b.y + b.height * 0.5f;
+    float half = (b.width < b.height ? b.width : b.height) * 0.5f;
+    const float dist = 4.0f; // camera distance in cube units
+    float scale = half * 2.0f; // projected px per unit at z = 0
+
+    float px[8], py[8];
+    for (int i = 0; i < 8; i++) {
+        float x = V[i][0] * cy + V[i][2] * sy;
+        float z = -V[i][0] * sy + V[i][2] * cy;
+        float y = V[i][1] * cp - z * sp;
+        z = V[i][1] * sp + z * cp;
+        float w = scale / (z + dist);
+        px[i] = cx + x * w;
+        py[i] = cyc + y * w;
+    }
+    for (int f = 0; f < 6; f++) {
+        // Rotate the face normal like the vertices; cull if it points away.
+        float nx = N[f][0] * cy + N[f][2] * sy;
+        float nz = -N[f][0] * sy + N[f][2] * cy;
+        float ny = N[f][1] * cp - nz * sp;
+        nz = N[f][1] * sp + nz * cp;
+        if (nz >= 0.0f)
+            continue; // facing away from the -z camera
+        float lum = nx * L[0] + ny * L[1] + nz * L[2]; // -1 dark .. 1 lit
+        int shade = (lum > 0.5f) ? 0 : (lum > 0.0f) ? 1 : (lum > -0.5f) ? 2 : 3;
+        int coords[8];
+        for (int k = 0; k < 4; k++) {
+            coords[2 * k] = (int)(px[F[f][k]] + 0.5f);
+            coords[2 * k + 1] = (int)(py[F[f][k]] + 0.5f);
+        }
+        pd->graphics->fillPolygon(
+            4, coords, (LCDColor)(uintptr_t)cube_shades[shade], kPolygonFillNonZero);
+        for (int k = 0; k < 4; k++) {
+            int j = (k + 1) % 4;
+            pd->graphics->drawLine(
+                coords[2 * k], coords[2 * k + 1], coords[2 * j], coords[2 * j + 1], 1, kColorBlack);
+        }
+    }
+}
+
+static PuiWidget* build_page_cube(void) {
+    return pui_default_text_style(&arena, font,
+        pui_column(&arena,
+            (PuiFlexStyle){
+                .cross_axis_alignment = PUI_CROSS_AXIS_ALIGNMENT_STRETCH,
+                .spacing = 4.0f,
+            },
+            PUI_CHILDREN(pui_text(&arena, "pui 5/5 - CustomPaint 3D", NULL),
+                pui_expanded(&arena, 1, pui_custom_paint(&arena, cube_paint, NULL)),
+                pui_center(&arena, pui_text(&arena, "crank spins - left exits", NULL)))));
 }
 
 static PuiWidget* build_dialog(void) {
@@ -487,6 +599,12 @@ static int update(void* userdata) {
         } else if (page == 2) {
             focus_idx = (focus_idx + focus_count + down_steps - up_steps) % focus_count;
             bscroll += crank;
+        } else if (page == 4) {
+            // Cube page: crank adds yaw on top of a slow auto-drift.
+            cube_yaw += 0.010f + crank * 0.0174533f; // deg -> rad
+            cube_pitch += 0.006f;
+            if (pushed & kButtonLeft)
+                page = 3;
         } else if (prev_page == 3) {
             // Crank drives the slider (full sweep ~3/4 turn), with the edge
             // tick; d-pad presses feed pui_focus_move after layout.
@@ -525,7 +643,7 @@ static int update(void* userdata) {
     PuiWidget* body = pui_padding_all(&arena, 8.0f,
         pui_indexed_stack(&arena, page, PUI_ALIGNMENT_TOP_LEFT,
             PUI_CHILDREN(build_page_list(pd, &list), build_page_extras(&grid),
-                build_page_new(&blist), build_page_controls())));
+                build_page_new(&blist), build_page_controls(), build_page_cube())));
     PuiWidget* root = pui_overlay(
         &arena, body, build_dialog(), PUI_ALIGNMENT_CENTER, (LCDColor)(uintptr_t)scrim_pattern, 1);
 
@@ -552,6 +670,8 @@ static int update(void* userdata) {
         int next = pui_focus_move(root, focus4, nav4);
         if (next == focus4 && (nav4 & kButtonLeft))
             page = 2;
+        else if (next == focus4 && (nav4 & kButtonRight))
+            page = 4; // walked off the right edge: on to the cube
         else
             focus4 = next;
     }
