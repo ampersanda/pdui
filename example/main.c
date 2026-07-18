@@ -2,9 +2,12 @@
 // style.
 //
 // Controls:
-//   left/right  switch page (IndexedStack)
-//   up/down     move list selection (page 1) — the list auto-scrolls
-//   crank       page 1: advance the selection (detented); page 2: scroll grid
+//   left/right  switch page (IndexedStack); on page 4 they move focus, and
+//               walking off the left edge leaves the page
+//   up/down     move list selection (page 1) — the list auto-scrolls;
+//               page 4: move focus spatially (pui_focus_move)
+//   crank       page 1: advance the selection (detented); page 2: scroll
+//               grid; page 4: drive the slider
 //   A           press the focused button
 
 #include <stdio.h>
@@ -12,7 +15,7 @@
 #include "pd_api.h"
 #include "pui.h"
 
-#define ARENA_CAPACITY ((size_t)32 * 1024)
+#define ARENA_CAPACITY ((size_t)48 * 1024)
 #define LIST_ITEMS 12
 #define CRANK_DETENT 30.0f // crank degrees per list-item step
 
@@ -22,7 +25,7 @@ static LCDFont* font;
 static LCDBitmap* icon;
 
 static int page; // IndexedStack index
-static float scroll; // page 1 list offset
+static PuiScrollSim lsim; // page 1 list scroll (eased reveal via scroll_to)
 static int selected; // page 1 list selection
 static float gscroll; // page 2 grid offset
 static char status[32] = "press A on an item";
@@ -42,6 +45,13 @@ static int dialog_open; // overlay state
 
 static PuiRepaintCache rb_cache; // page 2 RepaintBoundary cache (persists)
 static char cached_label[40]; // rewritten every frame; only painted on bump
+
+static float slider_val = 0.5f; // page 4 slider (crank-driven)
+static float prog_val; // page 4 progress bar (PuiAnim loop)
+static char slider_label[8];
+static int vis_on = 1; // page 4 Visibility row
+static int focus4; // page 4 spatial focus index (pui_focus_move)
+static char p4_status[32] = "d-pad moves focus";
 
 static PDSynth* bump_synth; // short tick when a scroll hits its limit
 static int bump_cooldown; // frames until the next tick may play
@@ -121,6 +131,15 @@ static void dialog_ok(void* userdata) {
     dialog_open = 0;
 }
 
+static void p4_pressed(void* userdata) {
+    snprintf(p4_status, sizeof(p4_status), "pressed %s", (const char*)userdata);
+}
+
+static void p4_vis_toggled(void* userdata) {
+    (void)userdata;
+    vis_on = !vis_on;
+}
+
 // pui_list_view_builder item: label built into the frame arena.
 static PuiWidget* build_list_item(PuiArena* a, int index, void* userdata) {
     (void)userdata;
@@ -192,7 +211,7 @@ static PuiWidget* build_page_list(PlaydateAPI* pd, PuiWidget** list_out) {
             pui_padding_all(&arena, 4.0f, pui_text(&arena, labels[i], font)));
 
     PuiWidget* list = pui_list_view(
-        &arena, (PuiListViewStyle){ .spacing = 5.0f }, scroll, items, 3 + LIST_ITEMS);
+        &arena, (PuiListViewStyle){ .spacing = 5.0f }, lsim.offset, items, 3 + LIST_ITEMS);
     *list_out = list;
 
     (void)pd;
@@ -201,7 +220,7 @@ static PuiWidget* build_page_list(PlaydateAPI* pd, PuiWidget** list_out) {
             .cross_axis_alignment = PUI_CROSS_AXIS_ALIGNMENT_STRETCH,
             .spacing = 6.0f,
         },
-        PUI_CHILDREN(pui_text(&arena, "pui 1/2 - core widgets", font), flex_row, stack_bar,
+        PUI_CHILDREN(pui_text(&arena, "pui 1/4 - core widgets", font), flex_row, stack_bar,
             pui_expanded(&arena, 1, list)));
 }
 
@@ -242,7 +261,7 @@ static PuiWidget* build_page_extras(PuiWidget** grid_out) {
                              },
                              PUI_CHILDREN(pui_image(&arena, icon),
                                  pui_padding(&arena, (PuiEdgeInsets){ .left = 6.0f },
-                                     pui_text(&arena, "pui 2/2 - extras", NULL)),
+                                     pui_text(&arena, "pui 2/4 - extras", NULL)),
                                  pui_spacer(&arena, 1), pui_text(&arena, "v0.1", NULL))),
                 pui_layout_builder(&arena, build_constraints_label, NULL),
                 // RepaintBoundary proof: cached_label is rewritten every
@@ -298,10 +317,89 @@ static PuiWidget* build_page_new(PuiWidget** builder_list_out) {
                 .spacing = 5.0f,
             },
             PUI_CHILDREN(pui_marquee(&arena,
-                             "pui 3/3 - builder list, nine-patch, toggles, pager, marquee, dither "
+                             "pui 3/4 - builder list, nine-patch, toggles, pager, marquee, dither "
                              "- B opens the dialog",
                              NULL, ticks * 1.2f),
                 np, controls, pager, pui_expanded(&arena, 1, blist))));
+}
+
+// Spatial-focus target: a labeled button; focus is stamped by
+// pui_focus_apply, moved geometrically by pui_focus_move after layout.
+static PuiWidget* p4_button(const char* label) {
+    return pui_button(&arena, 0, p4_pressed, (void*)(uintptr_t)label,
+        pui_padding_all(&arena, 4.0f, pui_text(&arena, label, NULL)));
+}
+
+static PuiWidget* build_page_controls(void) {
+    // Slider follows the crank; the ProgressBar loops on a PuiAnim ease.
+    PuiWidget* slider_row = pui_row(&arena,
+        (PuiFlexStyle){
+            .cross_axis_alignment = PUI_CROSS_AXIS_ALIGNMENT_CENTER,
+            .spacing = 6.0f,
+        },
+        PUI_CHILDREN(pui_text(&arena, "crank", NULL),
+            pui_expanded(&arena, 1, pui_slider(&arena, slider_val, 1)),
+            pui_text(&arena, slider_label, NULL)));
+
+    PuiWidget* progress_row = pui_row(&arena,
+        (PuiFlexStyle){
+            .cross_axis_alignment = PUI_CROSS_AXIS_ALIGNMENT_CENTER,
+            .spacing = 6.0f,
+        },
+        PUI_CHILDREN(pui_text(&arena, "anim", NULL),
+            pui_expanded(&arena, 1, pui_progress_bar(&arena, prog_val))));
+
+    // FittedBox: the same 16x16 icon in a 44x18 box — contain / cover /
+    // fill — after a VerticalDivider (the SizedBox bounds its height).
+    static const PuiBoxFit fit_modes[3] = { PUI_FIT_CONTAIN, PUI_FIT_COVER, PUI_FIT_FILL };
+    PuiWidget* fits[3];
+    for (int i = 0; i < 3; i++)
+        fits[i] = pui_decorated_box(&arena,
+            (PuiDecoration){ .border_width = 1.0f, .border_color = kColorBlack },
+            pui_sized_box(&arena, 44.0f, 18.0f,
+                pui_fitted_box(&arena, fit_modes[i], pui_image(&arena, icon))));
+    PuiWidget* fit_row = pui_sized_box(&arena, PUI_UNSET, 20.0f,
+        pui_row(&arena,
+            (PuiFlexStyle){
+                .cross_axis_alignment = PUI_CROSS_AXIS_ALIGNMENT_CENTER,
+                .spacing = 6.0f,
+            },
+            PUI_CHILDREN(pui_text(&arena, "fit", NULL), pui_vertical_divider(&arena, 1.0f), fits[0],
+                fits[1], fits[2])));
+
+    // InvertBox: the selection highlight cycles across the cells by itself.
+    int hot = ((int)ticks / 40) % 3;
+    static const char* cell[3] = { "inv a", "inv b", "inv c" };
+    PuiWidget* invs[3];
+    for (int i = 0; i < 3; i++) {
+        PuiWidget* c = pui_padding_all(&arena, 3.0f, pui_text(&arena, cell[i], NULL));
+        invs[i] = (i == hot) ? pui_invert_box(&arena, c) : c;
+    }
+    PuiWidget* invert_row = pui_row(
+        &arena, (PuiFlexStyle){ .spacing = 4.0f }, PUI_CHILDREN(invs[0], invs[1], invs[2]));
+
+    // Spatial focus targets; "hide" collapses the Visibility row's paint
+    // while maintain_size keeps its slot.
+    PuiWidget* row1 = pui_row(&arena, (PuiFlexStyle){ .spacing = 8.0f },
+        PUI_CHILDREN(p4_button("alpha"), p4_button("beta"), p4_button("gamma")));
+    PuiWidget* row2 = pui_row(&arena, (PuiFlexStyle){ .spacing = 8.0f },
+        PUI_CHILDREN(
+            pui_button(&arena, 0, p4_vis_toggled, NULL,
+                pui_padding_all(&arena, 4.0f, pui_text(&arena, vis_on ? "hide" : "show", NULL))),
+            p4_button("delta")));
+
+    return pui_default_text_style(&arena, font,
+        pui_column(&arena,
+            (PuiFlexStyle){
+                .cross_axis_alignment = PUI_CROSS_AXIS_ALIGNMENT_STRETCH,
+                .spacing = 3.0f,
+            },
+            PUI_CHILDREN(pui_text(&arena, "pui 4/4 - controls & focus", NULL), slider_row,
+                progress_row, pui_divider(&arena, 1.0f), fit_row, invert_row,
+                pui_visibility(
+                    &arena, vis_on, 1, pui_text(&arena, "Visibility: hidden keeps this gap", NULL)),
+                pui_divider(&arena, 1.0f), row1, row2,
+                pui_center(&arena, pui_text(&arena, p4_status, NULL)))));
 }
 
 static PuiWidget* build_dialog(void) {
@@ -346,11 +444,15 @@ static int update(void* userdata) {
     int down_steps = pui_repeat_step(&rep_down, (current & kButtonDown) != 0);
 
     int selection_moved = 0;
+    PDButtons nav4 = 0; // page 4 spatial-nav presses, applied after layout
     if (!dialog_open) {
-        if ((pushed & kButtonRight) && page < 2)
-            page++;
-        if ((pushed & kButtonLeft) && page > 0)
-            page--;
+        int prev_page = page;
+        if (page < 3) {
+            if (pushed & kButtonRight)
+                page++;
+            if ((pushed & kButtonLeft) && page > 0)
+                page--;
+        }
         if (page == 0) {
             int prev = selected;
             // d-pad steps plus detented crank: every CRANK_DETENT degrees
@@ -382,11 +484,33 @@ static int update(void* userdata) {
                 play_bump(pd); // soft click per item advance
         } else if (page == 1) {
             gscroll += crank;
-        } else {
+        } else if (page == 2) {
             focus_idx = (focus_idx + focus_count + down_steps - up_steps) % focus_count;
             bscroll += crank;
+        } else if (prev_page == 3) {
+            // Crank drives the slider (full sweep ~3/4 turn), with the edge
+            // tick; d-pad presses feed pui_focus_move after layout.
+            float sv = slider_val + crank / 270.0f;
+            if (sv < 0.0f) {
+                if (crank < -0.5f)
+                    play_bump(pd);
+                sv = 0.0f;
+            } else if (sv > 1.0f) {
+                if (crank > 0.5f)
+                    play_bump(pd);
+                sv = 1.0f;
+            }
+            slider_val = sv;
+            nav4 = pushed & (kButtonUp | kButtonDown | kButtonLeft | kButtonRight);
         }
     }
+
+    snprintf(slider_label, sizeof(slider_label), "%d%%", (int)(slider_val * 100.0f + 0.5f));
+    // Progress bar: a 3s PuiAnim eased in-out, restarted whenever it ends.
+    static PuiAnim prog_anim;
+    if (pui_anim_done(&prog_anim))
+        pui_anim_start(&prog_anim, 3.0f);
+    prog_val = pui_ease_in_out_quad(pui_anim_tick(&prog_anim, 0.02f));
 
     // Mini pager eases toward a target page that advances every ~1.5s.
     float pager_target = (float)(((int)(ticks / 75.0f)) % 3);
@@ -400,8 +524,8 @@ static int update(void* userdata) {
     PuiWidget* blist = NULL;
     PuiWidget* body = pui_padding_all(&arena, 8.0f,
         pui_indexed_stack(&arena, page, PUI_ALIGNMENT_TOP_LEFT,
-            PUI_CHILDREN(
-                build_page_list(pd, &list), build_page_extras(&grid), build_page_new(&blist))));
+            PUI_CHILDREN(build_page_list(pd, &list), build_page_extras(&grid),
+                build_page_new(&blist), build_page_controls())));
     PuiWidget* root = pui_overlay(
         &arena, body, build_dialog(), PUI_ALIGNMENT_CENTER, (LCDColor)(uintptr_t)scrim_pattern, 1);
 
@@ -413,25 +537,36 @@ static int update(void* userdata) {
         focus_count = pui_focus_apply(root, focus_idx);
         if (focus_count < 1)
             focus_count = 1;
+    } else if (page == 3) {
+        pui_focus_apply(root, focus4);
     }
 
     pui_render_frame(root, pd);
     pui_dispatch_press(root, pushed);
     pd->system->drawFPS(0, 0);
 
-    // Post-layout scroll bookkeeping for the next frame: snap to the
-    // selection only when it moved, so the crank can still scroll freely.
-    // Only the active page's crank drives the boundary tick; the off-page
-    // scrollables (still built inside the IndexedStack) clamp silently.
-    if (page == 0 && list != NULL) {
-        // Scroll follows the selection now (crank moves the highlight, not the
-        // viewport), so reveal on move and clamp silently otherwise. On the
-        // first item, snap to the very top so the header widgets above the
-        // list (not just item 01) come back into view.
-        if (selection_moved)
-            scroll = (selected == 0) ? 0.0f : pui_list_view_reveal_offset(list, 3 + selected);
+    // Spatial focus needs layout geometry, so it runs on the rendered tree;
+    // the result applies next frame. Walking off the left edge (no button
+    // that way) leaves the page.
+    if (page == 3 && nav4 != 0 && !dialog_open) {
+        int next = pui_focus_move(root, focus4, nav4);
+        if (next == focus4 && (nav4 & kButtonLeft))
+            page = 2;
         else
-            scroll = clamp_scroll(pd, scroll, pui_list_view_max_scroll(list), 0.0f);
+            focus4 = next;
+    }
+
+    // Post-layout scroll bookkeeping for the next frame. Only the active
+    // page's crank drives the boundary tick; the off-page scrollables (still
+    // built inside the IndexedStack) clamp silently.
+    if (list != NULL) {
+        // Scroll follows the selection: an eased scroll_to on move (snapping
+        // to the very top on the first item so the header widgets above the
+        // list come back into view), and the tick keeps easing/clamping.
+        if (selection_moved)
+            pui_scroll_to(
+                &lsim, (selected == 0) ? 0.0f : pui_list_view_reveal_offset(list, 3 + selected));
+        pui_scroll_tick(&lsim, 0.02f, pui_list_view_max_scroll(list));
     }
     if (grid != NULL)
         gscroll
