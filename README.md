@@ -63,13 +63,27 @@ pui_render_frame(root, pd);
 | `pui_image(arena, bitmap)` | `Image` | Draws an `LCDBitmap` (natural size, or scaled to fit constraints). |
 | `pui_default_text_style(arena, font, child)` | `DefaultTextStyle` | Ambient font for descendant `pui_text(…, NULL)`. |
 | `pui_layout_builder(arena, fn, userdata)` | `LayoutBuilder` | Builds a subtree once constraints are known; runs every frame during layout. |
+| `pui_invert_box(arena, child)` | (1-bit idiom) | Paints its child, then XOR-inverts its own bounds — the classic 1-bit selection highlight (wrap the selected list row; black and white flip). |
+| `pui_visibility(arena, visible, maintain_size, child)` | `Visibility` | Visible → returns the child as-is. Hidden + `maintain_size` → laid out (keeps its slot) but never painted; its buttons drop out of focus/press. Hidden without → returns `NULL` (child is gone). |
+| `pui_fitted_box(arena, fit, child)` | `FittedBox` | Scales the child into the box per `PuiBoxFit` (`CONTAIN`/`COVER`/`FILL`): measured unconstrained, re-laid-out at the fitted size, centered; COVER overflow is clipped. Resizes rather than pixel-scales (bitmaps scale, text reflows); child is laid out twice. |
+| `pui_divider(arena, thickness)` / `pui_vertical_divider` | `Divider` / `VerticalDivider` | Thin black rule filling the incoming width (in a Column) or height (in a Row); `thickness <= 0` means 1px. |
+| `pui_slider(arena, value, focused)` | `Slider` | Track + round thumb at `value` 0..1. Purely visual, state caller-owned: move the value on crank/d-pad, pass it back. `focused` fills the thumb (slider focus is caller-managed). Fills the incoming width, 16px tall. |
+| `pui_progress_bar(arena, value)` | `LinearProgressIndicator` | Determinate bar, `value` 0..1: rounded 1px outline, black fill growing left→right. Fills the incoming width, 8px tall. |
 
 Scrollables clamp with `pui_*_max_scroll()` / reveal a selection with
 `pui_*_reveal_offset()` after layout. Focus traversal:
 `pui_focus_apply(root, index)` stamps the index-th button in visual order
-(IndexedStack/PageView/Overlay walk only the reachable branch). D-pad
+(IndexedStack/PageView/Overlay walk only the reachable branch), and
+`pui_focus_move(root, index, dir)` picks the geometrically nearest button in
+a d-pad direction (call after layout, feed the result back to
+`pui_focus_apply` next frame — no index bookkeeping in grids/forms). D-pad
 key-repeat: `pui_repeat_step(&rep, held)` gives the Playdate-keyboard feel
-(initial delay, then acceleration).
+(initial delay, then acceleration). Scroll feel: `PuiScrollSim` +
+`pui_scroll_tick(&sim, dt, max)` adds momentum (`pui_scroll_fling`), direct
+crank drag (`pui_scroll_by`), and eased scroll-to-target (`pui_scroll_to`,
+pairs with `pui_*_reveal_offset`). Animation: `PuiAnim` +
+`pui_anim_tick(&a, dt)` gives 0..1 progress to shape with `pui_ease_*`
+curves and `pui_lerpf` (e.g. easing a PageView's `position`).
 
 Multi-child constructors take `(children, count)`; use `PUI_CHILDREN(a, b, c)` to
 pass an inline list. `NULL` children are dropped, so conditional children

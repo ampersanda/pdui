@@ -240,6 +240,15 @@ PuiSize pui_layout(PuiWidget* widget, PuiConstraints constraints) {
     case PUI_WIDGET_OVERLAY:
         pui_layout_overlay(widget, constraints);
         break;
+    case PUI_WIDGET_FITTED_BOX:
+        pui_layout_fitted_box(widget, constraints);
+        break;
+    case PUI_WIDGET_SLIDER:
+        pui_layout_slider(widget, constraints);
+        break;
+    case PUI_WIDGET_PROGRESS_BAR:
+        pui_layout_progress_bar(widget, constraints);
+        break;
     case PUI_WIDGET_COLORED_BOX:
     case PUI_WIDGET_FLEXIBLE:
     case PUI_WIDGET_POSITIONED:
@@ -247,6 +256,8 @@ PuiSize pui_layout(PuiWidget* widget, PuiConstraints constraints) {
     case PUI_WIDGET_BUTTON:
     case PUI_WIDGET_CLIP_RECT:
     case PUI_WIDGET_REPAINT_BOUNDARY:
+    case PUI_WIDGET_INVERT_BOX:
+    case PUI_WIDGET_VISIBILITY:
         // Size-transparent wrappers (and paint-only decorators).
         pui_layout_child_or_min(widget, constraints);
         break;
@@ -288,6 +299,20 @@ void pui_paint(const PuiWidget* widget, PlaydateAPI* pd, float x, float y) {
         return;
     case PUI_WIDGET_REPAINT_BOUNDARY:
         pui_paint_repaint_boundary(widget, pd, x, y);
+        return;
+    case PUI_WIDGET_INVERT_BOX:
+        pui_paint_invert_box(widget, pd, x, y);
+        return;
+    case PUI_WIDGET_VISIBILITY:
+        return; // hidden: laid out, never painted
+    case PUI_WIDGET_FITTED_BOX:
+        pui_paint_fitted_box(widget, pd, x, y);
+        return;
+    case PUI_WIDGET_SLIDER:
+        pui_paint_slider(widget, pd, x, y);
+        return;
+    case PUI_WIDGET_PROGRESS_BAR:
+        pui_paint_progress_bar(widget, pd, x, y);
         return;
     case PUI_WIDGET_FLEX:
         for (int i = 0; i < widget->as.flex.count; i++) {

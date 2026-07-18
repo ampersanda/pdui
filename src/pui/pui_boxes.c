@@ -1,7 +1,8 @@
 // Single-child boxes and decorators: SizedBox, ColoredBox, Padding,
 // FractionallySizedBox, ConstrainedBox, DecoratedBox, Image,
 // DefaultTextStyle, LayoutBuilder, ClipRect, AspectRatio, NinePatch,
-// DitherBox, RepaintBoundary.
+// DitherBox, RepaintBoundary, InvertBox, Visibility, FittedBox, Divider,
+// ProgressBar.
 
 #include "pui_internal.h"
 
@@ -177,6 +178,48 @@ PuiWidget* pui_nine_patch(
     return w;
 }
 
+PuiWidget* pui_invert_box(PuiArena* arena, PuiWidget* child) {
+    return pui_widget_alloc(arena, PUI_WIDGET_INVERT_BOX, child);
+}
+
+PuiWidget* pui_visibility(PuiArena* arena, int visible, int maintain_size, PuiWidget* child) {
+    if (visible)
+        return child;
+    if (!maintain_size)
+        return NULL; // dropped by multi-child constructors; safe as a child
+    return pui_widget_alloc(arena, PUI_WIDGET_VISIBILITY, child);
+}
+
+PuiWidget* pui_fitted_box(PuiArena* arena, PuiBoxFit fit, PuiWidget* child) {
+    PuiWidget* w = pui_widget_alloc(arena, PUI_WIDGET_FITTED_BOX, child);
+    if (w == NULL)
+        return NULL;
+    w->as.fitted_box.fit = fit;
+    return w;
+}
+
+PuiWidget* pui_divider(PuiArena* arena, float thickness) {
+    if (thickness <= 0.0f)
+        thickness = 1.0f;
+    return pui_fractionally_sized_box(arena, 1.0f, PUI_UNSET,
+        pui_sized_box(arena, PUI_UNSET, thickness, pui_colored_box(arena, kColorBlack, NULL)));
+}
+
+PuiWidget* pui_vertical_divider(PuiArena* arena, float thickness) {
+    if (thickness <= 0.0f)
+        thickness = 1.0f;
+    return pui_fractionally_sized_box(arena, PUI_UNSET, 1.0f,
+        pui_sized_box(arena, thickness, PUI_UNSET, pui_colored_box(arena, kColorBlack, NULL)));
+}
+
+PuiWidget* pui_progress_bar(PuiArena* arena, float value) {
+    PuiWidget* w = pui_widget_alloc(arena, PUI_WIDGET_PROGRESS_BAR, NULL);
+    if (w == NULL)
+        return NULL;
+    w->as.progress_bar.value = pui_clampf(value, 0.0f, 1.0f);
+    return w;
+}
+
 // 4x4 Bayer ordered-dither patterns, 17 darkness levels (0 = white,
 // 16 = black), tiled to the 8x8 LCDPattern with an opaque mask.
 static LCDPattern pui_dither_patterns[17];
@@ -332,6 +375,52 @@ void pui_layout_run_layout_builder(PuiWidget* widget, PuiConstraints constraints
     pui_layout_child_or_min(widget, constraints);
 }
 
+void pui_layout_fitted_box(PuiWidget* widget, PuiConstraints constraints) {
+    if (widget->child == NULL) {
+        widget->size = (PuiSize){ constraints.min_width, constraints.min_height };
+        return;
+    }
+    // Measure the child unconstrained, then re-lay it out at the fitted size.
+    PuiSize natural
+        = pui_layout(widget->child, (PuiConstraints){ 0.0f, PUI_INFINITY, 0.0f, PUI_INFINITY });
+    float own_w = (constraints.max_width < PUI_INFINITY) ? constraints.max_width : natural.width;
+    float own_h = (constraints.max_height < PUI_INFINITY) ? constraints.max_height : natural.height;
+    PuiSize own = pui_constraints_constrain(constraints, (PuiSize){ own_w, own_h });
+    float tw = natural.width;
+    float th = natural.height;
+    if (natural.width > 0.0f && natural.height > 0.0f && own.width > 0.0f && own.height > 0.0f) {
+        float sx = own.width / natural.width;
+        float sy = own.height / natural.height;
+        switch (widget->as.fitted_box.fit) {
+        case PUI_FIT_CONTAIN: {
+            float s = (sx < sy) ? sx : sy;
+            tw = natural.width * s;
+            th = natural.height * s;
+            break;
+        }
+        case PUI_FIT_COVER: {
+            float s = (sx > sy) ? sx : sy;
+            tw = natural.width * s;
+            th = natural.height * s;
+            break;
+        }
+        case PUI_FIT_FILL:
+            tw = own.width;
+            th = own.height;
+            break;
+        }
+        pui_layout(widget->child, pui_constraints_tight(tw, th));
+    }
+    widget->child->rel_x = (own.width - tw) * 0.5f;
+    widget->child->rel_y = (own.height - th) * 0.5f;
+    widget->size = own;
+}
+
+void pui_layout_progress_bar(PuiWidget* widget, PuiConstraints constraints) {
+    float w = (constraints.max_width < PUI_INFINITY) ? constraints.max_width : 120.0f;
+    widget->size = pui_constraints_constrain(constraints, (PuiSize){ w, 8.0f });
+}
+
 void pui_layout_aspect_ratio(PuiWidget* widget, PuiConstraints constraints) {
     float r = widget->as.aspect_ratio.ratio;
     float w
@@ -384,6 +473,32 @@ void pui_paint_image(const PuiWidget* widget, PlaydateAPI* pd, float x, float y)
     else if (bw > 0 && bh > 0)
         pd->graphics->drawScaledBitmap(widget->as.image.bitmap, (int)x, (int)y,
             widget->size.width / (float)bw, widget->size.height / (float)bh);
+}
+
+void pui_paint_invert_box(const PuiWidget* widget, PlaydateAPI* pd, float x, float y) {
+    if (widget->child != NULL)
+        pui_paint(widget->child, pd, x + widget->child->rel_x, y + widget->child->rel_y);
+    pd->graphics->fillRect((int)x, (int)y, (int)(widget->size.width + 0.5f),
+        (int)(widget->size.height + 0.5f), kColorXOR);
+}
+
+void pui_paint_fitted_box(const PuiWidget* widget, PlaydateAPI* pd, float x, float y) {
+    // COVER overflows the box; clip so the overflow never leaks.
+    pui_push_clip(pd, (PuiRect){ x, y, widget->size.width, widget->size.height });
+    if (widget->child != NULL)
+        pui_paint(widget->child, pd, x + widget->child->rel_x, y + widget->child->rel_y);
+    pui_pop_clip(pd);
+}
+
+void pui_paint_progress_bar(const PuiWidget* widget, PlaydateAPI* pd, float x, float y) {
+    int ix = (int)x;
+    int iy = (int)y;
+    int iw = (int)(widget->size.width + 0.5f);
+    int ih = (int)(widget->size.height + 0.5f);
+    pd->graphics->drawRoundRect(ix, iy, iw, ih, 3, 1, kColorBlack);
+    int fill = (int)((float)(iw - 4) * widget->as.progress_bar.value + 0.5f);
+    if (fill > 0 && ih > 4)
+        pd->graphics->fillRoundRect(ix + 2, iy + 2, fill, ih - 4, 2, kColorBlack);
 }
 
 void pui_paint_clip_rect(const PuiWidget* widget, PlaydateAPI* pd, float x, float y) {

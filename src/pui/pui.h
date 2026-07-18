@@ -157,7 +157,19 @@ typedef enum {
     PUI_WIDGET_OVERLAY,
     PUI_WIDGET_MARQUEE,
     PUI_WIDGET_REPAINT_BOUNDARY,
+    PUI_WIDGET_INVERT_BOX,
+    PUI_WIDGET_VISIBILITY, // only exists while hidden (see pui_visibility)
+    PUI_WIDGET_FITTED_BOX,
+    PUI_WIDGET_SLIDER,
+    PUI_WIDGET_PROGRESS_BAR,
 } PuiWidgetKind;
+
+// How a FittedBox scales its child into the available space.
+typedef enum {
+    PUI_FIT_CONTAIN, // largest size that fits entirely (letterboxed)
+    PUI_FIT_COVER, // smallest size that covers the box (overflow clipped)
+    PUI_FIT_FILL, // stretch both axes to the box (ratio not preserved)
+} PuiBoxFit;
 
 // Caller-owned cache for a RepaintBoundary. Because the widget tree is
 // rebuilt from the arena every frame, the cached bitmap cannot live in the
@@ -409,6 +421,16 @@ struct PuiWidget {
             LCDColor scrim;
             int has_scrim;
         } overlay;
+        struct {
+            PuiBoxFit fit;
+        } fitted_box;
+        struct {
+            float value; // 0..1
+            int focused; // draws the thumb filled (caller-managed focus)
+        } slider;
+        struct {
+            float value; // 0..1
+        } progress_bar;
     } as;
 };
 
@@ -688,6 +710,145 @@ int pui_focus_apply(PuiWidget* root, int index);
 // top-left aligned.
 PuiWidget* pui_wrap(
     PuiArena* arena, float spacing, float run_spacing, PuiWidget* const* children, int count);
+
+// Spatial d-pad focus navigation: from the button at focus-order `index`
+// (the same ordering pui_focus_apply uses), finds the geometrically nearest
+// reachable button in the direction of `dir` (one of kButtonUp/Down/Left/
+// Right) and returns its focus-order index — or `index` unchanged when
+// nothing lies that way. Positions come from layout, so call it AFTER
+// pui_render_frame (or pui_layout) while the tree is still alive, and feed
+// the result to pui_focus_apply on the next frame:
+//   if (pushed & (kButtonUp|kButtonDown|kButtonLeft|kButtonRight))
+//       focus = pui_focus_move(root, focus, pushed);
+// Reaches the same buttons as pui_focus_apply (visible IndexedStack page,
+// nearest PageView page, Overlay dialog when open; ListView.builder items
+// are not visited). Off-screen items in a scrolled ListView are still
+// candidates — pair with pui_list_view_reveal_offset to bring them in.
+int pui_focus_move(PuiWidget* root, int index, PDButtons dir);
+
+// Paints its child, then inverts every pixel in its own bounds (fillRect
+// with kColorXOR). The classic 1-bit selection highlight: wrap a list row in
+// one when it is selected and the whole row flips black-for-white — no
+// second set of "inverted" colors needed. Sizes like ColoredBox.
+PuiWidget* pui_invert_box(PuiArena* arena, PuiWidget* child);
+
+// Flutter's Visibility: when `visible` the child is returned as-is (zero
+// overhead); when hidden with `maintain_size` the child is laid out (keeps
+// its slot in a Row/Column) but not painted, and its buttons drop out of
+// focus/press traversal; when hidden without `maintain_size` returns NULL
+// (multi-child constructors drop NULL entries — the child is simply gone).
+PuiWidget* pui_visibility(PuiArena* arena, int visible, int maintain_size, PuiWidget* child);
+
+// Scales its child into the available space per PuiBoxFit: the child is
+// measured unconstrained, then re-laid-out at the fitted size (centered;
+// COVER overflow is clipped). Note this resizes the child rather than
+// scaling its pixels — bitmaps (pui_image) scale, text reflows. The child
+// is laid out twice per frame.
+PuiWidget* pui_fitted_box(PuiArena* arena, PuiBoxFit fit, PuiWidget* child);
+
+// Thin horizontal rule: fills the incoming width (use inside a Column),
+// `thickness` px tall (<= 0 means 1). Sugar over
+// FractionallySizedBox + SizedBox + ColoredBox.
+PuiWidget* pui_divider(PuiArena* arena, float thickness);
+
+// Vertical rule: fills the incoming height (use inside a Row).
+PuiWidget* pui_vertical_divider(PuiArena* arena, float thickness);
+
+// Value bar with a round thumb, `value` 0..1. Purely visual — state is
+// caller-owned like Checkbox: keep a float, move it on crank/d-pad input,
+// pass it back each frame. `focused` fills the thumb (the caller manages
+// slider focus itself; pui_focus_apply only visits buttons). Fills the
+// incoming width (120 px when unbounded), 16 px tall.
+PuiWidget* pui_slider(PuiArena* arena, float value, int focused);
+
+// Determinate progress bar, `value` 0..1: 1px rounded outline, black fill
+// growing left to right. Fills the incoming width (120 px when unbounded),
+// 8 px tall. Wrap in a SizedBox for other extents.
+PuiWidget* pui_progress_bar(PuiArena* arena, float value);
+
+// ---------------------------------------------------------------------------
+// Scroll physics
+// ---------------------------------------------------------------------------
+
+// Momentum + ease-to-target simulation for a scroll offset (the offset you
+// feed to ListView/GridView each frame). Zero-initialize one per scrollable
+// and drive it once per frame:
+//   scroll.offset stays the source of truth;
+//   pui_scroll_by(&sim, crank_px)               — direct drag (crank)
+//   pui_scroll_fling(&sim, px_per_sec)          — decaying momentum
+//   pui_scroll_to(&sim, reveal_offset)          — animated ease to a target
+//   offset = pui_scroll_tick(&sim, dt, pui_list_view_max_scroll(list));
+// Tick clamps to [0, max_scroll] and kills velocity at the edges. `dt` is
+// seconds (pd->system->getElapsedTime / resetElapsedTime, or 1/refresh
+// rate).
+typedef struct {
+    float offset; // current scroll position in px — pass to the widget
+    float velocity; // px/sec, decays exponentially
+    float target; // ease destination while has_target
+    int has_target;
+} PuiScrollSim;
+
+void pui_scroll_by(PuiScrollSim* sim, float delta); // immediate; cancels animation
+void pui_scroll_fling(PuiScrollSim* sim, float velocity);
+void pui_scroll_to(PuiScrollSim* sim, float target);
+int pui_scroll_settled(const PuiScrollSim* sim); // 1 = nothing animating (skip redraws)
+float pui_scroll_tick(PuiScrollSim* sim, float dt, float max_scroll);
+
+// ---------------------------------------------------------------------------
+// Animation helpers
+// ---------------------------------------------------------------------------
+
+// Tiny fixed-duration ticker: start it, tick it once per frame with `dt`
+// seconds, and shape the returned 0..1 progress with an easing function:
+//   pui_anim_start(&a, 0.25f);
+//   float t = pui_ease_out_cubic(pui_anim_tick(&a, dt));
+//   position = pui_lerpf(from, to, t);
+typedef struct {
+    float elapsed;
+    float duration;
+} PuiAnim;
+
+static inline void pui_anim_start(PuiAnim* a, float duration) {
+    a->elapsed = 0.0f;
+    a->duration = duration;
+}
+
+static inline int pui_anim_done(const PuiAnim* a) {
+    return a->elapsed >= a->duration;
+}
+
+// Advances by dt and returns progress 0..1 (1 once finished or duration<=0).
+static inline float pui_anim_tick(PuiAnim* a, float dt) {
+    a->elapsed += dt;
+    if (a->duration <= 0.0f || a->elapsed >= a->duration) {
+        a->elapsed = a->duration;
+        return 1.0f;
+    }
+    return a->elapsed / a->duration;
+}
+
+static inline float pui_lerpf(float from, float to, float t) {
+    return from + (to - from) * t;
+}
+
+// Easing curves: map linear progress t (0..1) to shaped progress.
+static inline float pui_ease_in_quad(float t) {
+    return t * t;
+}
+static inline float pui_ease_out_quad(float t) {
+    return t * (2.0f - t);
+}
+static inline float pui_ease_in_out_quad(float t) {
+    return (t < 0.5f) ? 2.0f * t * t : 1.0f - 2.0f * (1.0f - t) * (1.0f - t);
+}
+static inline float pui_ease_out_cubic(float t) {
+    float u = 1.0f - t;
+    return 1.0f - u * u * u;
+}
+static inline float pui_ease_out_back(float t) { // slight overshoot past 1
+    float u = t - 1.0f;
+    return 1.0f + u * u * (2.70158f * u + 1.70158f);
+}
 
 // ---------------------------------------------------------------------------
 // Pipeline

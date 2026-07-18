@@ -1,5 +1,6 @@
-// Interaction: Button (GestureDetector analog), Checkbox, Radio, press
-// dispatch, focus traversal, and the d-pad key-repeat helper.
+// Interaction: Button (GestureDetector analog), Checkbox, Radio, Slider,
+// press dispatch, focus traversal (linear and spatial), and the d-pad
+// key-repeat helper.
 
 #include "pui_internal.h"
 
@@ -69,6 +70,42 @@ PuiWidget* pui_radio(PuiArena* arena, int selected, int focused, PuiOnPress on_s
 }
 
 // ---------------------------------------------------------------------------
+// Slider
+// ---------------------------------------------------------------------------
+
+PuiWidget* pui_slider(PuiArena* arena, float value, int focused) {
+    PuiWidget* w = pui_widget_alloc(arena, PUI_WIDGET_SLIDER, NULL);
+    if (w == NULL)
+        return NULL;
+    w->as.slider.value = pui_clampf(value, 0.0f, 1.0f);
+    w->as.slider.focused = focused;
+    return w;
+}
+
+void pui_layout_slider(PuiWidget* widget, PuiConstraints constraints) {
+    float w = (constraints.max_width < PUI_INFINITY) ? constraints.max_width : 120.0f;
+    widget->size = pui_constraints_constrain(constraints, (PuiSize){ w, 16.0f });
+}
+
+void pui_paint_slider(const PuiWidget* widget, PlaydateAPI* pd, float x, float y) {
+    const float r = 6.0f; // thumb radius
+    float w = widget->size.width;
+    float cy = y + widget->size.height * 0.5f;
+    if (w > 2.0f * r)
+        pd->graphics->fillRect(
+            (int)(x + r), (int)(cy - 1.0f), (int)(w - 2.0f * r + 0.5f), 2, kColorBlack);
+    float cx = x + r + widget->as.slider.value * (w - 2.0f * r);
+    int ex = (int)(cx - r);
+    int ey = (int)(cy - r);
+    int d = (int)(2.0f * r);
+    pd->graphics->fillEllipse(ex, ey, d, d, 0.0f, 0.0f, kColorWhite);
+    pd->graphics->drawEllipse(ex, ey, d, d, 2, 0.0f, 0.0f, kColorBlack);
+    if (widget->as.slider.focused)
+        pd->graphics->fillEllipse(
+            (int)(cx - 3.0f), (int)(cy - 3.0f), 6, 6, 0.0f, 0.0f, kColorBlack);
+}
+
+// ---------------------------------------------------------------------------
 // Press dispatch
 // ---------------------------------------------------------------------------
 
@@ -130,6 +167,8 @@ int pui_dispatch_press(const PuiWidget* root, PDButtons pushed) {
         if (root->as.overlay.dialog != NULL)
             return pui_dispatch_press(root->as.overlay.dialog, pushed);
         return (root->child != NULL) ? pui_dispatch_press(root->child, pushed) : 0;
+    case PUI_WIDGET_VISIBILITY:
+        return 0; // this kind only exists while hidden — its buttons are inert
     default:
         return (root->child != NULL) ? pui_dispatch_press(root->child, pushed) : 0;
     }
@@ -194,6 +233,8 @@ static void pui_focus_walk(PuiWidget* w, int target, int* counter) {
         return;
     case PUI_WIDGET_LIST_VIEW_BUILDER:
         return; // items don't exist until layout; builder sets focus itself
+    case PUI_WIDGET_VISIBILITY:
+        return; // hidden subtree: unreachable, consumes no indices
     default:
         pui_focus_walk(w->child, target, counter);
         return;
@@ -204,6 +245,171 @@ int pui_focus_apply(PuiWidget* root, int index) {
     int count = 0;
     pui_focus_walk(root, index, &count);
     return count;
+}
+
+// ---------------------------------------------------------------------------
+// Spatial focus navigation
+//
+// Walks the same reachable set as pui_focus_walk, but with layout geometry:
+// origins accumulate rel_x/rel_y down the tree (valid after pui_layout), so
+// each button gets an absolute rect. Two passes over the tree: find the rect
+// of the currently focused index, then score every other button against it.
+// ---------------------------------------------------------------------------
+
+typedef void (*PuiButtonVisit)(const PuiWidget* btn, PuiRect rect, int index, void* ctx);
+
+static void pui_button_walk(
+    const PuiWidget* w, float ox, float oy, PuiButtonVisit visit, void* ctx, int* counter) {
+    if (w == NULL)
+        return;
+    switch (w->kind) {
+    case PUI_WIDGET_BUTTON:
+        visit(w, (PuiRect){ ox, oy, w->size.width, w->size.height }, *counter, ctx);
+        (*counter)++;
+        if (w->child != NULL)
+            pui_button_walk(
+                w->child, ox + w->child->rel_x, oy + w->child->rel_y, visit, ctx, counter);
+        return;
+    case PUI_WIDGET_FLEX:
+        for (int i = 0; i < w->as.flex.count; i++) {
+            const PuiWidget* ch = w->as.flex.children[i];
+            pui_button_walk(ch, ox + ch->rel_x, oy + ch->rel_y, visit, ctx, counter);
+        }
+        return;
+    case PUI_WIDGET_WRAP:
+        for (int i = 0; i < w->as.wrap.count; i++) {
+            const PuiWidget* ch = w->as.wrap.children[i];
+            pui_button_walk(ch, ox + ch->rel_x, oy + ch->rel_y, visit, ctx, counter);
+        }
+        return;
+    case PUI_WIDGET_STACK:
+        for (int i = 0; i < w->as.stack.count; i++) {
+            const PuiWidget* ch = w->as.stack.children[i];
+            pui_button_walk(ch, ox + ch->rel_x, oy + ch->rel_y, visit, ctx, counter);
+        }
+        return;
+    case PUI_WIDGET_LIST_VIEW:
+        for (int i = 0; i < w->as.list_view.count; i++) {
+            const PuiWidget* ch = w->as.list_view.children[i];
+            pui_button_walk(ch, ox + ch->rel_x, oy + ch->rel_y, visit, ctx, counter);
+        }
+        return;
+    case PUI_WIDGET_GRID_VIEW:
+        for (int i = 0; i < w->as.grid_view.count; i++) {
+            const PuiWidget* ch = w->as.grid_view.children[i];
+            pui_button_walk(ch, ox + ch->rel_x, oy + ch->rel_y, visit, ctx, counter);
+        }
+        return;
+    case PUI_WIDGET_INDEXED_STACK: {
+        int idx = w->as.indexed_stack.index;
+        if (idx >= 0 && idx < w->as.indexed_stack.count) {
+            const PuiWidget* ch = w->as.indexed_stack.children[idx];
+            pui_button_walk(ch, ox + ch->rel_x, oy + ch->rel_y, visit, ctx, counter);
+        }
+        return;
+    }
+    case PUI_WIDGET_PAGE_VIEW:
+        if (w->as.page_view.count > 0) {
+            const PuiWidget* ch = w->as.page_view.children[pui_page_view_nearest(w)];
+            pui_button_walk(ch, ox + ch->rel_x, oy + ch->rel_y, visit, ctx, counter);
+        }
+        return;
+    case PUI_WIDGET_OVERLAY:
+        if (w->as.overlay.dialog != NULL) {
+            const PuiWidget* d = w->as.overlay.dialog;
+            pui_button_walk(d, ox + d->rel_x, oy + d->rel_y, visit, ctx, counter);
+        } else if (w->child != NULL) {
+            pui_button_walk(
+                w->child, ox + w->child->rel_x, oy + w->child->rel_y, visit, ctx, counter);
+        }
+        return;
+    case PUI_WIDGET_LIST_VIEW_BUILDER:
+        return; // parity with pui_focus_walk: builder items aren't indexed
+    case PUI_WIDGET_VISIBILITY:
+        return;
+    default:
+        if (w->child != NULL)
+            pui_button_walk(
+                w->child, ox + w->child->rel_x, oy + w->child->rel_y, visit, ctx, counter);
+        return;
+    }
+}
+
+typedef struct {
+    int target;
+    int found;
+    PuiRect rect;
+} PuiFindCtx;
+
+static void pui_focus_find_visit(const PuiWidget* btn, PuiRect rect, int index, void* ctx) {
+    (void)btn;
+    PuiFindCtx* f = (PuiFindCtx*)ctx;
+    if (index == f->target) {
+        f->rect = rect;
+        f->found = 1;
+    }
+}
+
+typedef struct {
+    float from_x; // center of the currently focused button
+    float from_y;
+    int self;
+    PDButtons dir;
+    int best;
+    float best_score;
+} PuiMoveCtx;
+
+static void pui_focus_move_visit(const PuiWidget* btn, PuiRect rect, int index, void* ctx) {
+    (void)btn;
+    PuiMoveCtx* m = (PuiMoveCtx*)ctx;
+    if (index == m->self)
+        return;
+    float dx = (rect.x + rect.width * 0.5f) - m->from_x;
+    float dy = (rect.y + rect.height * 0.5f) - m->from_y;
+    float primary, orth;
+    if (m->dir & kButtonUp) {
+        primary = -dy;
+        orth = fabsf(dx);
+    } else if (m->dir & kButtonDown) {
+        primary = dy;
+        orth = fabsf(dx);
+    } else if (m->dir & kButtonLeft) {
+        primary = -dx;
+        orth = fabsf(dy);
+    } else {
+        primary = dx;
+        orth = fabsf(dy);
+    }
+    if (primary <= 0.5f)
+        return; // not in that direction
+    // Nearest along the pressed axis wins; off-axis drift is penalized so a
+    // button straight ahead beats a closer diagonal one.
+    float score = primary + 2.0f * orth;
+    if (m->best < 0 || score < m->best_score) {
+        m->best = index;
+        m->best_score = score;
+    }
+}
+
+int pui_focus_move(PuiWidget* root, int index, PDButtons dir) {
+    if (root == NULL || (dir & (kButtonUp | kButtonDown | kButtonLeft | kButtonRight)) == 0)
+        return index;
+    PuiFindCtx find = { .target = index, .found = 0 };
+    int counter = 0;
+    pui_button_walk(root, 0.0f, 0.0f, pui_focus_find_visit, &find, &counter);
+    if (!find.found)
+        return index;
+    PuiMoveCtx move = {
+        .from_x = find.rect.x + find.rect.width * 0.5f,
+        .from_y = find.rect.y + find.rect.height * 0.5f,
+        .self = index,
+        .dir = dir,
+        .best = -1,
+        .best_score = 0.0f,
+    };
+    counter = 0;
+    pui_button_walk(root, 0.0f, 0.0f, pui_focus_move_visit, &move, &counter);
+    return (move.best >= 0) ? move.best : index;
 }
 
 // ---------------------------------------------------------------------------

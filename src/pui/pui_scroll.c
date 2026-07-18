@@ -1,6 +1,62 @@
-// Scrollables: ListView, GridView, ListView.builder, and the scrollbar.
+// Scrollables: ListView, GridView, ListView.builder, the scrollbar, and the
+// scroll-physics simulation.
 
 #include "pui_internal.h"
+
+// ---------------------------------------------------------------------------
+// Scroll physics
+// ---------------------------------------------------------------------------
+
+void pui_scroll_by(PuiScrollSim* sim, float delta) {
+    sim->offset += delta;
+    sim->velocity = 0.0f;
+    sim->has_target = 0;
+}
+
+void pui_scroll_fling(PuiScrollSim* sim, float velocity) {
+    sim->velocity = velocity;
+    sim->has_target = 0;
+}
+
+void pui_scroll_to(PuiScrollSim* sim, float target) {
+    sim->target = target;
+    sim->has_target = 1;
+    sim->velocity = 0.0f;
+}
+
+int pui_scroll_settled(const PuiScrollSim* sim) {
+    return !sim->has_target && sim->velocity == 0.0f;
+}
+
+float pui_scroll_tick(PuiScrollSim* sim, float dt, float max_scroll) {
+    if (dt < 0.0f)
+        dt = 0.0f;
+    if (max_scroll < 0.0f)
+        max_scroll = 0.0f;
+    if (sim->has_target) {
+        // Exponential ease toward the (clamped) target; frame-rate
+        // independent via the expf factor.
+        float target = pui_clampf(sim->target, 0.0f, max_scroll);
+        sim->offset += (target - sim->offset) * (1.0f - expf(-12.0f * dt));
+        if (fabsf(target - sim->offset) < 0.5f) {
+            sim->offset = target;
+            sim->has_target = 0;
+        }
+    } else if (sim->velocity != 0.0f) {
+        sim->offset += sim->velocity * dt;
+        sim->velocity *= expf(-4.0f * dt);
+        if (fabsf(sim->velocity) < 2.0f)
+            sim->velocity = 0.0f;
+    }
+    if (sim->offset < 0.0f) {
+        sim->offset = 0.0f;
+        sim->velocity = 0.0f;
+    } else if (sim->offset > max_scroll) {
+        sim->offset = max_scroll;
+        sim->velocity = 0.0f;
+    }
+    return sim->offset;
+}
 
 // ---------------------------------------------------------------------------
 // Scrollbar
