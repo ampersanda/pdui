@@ -117,7 +117,11 @@ frame — size the arena generously (a `PuiWidget` is ~32 bytes).
 - `src/pui/` — the library: public header `pui.h`, internal shared header
   `pui_internal.h`, and the module sources `pui_core.c`, `pui_boxes.c`,
   `pui_flex.c`, `pui_text.c`, `pui_stack.c`, `pui_scroll.c`, `pui_input.c`.
-- `example/main.c` — demo app (three pages exercising every widget).
+- `example/main.c` — demo app (five pages exercising every widget).
+- `example/p3d.{h,c}` — a palm-sized three.js used by the demo's 3D page:
+  Scene/Mesh/Geometry/Material/Camera over a software pipeline (euler
+  rotation, perspective projection, backface culling, painter's-algorithm
+  depth sort, dither flat shading).
 - `docs/` — generator (`generate.py`) + generated API reference (`site/`).
 - `scripts/lint.sh` — clang-format + clang-tidy.
 

@@ -13,6 +13,7 @@
 
 #include <stdio.h>
 
+#include "p3d.h"
 #include "pd_api.h"
 #include "pui.h"
 
@@ -407,111 +408,138 @@ static PuiWidget* build_page_controls(void) {
 }
 
 // ---------------------------------------------------------------------------
-// Page 5: CustomPaint 3D — a flat-shaded cube, software-projected.
+// Page 5: CustomPaint 3D — a p3d (mini three.js) scene inside the widget
+// tree: a crank-driven hero mesh orbited by a shaded cube and a wireframe
+// icosahedron, depth-sorted across all three.
 // ---------------------------------------------------------------------------
 
-// Face shading: 4 dither densities (bit set = white pixel), opaque mask.
-static LCDPattern cube_shades[4] = {
-    // ~12% black
-    { 0xFF, 0xBB, 0xFF, 0xEE, 0xFF, 0xBB, 0xFF, 0xEE, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
-        0xFF },
-    // 25% black
-    { 0xDD, 0x77, 0xDD, 0x77, 0xDD, 0x77, 0xDD, 0x77, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
-        0xFF },
-    // 50% black
-    { 0xAA, 0x55, 0xAA, 0x55, 0xAA, 0x55, 0xAA, 0x55, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
-        0xFF },
-    // 75% black
-    { 0x44, 0x11, 0x44, 0x11, 0x44, 0x11, 0x44, 0x11, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
-        0xFF },
+// Geometry: faces wound so cross(v1-v0, v2-v0) points outward (see p3d.h).
+static const float cube_v[8][3] = {
+    { -1.0f, -1.0f, -1.0f },
+    { 1.0f, -1.0f, -1.0f },
+    { 1.0f, 1.0f, -1.0f },
+    { -1.0f, 1.0f, -1.0f },
+    { -1.0f, -1.0f, 1.0f },
+    { 1.0f, -1.0f, 1.0f },
+    { 1.0f, 1.0f, 1.0f },
+    { -1.0f, 1.0f, 1.0f },
+};
+static const int cube_f[6][4] = {
+    { 3, 2, 1, 0 }, // -z
+    { 6, 7, 4, 5 }, // +z
+    { 7, 3, 0, 4 }, // -x
+    { 2, 6, 5, 1 }, // +x
+    { 0, 1, 5, 4 }, // -y
+    { 7, 6, 2, 3 }, // +y
 };
 
-// CustomPaint callback: rotate (yaw then pitch), perspective-project, cull
-// faces pointing away, fill front faces with a dither level from a fixed
-// light, outline the edges. Camera sits on -z looking at the origin.
-static void cube_paint(PlaydateAPI* pd, PuiRect b, void* userdata) {
+#define ICO_P 1.618034f // golden ratio
+static const float ico_v[12][3] = {
+    { -1.0f, ICO_P, 0.0f },
+    { 1.0f, ICO_P, 0.0f },
+    { -1.0f, -ICO_P, 0.0f },
+    { 1.0f, -ICO_P, 0.0f },
+    { 0.0f, -1.0f, ICO_P },
+    { 0.0f, 1.0f, ICO_P },
+    { 0.0f, -1.0f, -ICO_P },
+    { 0.0f, 1.0f, -ICO_P },
+    { ICO_P, 0.0f, -1.0f },
+    { ICO_P, 0.0f, 1.0f },
+    { -ICO_P, 0.0f, -1.0f },
+    { -ICO_P, 0.0f, 1.0f },
+};
+static const int ico_f[20][4] = {
+    { 0, 11, 5, -1 },
+    { 0, 5, 1, -1 },
+    { 0, 1, 7, -1 },
+    { 0, 7, 10, -1 },
+    { 0, 10, 11, -1 },
+    { 1, 5, 9, -1 },
+    { 5, 11, 4, -1 },
+    { 11, 10, 2, -1 },
+    { 10, 7, 6, -1 },
+    { 7, 1, 8, -1 },
+    { 3, 9, 4, -1 },
+    { 3, 4, 2, -1 },
+    { 3, 2, 6, -1 },
+    { 3, 6, 8, -1 },
+    { 3, 8, 9, -1 },
+    { 4, 9, 5, -1 },
+    { 2, 4, 11, -1 },
+    { 6, 2, 10, -1 },
+    { 8, 6, 7, -1 },
+    { 9, 8, 1, -1 },
+};
+
+#define TOR_MAJ 10
+#define TOR_MIN 6
+static float tor_v[TOR_MAJ * TOR_MIN][3];
+static int tor_f[TOR_MAJ * TOR_MIN][4];
+
+static const P3dGeometry geo_cube = { cube_v, 8, cube_f, 6 };
+static const P3dGeometry geo_ico = { ico_v, 12, ico_f, 20 };
+static P3dGeometry geo_torus = { NULL, 0, NULL, 0 }; // filled at init
+
+// The hero mesh the A button cycles through: geometry + a per-model scale
+// that normalizes their differing radii.
+static const struct {
+    const P3dGeometry* geo;
+    float scale;
+    const char* name;
+} hero_models[3] = {
+    { &geo_cube, 1.0f, "cube" },
+    { &geo_ico, 0.9f, "icosahedron" },
+    { &geo_torus, 1.1f, "torus" },
+};
+static int hero_idx = 2; // start on the showpiece torus
+static int hero_wire; // up/down toggles the hero's material
+static char hero_label[48];
+
+static void scene_paint(PlaydateAPI* pd, PuiRect b, void* userdata) {
     (void)userdata;
-    static const float V[8][3] = {
-        { -1.0f, -1.0f, -1.0f },
-        { 1.0f, -1.0f, -1.0f },
-        { 1.0f, 1.0f, -1.0f },
-        { -1.0f, 1.0f, -1.0f },
-        { -1.0f, -1.0f, 1.0f },
-        { 1.0f, -1.0f, 1.0f },
-        { 1.0f, 1.0f, 1.0f },
-        { -1.0f, 1.0f, 1.0f },
+    float t = ticks * 0.02f;
+    P3dMesh meshes[3] = {
+        // Hero at the origin, crank-driven.
+        {
+            .geometry = hero_models[hero_idx].geo,
+            .material = hero_wire ? P3D_WIREFRAME : P3D_SHADED,
+            .rotation = { cube_pitch, cube_yaw, 0.0f },
+            .scale = hero_models[hero_idx].scale,
+        },
+        // Shaded satellite cube on a tilted orbit.
+        {
+            .geometry = &geo_cube,
+            .material = P3D_SHADED,
+            .rotation = { t * 1.7f, t * 2.3f, 0.0f },
+            .scale = 0.35f,
+            .position = { cosf(t) * 2.4f, sinf(t * 0.7f) * 0.9f, sinf(t) * 2.4f },
+        },
+        // Wireframe satellite icosahedron on the opposite orbit.
+        {
+            .geometry = &geo_ico,
+            .material = P3D_WIREFRAME,
+            .rotation = { -t * 2.0f, t * 1.3f, 0.0f },
+            .scale = 0.3f,
+            .position = { -cosf(t) * 2.4f, -sinf(t * 0.7f) * 0.9f, -sinf(t) * 2.4f },
+        },
     };
-    static const int F[6][4] = {
-        { 0, 1, 2, 3 }, // -z
-        { 5, 4, 7, 6 }, // +z
-        { 4, 0, 3, 7 }, // -x
-        { 1, 5, 6, 2 }, // +x
-        { 4, 5, 1, 0 }, // -y
-        { 3, 2, 6, 7 }, // +y
-    };
-    static const float N[6][3] = {
-        { 0.0f, 0.0f, -1.0f },
-        { 0.0f, 0.0f, 1.0f },
-        { -1.0f, 0.0f, 0.0f },
-        { 1.0f, 0.0f, 0.0f },
-        { 0.0f, -1.0f, 0.0f },
-        { 0.0f, 1.0f, 0.0f },
-    };
-    static const float L[3] = { 0.40f, -0.60f, -0.69f }; // toward the light
-
-    float cy = cosf(cube_yaw), sy = sinf(cube_yaw);
-    float cp = cosf(cube_pitch), sp = sinf(cube_pitch);
-    float cx = b.x + b.width * 0.5f;
-    float cyc = b.y + b.height * 0.5f;
-    float half = (b.width < b.height ? b.width : b.height) * 0.5f;
-    const float dist = 4.0f; // camera distance in cube units
-    float scale = half * 2.0f; // projected px per unit at z = 0
-
-    float px[8], py[8];
-    for (int i = 0; i < 8; i++) {
-        float x = V[i][0] * cy + V[i][2] * sy;
-        float z = -V[i][0] * sy + V[i][2] * cy;
-        float y = V[i][1] * cp - z * sp;
-        z = V[i][1] * sp + z * cp;
-        float w = scale / (z + dist);
-        px[i] = cx + x * w;
-        py[i] = cyc + y * w;
-    }
-    for (int f = 0; f < 6; f++) {
-        // Rotate the face normal like the vertices; cull if it points away.
-        float nx = N[f][0] * cy + N[f][2] * sy;
-        float nz = -N[f][0] * sy + N[f][2] * cy;
-        float ny = N[f][1] * cp - nz * sp;
-        nz = N[f][1] * sp + nz * cp;
-        if (nz >= 0.0f)
-            continue; // facing away from the -z camera
-        float lum = nx * L[0] + ny * L[1] + nz * L[2]; // -1 dark .. 1 lit
-        int shade = (lum > 0.5f) ? 0 : (lum > 0.0f) ? 1 : (lum > -0.5f) ? 2 : 3;
-        int coords[8];
-        for (int k = 0; k < 4; k++) {
-            coords[2 * k] = (int)(px[F[f][k]] + 0.5f);
-            coords[2 * k + 1] = (int)(py[F[f][k]] + 0.5f);
-        }
-        pd->graphics->fillPolygon(
-            4, coords, (LCDColor)(uintptr_t)cube_shades[shade], kPolygonFillNonZero);
-        for (int k = 0; k < 4; k++) {
-            int j = (k + 1) % 4;
-            pd->graphics->drawLine(
-                coords[2 * k], coords[2 * k + 1], coords[2 * j], coords[2 * j + 1], 1, kColorBlack);
-        }
-    }
+    P3dScene scene = { meshes, 3, { 0.40f, -0.60f, -0.69f } };
+    P3dCamera camera = { .distance = 5.5f, .zoom = 2.4f };
+    p3d_render(&scene, &camera, pd, b);
 }
 
 static PuiWidget* build_page_cube(void) {
+    snprintf(hero_label, sizeof(hero_label), "%s%s - A model, up wire", hero_models[hero_idx].name,
+        hero_wire ? " (wire)" : "");
     return pui_default_text_style(&arena, font,
         pui_column(&arena,
             (PuiFlexStyle){
                 .cross_axis_alignment = PUI_CROSS_AXIS_ALIGNMENT_STRETCH,
                 .spacing = 4.0f,
             },
-            PUI_CHILDREN(pui_text(&arena, "pui 5/5 - CustomPaint 3D", NULL),
-                pui_expanded(&arena, 1, pui_custom_paint(&arena, cube_paint, NULL)),
-                pui_center(&arena, pui_text(&arena, "crank spins - left exits", NULL)))));
+            PUI_CHILDREN(pui_text(&arena, "pui 5/5 - CustomPaint 3D (p3d)", NULL),
+                pui_expanded(&arena, 1, pui_custom_paint(&arena, scene_paint, NULL)),
+                pui_center(&arena, pui_text(&arena, hero_label, NULL)))));
 }
 
 static PuiWidget* build_dialog(void) {
@@ -600,9 +628,14 @@ static int update(void* userdata) {
             focus_idx = (focus_idx + focus_count + down_steps - up_steps) % focus_count;
             bscroll += crank;
         } else if (page == 4) {
-            // Cube page: crank adds yaw on top of a slow auto-drift.
+            // 3D page: crank adds yaw on top of a slow auto-drift; A cycles
+            // the hero model, up/down flips its material.
             cube_yaw += 0.010f + crank * 0.0174533f; // deg -> rad
             cube_pitch += 0.006f;
+            if (pushed & kButtonA)
+                hero_idx = (hero_idx + 1) % 3;
+            if (pushed & (kButtonUp | kButtonDown))
+                hero_wire = !hero_wire;
             if (pushed & kButtonLeft)
                 page = 3;
         } else if (prev_page == 3) {
@@ -723,6 +756,9 @@ int eventHandler(PlaydateAPI* pd, PDSystemEvent event, uint32_t arg) {
 
         bump_synth = pd->sound->synth->newSynth();
         pd->sound->synth->setWaveform(bump_synth, kWaveformSquare);
+
+        p3d_make_torus(tor_v, tor_f, TOR_MAJ, TOR_MIN, 1.05f, 0.45f);
+        geo_torus = (P3dGeometry){ tor_v, TOR_MAJ * TOR_MIN, tor_f, TOR_MAJ * TOR_MIN };
 
         pui_init(pd);
         pui_arena_init(&arena, arena_buffer, ARENA_CAPACITY);
