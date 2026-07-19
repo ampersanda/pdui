@@ -165,6 +165,8 @@ typedef enum {
     PUI_WIDGET_CUSTOM_PAINT,
     PUI_WIDGET_OFFSET_BOX,
     PUI_WIDGET_GRID_VIEW_BUILDER,
+    PUI_WIDGET_OPTION_SELECTOR,
+    PUI_WIDGET_KEYBOARD,
 } PuiWidgetKind;
 
 // CustomPaint callback: draw anything inside `bounds` (absolute screen px;
@@ -189,6 +191,26 @@ typedef struct {
     int width; // size last rendered (px)
     int height;
 } PuiRepaintCache;
+
+// Caller-owned state for a pui_keyboard. The edited text lives in a caller
+// buffer (`text`, NUL-terminated, `capacity` bytes including the NUL);
+// `row`/`col` track the highlighted key and `shift` the sticky caps toggle.
+// Initialize with pui_keyboard_init(); mutate only via pui_keyboard_handle().
+typedef struct {
+    char* text;
+    size_t capacity;
+    size_t len;
+    int row; // highlighted key: 0-3 = character rows, 4 = shift/space/del/ok
+    int col; // 0..9
+    int shift; // sticky symbol layer: stays on until pressed again (Switch-style)
+} PuiKeyboardState;
+
+// What a d-pad/button frame did to the keyboard state.
+typedef enum {
+    PUI_KEYBOARD_IDLE, // nothing, or the highlight moved
+    PUI_KEYBOARD_CHANGED, // text was edited (character typed or deleted)
+    PUI_KEYBOARD_SUBMIT, // ok pressed: close the keyboard, text is final
+} PuiKeyboardEvent;
 
 // VERTICAL is deliberately 0 so a zero-initialized PuiListViewStyle scrolls
 // vertically, matching Flutter's ListView default.
@@ -458,6 +480,16 @@ struct PuiWidget {
             int visible_count;
             int first_index; // item index of visible[0]
         } grid_view_builder;
+        struct {
+            const char* label; // NOT copied; must outlive the frame
+            size_t len;
+            LCDFont* font;
+            int focused; // draws the focus ring (caller-managed, like Slider)
+        } option_selector;
+        struct {
+            const PuiKeyboardState* state; // caller-owned; read at paint
+            LCDFont* font;
+        } keyboard;
     } as;
 };
 
@@ -835,6 +867,46 @@ typedef void (*PuiOnSelect)(int index, void* userdata);
 // capped at 8.
 PuiWidget* pui_tab_bar(PuiArena* arena, const char* const* labels, int count, int active,
     PuiOnSelect on_select, void* userdata);
+
+// Playdate's DropdownButton: a `< value >` settings row showing the current
+// option. State is caller-owned like Slider: keep an index, step it on d-pad
+// left/right while the row is focused (pui_option_selector_step wraps it),
+// and pass the current label back each frame. `focused` draws the Button
+// focus ring (caller-managed; pui_focus_apply only visits buttons). Fills
+// the incoming width (label + arrows when unbounded), one line tall. The
+// label is not copied and must outlive the frame; NULL font =
+// DefaultTextStyle.
+PuiWidget* pui_option_selector(PuiArena* arena, const char* label, int focused, LCDFont* font);
+
+// Steps an option index by the d-pad presses in `pushed` (left = previous,
+// right = next), wrapping at both ends. Returns the new index.
+int pui_option_selector_step(int index, int count, PDButtons pushed);
+
+// Switch-style on-screen keyboard — the Playdate C API has no system
+// keyboard. A dark panel with four 10-key character rows (digits, qwerty)
+// and a shift/space/del/ok row; the highlighted key is drawn inverted.
+// Modal by design: while it is up, feed ALL input to pui_keyboard_handle
+// and stop dispatching presses/focus yourself (run held d-pad buttons
+// through pui_repeat_step for key repeat). Fills the incoming width (the
+// full screen when unbounded), 120 px tall — pin it to the bottom of a
+// Stack. The state must outlive the frame (it is read at paint).
+PuiWidget* pui_keyboard(PuiArena* arena, const PuiKeyboardState* state, LCDFont* font);
+
+// Points `state` at a caller-owned text buffer (`capacity` bytes including
+// the NUL) and resets the highlight to the qwerty row. The buffer may be
+// pre-filled with a NUL-terminated string — editing continues from its end.
+void pui_keyboard_init(PuiKeyboardState* state, char* buffer, size_t capacity);
+
+// Applies one frame of input: d-pad moves the highlight (columns wrap), A
+// presses the highlighted key (ok returns SUBMIT), and B is backspace
+// regardless of the highlight (Switch idiom). Shift is a sticky layer
+// toggle, not just caps: letters go uppercase and the other keys show
+// their symbol — digits become their US-layout punctuation (1 -> !, ...),
+// `-` becomes `_`, and `, . ?` become `; : '` — the caps preview exactly
+// what A will type.
+// Returns what happened so the caller can react (refresh derived labels on
+// CHANGED, close the keyboard on SUBMIT).
+PuiKeyboardEvent pui_keyboard_handle(PuiKeyboardState* state, PDButtons pushed);
 
 // ---------------------------------------------------------------------------
 // Scroll physics

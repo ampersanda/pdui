@@ -255,6 +255,12 @@ PuiSize pui_layout(PuiWidget* widget, PuiConstraints constraints) {
     case PUI_WIDGET_CUSTOM_PAINT:
         pui_layout_custom_paint(widget, constraints);
         break;
+    case PUI_WIDGET_OPTION_SELECTOR:
+        pui_layout_option_selector(widget, constraints);
+        break;
+    case PUI_WIDGET_KEYBOARD:
+        pui_layout_keyboard(widget, constraints);
+        break;
     case PUI_WIDGET_COLORED_BOX:
     case PUI_WIDGET_FLEXIBLE:
     case PUI_WIDGET_POSITIONED:
@@ -323,6 +329,12 @@ void pui_paint(const PuiWidget* widget, PlaydateAPI* pd, float x, float y) {
         return;
     case PUI_WIDGET_CUSTOM_PAINT:
         pui_paint_custom_paint(widget, pd, x, y);
+        return;
+    case PUI_WIDGET_OPTION_SELECTOR:
+        pui_paint_option_selector(widget, pd, x, y);
+        return;
+    case PUI_WIDGET_KEYBOARD:
+        pui_paint_keyboard(widget, pd, x, y);
         return;
     case PUI_WIDGET_FLEX:
         for (int i = 0; i < widget->as.flex.count; i++) {

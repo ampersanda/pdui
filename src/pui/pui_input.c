@@ -4,6 +4,8 @@
 
 #include "pui_internal.h"
 
+#include <string.h>
+
 // ---------------------------------------------------------------------------
 // Button
 // ---------------------------------------------------------------------------
@@ -152,6 +154,74 @@ void pui_paint_slider(const PuiWidget* widget, PlaydateAPI* pd, float x, float y
     if (widget->as.slider.focused)
         pd->graphics->fillEllipse(
             (int)(cx - 3.0f), (int)(cy - 3.0f), 6, 6, 0.0f, 0.0f, kColorBlack);
+}
+
+// ---------------------------------------------------------------------------
+// OptionSelector
+// ---------------------------------------------------------------------------
+
+PuiWidget* pui_option_selector(PuiArena* arena, const char* label, int focused, LCDFont* font) {
+    PuiWidget* w = pui_widget_alloc(arena, PUI_WIDGET_OPTION_SELECTOR, NULL);
+    if (w == NULL)
+        return NULL;
+    w->as.option_selector.label = label;
+    w->as.option_selector.len = (label != NULL) ? strlen(label) : 0;
+    w->as.option_selector.font = font;
+    w->as.option_selector.focused = focused;
+    return w;
+}
+
+int pui_option_selector_step(int index, int count, PDButtons pushed) {
+    if (count <= 0)
+        return 0;
+    if (pushed & kButtonLeft)
+        index--;
+    if (pushed & kButtonRight)
+        index++;
+    return (index % count + count) % count;
+}
+
+// Horizontal room the arrows and their gaps take out of the label space.
+#define PUI_OPT_CHROME 44.0f
+
+void pui_layout_option_selector(PuiWidget* widget, PuiConstraints constraints) {
+    if (widget->as.option_selector.font == NULL)
+        widget->as.option_selector.font = pui_ambient_font;
+    float h = 20.0f;
+    float label_w = 0.0f;
+    LCDFont* font = widget->as.option_selector.font;
+    if (pui_pd != NULL && font != NULL) {
+        h = (float)pui_pd->graphics->getFontHeight(font) + 6.0f;
+        if (widget->as.option_selector.label != NULL)
+            label_w = (float)pui_pd->graphics->getTextWidth(font, widget->as.option_selector.label,
+                widget->as.option_selector.len, kUTF8Encoding, 0);
+    }
+    float w
+        = (constraints.max_width < PUI_INFINITY) ? constraints.max_width : label_w + PUI_OPT_CHROME;
+    widget->size = pui_constraints_constrain(constraints, (PuiSize){ w, h });
+}
+
+void pui_paint_option_selector(const PuiWidget* widget, PlaydateAPI* pd, float x, float y) {
+    float w = widget->size.width;
+    float h = widget->size.height;
+    float cy = y + h * 0.5f;
+    // Arrow heads, 7px deep, pointing outward.
+    pd->graphics->fillTriangle((int)(x + 11.0f), (int)(cy - 5.0f), (int)(x + 11.0f),
+        (int)(cy + 5.0f), (int)(x + 4.0f), (int)cy, kColorBlack);
+    pd->graphics->fillTriangle((int)(x + w - 11.0f), (int)(cy - 5.0f), (int)(x + w - 11.0f),
+        (int)(cy + 5.0f), (int)(x + w - 4.0f), (int)cy, kColorBlack);
+    LCDFont* font = widget->as.option_selector.font;
+    if (widget->as.option_selector.label != NULL && font != NULL) {
+        pd->graphics->setFont(font);
+        float tw = (float)pd->graphics->getTextWidth(font, widget->as.option_selector.label,
+            widget->as.option_selector.len, kUTF8Encoding, 0);
+        float th = (float)pd->graphics->getFontHeight(font);
+        pd->graphics->drawText(widget->as.option_selector.label, widget->as.option_selector.len,
+            kUTF8Encoding, (int)(x + (w - tw) * 0.5f), (int)(cy - th * 0.5f));
+    }
+    if (widget->as.option_selector.focused)
+        pd->graphics->drawRoundRect(
+            (int)x, (int)y, (int)(w + 0.5f), (int)(h + 0.5f), 3, 2, kColorBlack);
 }
 
 // ---------------------------------------------------------------------------

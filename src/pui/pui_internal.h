@@ -120,5 +120,12 @@ void pui_paint_grid_view_builder(const PuiWidget* w, PlaydateAPI* pd, float x, f
 void pui_paint_button(const PuiWidget* w, PlaydateAPI* pd, float x, float y);
 void pui_layout_slider(PuiWidget* w, PuiConstraints c);
 void pui_paint_slider(const PuiWidget* w, PlaydateAPI* pd, float x, float y);
+void pui_layout_option_selector(PuiWidget* w, PuiConstraints c);
+void pui_paint_option_selector(const PuiWidget* w, PlaydateAPI* pd, float x, float y);
+
+// --- pui_keyboard.c ---------------------------------------------------------
+
+void pui_layout_keyboard(PuiWidget* w, PuiConstraints c);
+void pui_paint_keyboard(const PuiWidget* w, PlaydateAPI* pd, float x, float y);
 
 #endif // PUI_INTERNAL_H

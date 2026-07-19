@@ -4,13 +4,18 @@
 // Controls:
 //   left/right  switch page (IndexedStack); on pages 4 and 6 they move
 //               focus spatially, and walking off an edge with no button
-//               that way changes page; page 5: left/right switch page
+//               that way changes page; page 5: left/right switch page;
+//               page 7: step the focused option (keyboard up: move keys)
 //   up/down     move list selection (page 1) — the list auto-scrolls;
-//               pages 4/6: move focus spatially (pui_focus_move)
+//               pages 4/6: move focus spatially (pui_focus_move);
+//               page 7: move focus down the form (keyboard up: move keys)
 //   crank       page 1: advance the selection (detented); page 2: scroll
 //               grid; page 4: drive the slider; page 5: spin the cube;
-//               page 6: scroll the builder grid
-//   A           press the focused button (page 6: switch tab)
+//               page 6: scroll the builder grid; page 7: step the focused
+//               option (detented)
+//   A           press the focused button (page 6: switch tab; page 7: open
+//               the keyboard / type the highlighted key)
+//   B           toggle the overlay dialog (page 7, keyboard up: backspace)
 
 #include <stdio.h>
 
@@ -55,6 +60,14 @@ static float cube_pitch;
 
 static int tab_active; // page 6 TabBar selection
 static int focus6; // page 6 spatial focus index
+
+static int p7_focus; // page 7 (input) focus: 0 theme, 1 speed, 2 name button
+static int opt_theme; // option_selector demo state
+static int opt_speed;
+static int kb_open; // Switch-style keyboard up?
+static PuiKeyboardState kb;
+static char kb_text[16];
+static char name_label[32];
 static float tscroll; // page 6 builder-grid offset
 static LCDBitmap* snap; // render_to_bitmap result, made once at init
 static PuiAnim shake_anim; // offset_box shake on the fx tab
@@ -162,6 +175,11 @@ static void tab_selected(int index, void* userdata) {
     tab_active = index;
 }
 
+static void name_pressed(void* userdata) {
+    (void)userdata;
+    kb_open = 1;
+}
+
 static void shake_pressed(void* userdata) {
     (void)userdata;
     pui_anim_start(&shake_anim, 0.4f);
@@ -264,7 +282,7 @@ static PuiWidget* build_page_list(PlaydateAPI* pd, PuiWidget** list_out) {
             .cross_axis_alignment = PUI_CROSS_AXIS_ALIGNMENT_STRETCH,
             .spacing = 6.0f,
         },
-        PUI_CHILDREN(pui_text(&arena, "pui 1/6 - core widgets", font), flex_row, stack_bar,
+        PUI_CHILDREN(pui_text(&arena, "pui 1/7 - core widgets", font), flex_row, stack_bar,
             pui_expanded(&arena, 1, list)));
 }
 
@@ -305,7 +323,7 @@ static PuiWidget* build_page_extras(PuiWidget** grid_out) {
                              },
                              PUI_CHILDREN(pui_image(&arena, icon),
                                  pui_padding(&arena, (PuiEdgeInsets){ .left = 6.0f },
-                                     pui_text(&arena, "pui 2/6 - extras", NULL)),
+                                     pui_text(&arena, "pui 2/7 - extras", NULL)),
                                  pui_spacer(&arena, 1), pui_text(&arena, "v0.1", NULL))),
                 pui_layout_builder(&arena, build_constraints_label, NULL),
                 // RepaintBoundary proof: cached_label is rewritten every
@@ -361,7 +379,7 @@ static PuiWidget* build_page_new(PuiWidget** builder_list_out) {
                 .spacing = 5.0f,
             },
             PUI_CHILDREN(pui_marquee(&arena,
-                             "pui 3/6 - builder list, nine-patch, toggles, pager, marquee, dither "
+                             "pui 3/7 - builder list, nine-patch, toggles, pager, marquee, dither "
                              "- B opens the dialog",
                              NULL, ticks * 1.2f),
                 np, controls, pager, pui_expanded(&arena, 1, blist))));
@@ -438,7 +456,7 @@ static PuiWidget* build_page_controls(void) {
                 .cross_axis_alignment = PUI_CROSS_AXIS_ALIGNMENT_STRETCH,
                 .spacing = 3.0f,
             },
-            PUI_CHILDREN(pui_text(&arena, "pui 4/6 - controls & focus", NULL), slider_row,
+            PUI_CHILDREN(pui_text(&arena, "pui 4/7 - controls & focus", NULL), slider_row,
                 progress_row, pui_divider(&arena, 1.0f), fit_row, invert_row,
                 pui_visibility(
                     &arena, vis_on, 1, pui_text(&arena, "Visibility: hidden keeps this gap", NULL)),
@@ -576,7 +594,7 @@ static PuiWidget* build_page_cube(void) {
                 .cross_axis_alignment = PUI_CROSS_AXIS_ALIGNMENT_STRETCH,
                 .spacing = 4.0f,
             },
-            PUI_CHILDREN(pui_text(&arena, "pui 5/6 - CustomPaint 3D (p3d)", NULL),
+            PUI_CHILDREN(pui_text(&arena, "pui 5/7 - CustomPaint 3D (p3d)", NULL),
                 pui_expanded(&arena, 1, pui_custom_paint(&arena, scene_paint, NULL)),
                 pui_center(&arena, pui_text(&arena, hero_label, NULL)))));
 }
@@ -687,8 +705,56 @@ static PuiWidget* build_page_tabs(PuiWidget** grid_out) {
                         .cross_axis_alignment = PUI_CROSS_AXIS_ALIGNMENT_CENTER,
                     },
                     PUI_CHILDREN(pui_tab_bar(&arena, tab_labels, 3, tab_active, tab_selected, NULL),
-                        pui_spacer(&arena, 1), pui_text(&arena, "pui 6/6", NULL))),
+                        pui_spacer(&arena, 1), pui_text(&arena, "pui 6/7", NULL))),
                 pui_expanded(&arena, 1, content))));
+}
+
+// --- page 7: OptionSelector + Switch-style Keyboard -------------------------
+
+static const char* const theme_opts[] = { "light", "dark", "dither" };
+#define THEME_COUNT 3
+static const char* const speed_opts[] = { "slow", "normal", "fast", "turbo" };
+#define SPEED_COUNT 4
+
+// Settings row: fixed-width caption, selector filling the rest.
+static PuiWidget* build_option_row(const char* caption, const char* value, int focused) {
+    return pui_row(&arena,
+        (PuiFlexStyle){ .cross_axis_alignment = PUI_CROSS_AXIS_ALIGNMENT_CENTER },
+        PUI_CHILDREN(pui_sized_box(&arena, 70.0f, PUI_UNSET, pui_text(&arena, caption, NULL)),
+            pui_expanded(&arena, 1, pui_option_selector(&arena, value, focused, NULL))));
+}
+
+static PuiWidget* build_page_input(void) {
+    snprintf(name_label, sizeof(name_label), "name: %s%s", kb_text, kb_open ? "_" : "");
+    PuiWidget* title = pui_row(&arena, (PuiFlexStyle){ 0 },
+        PUI_CHILDREN(pui_text(&arena, "OptionSelector + Keyboard", NULL), pui_spacer(&arena, 1),
+            pui_text(&arena, "pui 7/7", NULL)));
+    PuiWidget* name_row = pui_button(&arena, !kb_open && p7_focus == 2, name_pressed, NULL,
+        pui_padding_all(&arena, 4.0f, pui_text(&arena, name_label, NULL)));
+    if (kb_open) {
+        // While typing, only the field being edited stays above the panel —
+        // the keyboard slides over the rest of the form, Switch style.
+        return pui_default_text_style(&arena, font,
+            pui_stack(&arena, PUI_ALIGNMENT_TOP_LEFT,
+                PUI_CHILDREN(pui_positioned_fill(&arena,
+                                 pui_column(&arena,
+                                     (PuiFlexStyle){
+                                         .cross_axis_alignment = PUI_CROSS_AXIS_ALIGNMENT_STRETCH,
+                                         .spacing = 7.0f,
+                                     },
+                                     PUI_CHILDREN(title, name_row))),
+                    pui_positioned(
+                        &arena, 0.0f, PUI_UNSET, 0.0f, 0.0f, pui_keyboard(&arena, &kb, font)))));
+    }
+    return pui_default_text_style(&arena, font,
+        pui_column(&arena,
+            (PuiFlexStyle){
+                .cross_axis_alignment = PUI_CROSS_AXIS_ALIGNMENT_STRETCH,
+                .spacing = 7.0f,
+            },
+            PUI_CHILDREN(title, build_option_row("theme", theme_opts[opt_theme], p7_focus == 0),
+                build_option_row("speed", speed_opts[opt_speed], p7_focus == 1), name_row,
+                pui_text(&arena, "up/down focus   left/right change   A edit name", NULL))));
 }
 
 static PuiWidget* build_dialog(void) {
@@ -724,13 +790,17 @@ static int update(void* userdata) {
     // it when (int)ticks/50 changes — so it visibly lags the live FPS.
     snprintf(cached_label, sizeof(cached_label), "RepaintBoundary cached t=%d", (int)ticks);
 
-    if (pushed & kButtonB)
+    // B toggles the dialog everywhere except while typing (keyboard uses B
+    // as backspace, the Switch idiom).
+    if ((pushed & kButtonB) && !(page == 6 && kb_open))
         dialog_open = !dialog_open;
 
-    // Hold-to-repeat on up/down, like the Playdate keyboard.
+    // Hold-to-repeat on up/down, like the Playdate keyboard. Feed the
+    // repeaters current|pushed so a tap released between polls (its edge
+    // only in `pushed`) still counts as one step.
     static PuiRepeat rep_up, rep_down;
-    int up_steps = pui_repeat_step(&rep_up, (current & kButtonUp) != 0);
-    int down_steps = pui_repeat_step(&rep_down, (current & kButtonDown) != 0);
+    int up_steps = pui_repeat_step(&rep_up, ((current | pushed) & kButtonUp) != 0);
+    int down_steps = pui_repeat_step(&rep_down, ((current | pushed) & kButtonDown) != 0);
 
     int selection_moved = 0;
     PDButtons nav4 = 0; // page 4 spatial-nav presses, applied after layout
@@ -797,6 +867,56 @@ static int update(void* userdata) {
                 nav6 = pushed & (kButtonUp | kButtonDown | kButtonLeft | kButtonRight);
             if (tab_active == 0)
                 tscroll += crank;
+        } else if (page == 6) {
+            if (kb_open) {
+                // The keyboard owns all input: held d-pad repeats (up/down
+                // reuse the global repeaters), A types, B deletes.
+                static PuiRepeat rep_kl, rep_kr;
+                PDButtons keys = pushed & (kButtonA | kButtonB);
+                if (up_steps)
+                    keys |= kButtonUp;
+                if (down_steps)
+                    keys |= kButtonDown;
+                if (pui_repeat_step(&rep_kl, ((current | pushed) & kButtonLeft) != 0))
+                    keys |= kButtonLeft;
+                if (pui_repeat_step(&rep_kr, ((current | pushed) & kButtonRight) != 0))
+                    keys |= kButtonRight;
+                if (pui_keyboard_handle(&kb, keys) == PUI_KEYBOARD_SUBMIT) {
+                    kb_open = 0;
+                    // The closing A must not reach pui_dispatch_press below,
+                    // or it would re-press the name button and reopen us.
+                    pushed &= ~kButtonA;
+                }
+            } else {
+                // Vertical focus over the two selectors and the name button;
+                // left/right (and a detented crank) step the focused
+                // selector, left on the button leaves the page.
+                if (pushed & kButtonUp)
+                    p7_focus--;
+                if (pushed & kButtonDown)
+                    p7_focus++;
+                p7_focus = (p7_focus < 0) ? 0 : (p7_focus > 2) ? 2 : p7_focus;
+                static float opt_accum;
+                int steps = 0;
+                opt_accum += crank;
+                while (opt_accum >= CRANK_DETENT) {
+                    steps++;
+                    opt_accum -= CRANK_DETENT;
+                }
+                while (opt_accum <= -CRANK_DETENT) {
+                    steps--;
+                    opt_accum += CRANK_DETENT;
+                }
+                if (p7_focus == 0) {
+                    opt_theme = pui_option_selector_step(opt_theme, THEME_COUNT, pushed);
+                    opt_theme = ((opt_theme + steps) % THEME_COUNT + THEME_COUNT) % THEME_COUNT;
+                } else if (p7_focus == 1) {
+                    opt_speed = pui_option_selector_step(opt_speed, SPEED_COUNT, pushed);
+                    opt_speed = ((opt_speed + steps) % SPEED_COUNT + SPEED_COUNT) % SPEED_COUNT;
+                } else if (pushed & kButtonLeft) {
+                    page = 5;
+                }
+            }
         } else if (prev_page == 3) {
             // Crank drives the slider (full sweep ~3/4 turn), with the edge
             // tick; d-pad presses feed pui_focus_move after layout.
@@ -845,7 +965,7 @@ static int update(void* userdata) {
         pui_indexed_stack(&arena, page, PUI_ALIGNMENT_TOP_LEFT,
             PUI_CHILDREN(build_page_list(pd, &list), build_page_extras(&grid),
                 build_page_new(&blist), build_page_controls(), build_page_cube(),
-                build_page_tabs(&tgrid))));
+                build_page_tabs(&tgrid), build_page_input())));
     PuiWidget* root = pui_overlay(
         &arena, body, build_dialog(), PUI_ALIGNMENT_CENTER, (LCDColor)(uintptr_t)scrim_pattern, 1);
 
@@ -883,6 +1003,8 @@ static int update(void* userdata) {
         int next = pui_focus_move(root, focus6, nav6);
         if (next == focus6 && (nav6 & kButtonLeft))
             page = 4; // walked off the left edge: back to the 3D page
+        else if (next == focus6 && (nav6 & kButtonRight))
+            page = 6; // walked off the right edge: on to the input page
         else
             focus6 = next;
     }
@@ -944,6 +1066,9 @@ int eventHandler(PlaydateAPI* pd, PDSystemEvent event, uint32_t arg) {
 
         pui_init(pd);
         pui_arena_init(&arena, arena_buffer, ARENA_CAPACITY);
+
+        snprintf(kb_text, sizeof(kb_text), "crank");
+        pui_keyboard_init(&kb, kb_text, sizeof(kb_text));
 
         // render_to_bitmap demo: a small card rendered once into a bitmap
         // (page 6 shows it via pui_image); the tree is frame-arena temp.
