@@ -26,7 +26,7 @@ the same thing, and the pui API that now covers them. Core Flutter names were ch
 | `setDrawMode` | `ColorFiltered`, or `TextStyle(color:)` for text | close | `pui_draw_mode` |
 | `tileBitmap` | `DecorationImage(repeat: ImageRepeat.repeat)` | exact | `pui_tiled_image` |
 | `setStencilImage` | `ShaderMask`, or `ClipPath` for shapes | close | `pui_stencil` |
-| CoreLibs `gridview` section headers | `SliverMainAxisGroup` + `SliverGrid` + `PinnedHeaderSliver` | close | `pui_section_view` |
+| CoreLibs `gridview` section headers | `SliverMainAxisGroup` + `PinnedHeaderSliver` | close | `pui_section_view` |
 | CoreLibs `gridview` horizontal scroll | `GridView(scrollDirection: Axis.horizontal)` | exact | `PuiGridViewStyle.axis` |
 | CoreLibs `easing` | `Curves` | exact | `pui_ease_*` |
 | CoreLibs `qrcode` | `qr_flutter` *(package)* | package | `pui_qr_encode`, `pui_qr_code` |

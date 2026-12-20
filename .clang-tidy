@@ -1,44 +1,18 @@
-# clang-tidy for a performance-sensitive embedded C library (Playdate,
-# Cortex-M7F). Rationale for the enabled families:
+# Why some checks are off:
 #
-#   bugprone-*         real defects: bad casts, sizeof mistakes, macro traps,
-#                      suspicious memory ops, narrowing, branch clones.
-#   clang-analyzer-*   path-sensitive: null derefs, leaks, uninit reads,
-#                      dead stores. High value against the arena/NULL-return
-#                      contract used everywhere here.
-#   misc-*             const-correctness, redundant code.
-#   performance-*      the whole point of this library; catches accidental
-#                      copies and expensive-in-loop patterns.
-#   portability-*      no reliance on non-standard behavior.
-#   readability-*      consistency, but see the disabled list below.
-#
-# Disabled with cause (this is C, freestanding, single-precision by design):
-#
-#   *-magic-numbers            layout math is full of intentional constants
-#                              (radii, gutter widths, Bayer thresholds).
-#   *-else-after-return        the codebase uses guarded else deliberately.
-#   readability-identifier-length  i/x/y/w/h/n are idiomatic here.
-#   bugprone-easily-swappable-parameters  many geometry fns take x,y,w,h.
-#   readability-function-cognitive-complexity  layout switches are large by
-#                              nature; splitting them hurts readability.
-#   clang-analyzer-security.FloatLoopCounter  float phase/anim counters are
-#                              intentional and bounded.
-#   bugprone-narrowing-conversions / cppcoreguidelines-narrowing-conversions
-#                              float->int pixel rounding is pervasive and
-#                              deliberate; would drown real findings.
-#   misc-include-cleaner       IWYU-style; every module includes the central
-#                              pui_internal.h on purpose — not per-symbol headers.
-#   readability-uppercase-literal-suffix  the lowercase `f` suffix is a
-#                              deliberate convention (single-precision only,
-#                              see pui.h) — 0.0f, never 0.0F.
-#   readability-math-missing-parentheses  standard precedence in geometry
-#                              idioms (a + b * c); parens everywhere is churn.
-#   readability-avoid-nested-conditional-operator  the clamp/select ternary
-#                              ladders (l ? l : r ? ... ) are a deliberate idiom.
-#   readability-inconsistent-declaration-parameter-name  fires on eventHandler
-#                              vs the SDK's pd_api.h declaration — not our code.
-#   performance-no-int-to-ptr  passing a small int as opaque callback userdata
-#                              via (void*)(uintptr_t) is the standard C idiom.
+#   magic-numbers, identifier-length, easily-swappable-parameters,
+#   math-missing-parentheses, nested-conditional-operator,
+#   braces-around-statements, isolate-declaration, else-after-return
+#                              layout math is constants, x/y/w/h and ternaries.
+#   function-cognitive-complexity   one switch covers every widget kind.
+#   misc-no-recursion          a widget tree is walked recursively.
+#   narrowing-conversions      float to int is how everything reaches a pixel.
+#   uppercase-literal-suffix   0.0f, never 0.0F.
+#   FloatLoopCounter           animation phases are floats, and bounded.
+#   no-int-to-ptr              small ints are passed as callback userdata.
+#   misc-include-cleaner       modules include pui_internal.h, not each header.
+#   inconsistent-declaration-parameter-name
+#                              eventHandler is declared by the SDK.
 
 Checks: >
   bugprone-*,
@@ -64,6 +38,6 @@ Checks: >
   -performance-no-int-to-ptr,
   -clang-analyzer-security.FloatLoopCounter
 
-WarningsAsErrors: ''
+WarningsAsErrors: '*'
 HeaderFilterRegex: 'src/pui/.*\.h$'
 FormatStyle: file

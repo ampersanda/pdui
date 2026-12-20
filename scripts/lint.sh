@@ -8,15 +8,8 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 
-# Locate the LLVM tools (Homebrew llvm@21, or whatever is on PATH).
-for d in /opt/homebrew/opt/llvm@21/bin /opt/homebrew/opt/llvm/bin ""; do
-  if [ -x "${d:+$d/}clang-format" ]; then
-    CLANG_FORMAT="${d:+$d/}clang-format"
-    CLANG_TIDY="${d:+$d/}clang-tidy"
-    break
-  fi
-done
-: "${CLANG_FORMAT:?clang-format not found (brew install llvm@21)}"
+# Homebrew does not link LLVM into PATH.
+PATH="/opt/homebrew/opt/llvm@21/bin:/opt/homebrew/opt/llvm/bin:$PATH"
 
 SDK="${PLAYDATE_SDK_PATH:-$HOME/Developer/PlaydateSDK}"
 SOURCES=(src/pui/*.c src/pui/*.h example/*.c example/*.h tests/*.c)
@@ -28,13 +21,13 @@ FIX=0
 
 if [ "$FIX" -eq 1 ]; then
   echo "==> clang-format --fix"
-  "$CLANG_FORMAT" -i "${SOURCES[@]}"
+  clang-format -i "${SOURCES[@]}"
   echo "==> clang-tidy --fix"
-  "$CLANG_TIDY" --fix "${SOURCES[@]}" "${TIDY_FLAGS[@]}"
+  clang-tidy --fix "${SOURCES[@]}" "${TIDY_FLAGS[@]}"
 else
   echo "==> clang-format check"
-  "$CLANG_FORMAT" --dry-run --Werror "${SOURCES[@]}"
+  clang-format --dry-run --Werror "${SOURCES[@]}"
   echo "==> clang-tidy"
-  "$CLANG_TIDY" "${SOURCES[@]}" "${TIDY_FLAGS[@]}"
+  clang-tidy "${SOURCES[@]}" "${TIDY_FLAGS[@]}"
 fi
 echo "lint OK"

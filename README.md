@@ -24,9 +24,8 @@ pui_render_frame(root, pd);
 2. Add it to your build:
 
    ```cmake
-   file(GLOB PUI_SOURCES src/pui/*.c)
-   # add ${PUI_SOURCES} to your add_executable and add_library calls
-   target_include_directories(${PLAYDATE_GAME_NAME} PRIVATE src/pui)
+   include_directories(src/pui) # above your add_executable and add_library
+   file(GLOB PUI_SOURCES src/pui/*.c) # add ${PUI_SOURCES} to both
    ```
 
 3. Build a tree every frame:
@@ -66,11 +65,13 @@ Good to know:
   them in again.
 - **Strings, fonts and bitmaps are not copied.** They must live until the
   frame is painted. `pui_arena_printf` formats text that does.
-- **Running out of memory skips the frame.** Constructors return `NULL` when
-  the arena is full and accept `NULL` children. If frames go missing, make the
-  arena bigger. A widget takes about 96 bytes on the device.
+- **Running out of memory leaves widgets out** instead of crashing.
+  Constructors return `NULL` when the arena is full and accept `NULL` children.
+  If parts of the screen go missing, make the arena bigger. A widget takes
+  about 96 bytes on the device.
 - **`NULL` children are dropped**, so `PUI_CHILDREN(a, flag ? b : NULL)` works.
-- **Rows and columns align to the start** by default. Flutter centers.
+- **Rows and columns align children to the start across their direction** by
+  default. Flutter centers them.
 
 ## Input
 
@@ -162,7 +163,7 @@ and pui names.
 | `pui_video_stream` | video_player package | Advances and shows a video stream. |
 | `pui_qr_code` | qr_flutter package | The largest square QR code that fits, with the white border scanners need. |
 
-### Painting effects (layout is unaffected)
+### Painting effects
 
 | Widget | Flutter | |
 | --- | --- | --- |
@@ -191,7 +192,7 @@ and pui names.
 
 | Widget | Flutter | |
 | --- | --- | --- |
-| `pui_button` | GestureDetector | Reacts to A while focused, and draws a focus ring around its child. |
+| `pui_button` | GestureDetector | Reacts to A while focused, and draws a focus ring behind its child, so pad an opaque child by 2 px. |
 | `pui_checkbox` | Checkbox | A Button with a checkbox and a label. |
 | `pui_radio` | Radio | A Button with a radio mark and a label. |
 | `pui_tab_bar` | TabBar | A row of Buttons with the active one underlined. |
@@ -204,7 +205,7 @@ and pui names.
 
 | Widget | Flutter | |
 | --- | --- | --- |
-| `pui_keyboard` | – | An on-screen keyboard with letters, digits and symbols, 120 px tall. |
+| `pui_keyboard` | – | An on-screen keyboard with letters, digits and symbols, 119 px tall. |
 | `pui_text_field` | TextField | A Button showing the text, or `placeholder` when empty. |
 | `pui_text_field_keyboard` | – | The keyboard for a TextField. |
 
@@ -242,8 +243,9 @@ cmake -B build-device -DCMAKE_BUILD_TYPE=Release \
 cmake --build build-device
 ```
 
-The *fetch* button on page 6 loads an image from your computer:
+In the Simulator, the *fetch* button on the demo's *fx* tab loads an image
+from a server on your computer:
 
 ```sh
-python3 scripts/gen_netimg.py && python3 -m http.server 8383
+python3 scripts/gen_netimg.py && python3 -m http.server 8383 --bind 127.0.0.1
 ```

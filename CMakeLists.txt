@@ -29,14 +29,13 @@ set(PLAYDATE_GAME_DEVICE pui_demo_DEVICE)
 
 project(${PLAYDATE_GAME_NAME} C ASM)
 
+include_directories(src/pui)
 file(GLOB PUI_SOURCES CONFIGURE_DEPENDS src/pui/*.c example/*.c)
 
 if (TOOLCHAIN STREQUAL "armgcc")
 	add_executable(${PLAYDATE_GAME_DEVICE} ${PUI_SOURCES})
-	target_include_directories(${PLAYDATE_GAME_DEVICE} PRIVATE src/pui)
 else()
 	add_library(${PLAYDATE_GAME_NAME} SHARED ${PUI_SOURCES})
-	target_include_directories(${PLAYDATE_GAME_NAME} PRIVATE src/pui)
 endif()
 
 include(${SDK}/C_API/buildsupport/playdate_game.cmake)
