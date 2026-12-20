@@ -1,22 +1,16 @@
-// p3d — software 3D pipeline for the Playdate (see p3d.h).
-
 #include "p3d.h"
 
 #include <math.h>
 #include <stdlib.h>
 
-// Flat-shading ramp: 4 dither densities (bit set = white), opaque mask.
+// From light to dark. A set bit is white; the last 8 bytes are the mask.
 static LCDPattern p3d_shades[4] = {
-    // ~12% black
     { 0xFF, 0xBB, 0xFF, 0xEE, 0xFF, 0xBB, 0xFF, 0xEE, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
         0xFF },
-    // 25% black
     { 0xDD, 0x77, 0xDD, 0x77, 0xDD, 0x77, 0xDD, 0x77, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
         0xFF },
-    // 50% black
     { 0xAA, 0x55, 0xAA, 0x55, 0xAA, 0x55, 0xAA, 0x55, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
         0xFF },
-    // 75% black
     { 0x44, 0x11, 0x44, 0x11, 0x44, 0x11, 0x44, 0x11, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
         0xFF },
 };
@@ -49,8 +43,6 @@ void p3d_make_torus(float (*verts)[3], int (*faces)[4], int maj, int min, float 
     }
 }
 
-// View-space vertices for the whole scene (camera is axis-aligned, so view
-// space = world space) plus their screen projections.
 static float p3d_vx[P3D_SCENE_VERTS];
 static float p3d_vy[P3D_SCENE_VERTS];
 static float p3d_vz[P3D_SCENE_VERTS];
@@ -60,7 +52,7 @@ static float p3d_py[P3D_SCENE_VERTS];
 typedef struct {
     short mesh;
     short face;
-    float depth; // mean view-space z of the face
+    float depth;
 } P3dDrawn;
 
 static P3dDrawn p3d_drawn[P3D_SCENE_FACES];
@@ -78,12 +70,11 @@ void p3d_render(const P3dScene* scene, const P3dCamera* camera, PlaydateAPI* pd,
     float ppu = half * camera->zoom; // projected px per unit at z = 0
     float dist = camera->distance;
 
-    // Pass 1: transform + project every vertex; remember each mesh's base.
-    int base[16];
+    int base[P3D_SCENE_MESHES];
     int used = 0;
     int count = scene->count;
-    if (count > 16)
-        count = 16;
+    if (count > P3D_SCENE_MESHES)
+        count = P3D_SCENE_MESHES;
     for (int m = 0; m < count; m++) {
         const P3dMesh* mesh = &scene->meshes[m];
         const P3dGeometry* g = mesh->geometry;
@@ -100,7 +91,6 @@ void p3d_render(const P3dScene* scene, const P3dCamera* camera, PlaydateAPI* pd,
             float x = g->verts[i][0] * s;
             float y = g->verts[i][1] * s;
             float z = g->verts[i][2] * s;
-            // yaw (y), then pitch (x), then roll (z)
             float x1 = x * cy + z * sy;
             float z1 = -x * sy + z * cy;
             float y1 = y * cp - z1 * sp;
@@ -120,7 +110,6 @@ void p3d_render(const P3dScene* scene, const P3dCamera* camera, PlaydateAPI* pd,
         }
     }
 
-    // Pass 2: cull (shaded only) and collect faces with their depth.
     int ndrawn = 0;
     for (int m = 0; m < count; m++) {
         const P3dMesh* mesh = &scene->meshes[m];
@@ -147,10 +136,8 @@ void p3d_render(const P3dScene* scene, const P3dCamera* camera, PlaydateAPI* pd,
             ndrawn++;
         }
     }
-    // Painter's algorithm: farthest faces first, across all meshes.
     qsort(p3d_drawn, (size_t)ndrawn, sizeof(P3dDrawn), p3d_depth_cmp);
 
-    // Pass 3: draw.
     for (int d = 0; d < ndrawn; d++) {
         const P3dMesh* mesh = &scene->meshes[p3d_drawn[d].mesh];
         const P3dGeometry* g = mesh->geometry;

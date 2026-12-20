@@ -1,20 +1,21 @@
-// netimg — async HTTP image loader (see netimg.h).
-
 #include "netimg.h"
 
 #include <string.h>
 
-// P1B header: 'P' '1' 'B' 0, u16 LE width, u16 LE height.
-#define P1B_HEADER 8
+#define P1B_HEADER 8 // bytes
+
+static void netimg_close(NetImage* img) {
+    if (img->conn == NULL)
+        return;
+    img->pd->network->http->close(img->conn);
+    img->pd->network->http->release(img->conn);
+    img->conn = NULL;
+}
 
 static void netimg_fail(NetImage* img, PDNetErr err) {
     img->state = NETIMG_ERROR;
     img->err = err;
-    if (img->conn != NULL) {
-        img->pd->network->http->close(img->conn);
-        img->pd->network->http->release(img->conn);
-        img->conn = NULL;
-    }
+    netimg_close(img);
 }
 
 static void netimg_decode(NetImage* img) {
@@ -81,7 +82,6 @@ void netimg_fetch(NetImage* img, PlaydateAPI* pd, const char* server, int port, 
     img->http_status = 0;
     img->read = 0;
     img->total = 0;
-    img->complete = 0;
 
     enum accessReply reply = pd->network->http->requestAccess(
         server, port, false, "Load a demo image for the pui toolkit.", netimg_access_cb, img);
@@ -90,7 +90,7 @@ void netimg_fetch(NetImage* img, PlaydateAPI* pd, const char* server, int port, 
     else if (reply == kAccessDeny)
         netimg_fail(img, NET_NOT_CONNECTED_TO_AP);
     else
-        img->state = NETIMG_ASKING; // kAccessAsk: netimg_access_cb decides
+        img->state = NETIMG_ASKING; // netimg_access_cb gets the answer
 }
 
 void netimg_poll(NetImage* img) {
@@ -106,7 +106,6 @@ void netimg_poll(NetImage* img) {
     img->http_status = http->getResponseStatus(img->conn);
     http->getProgress(img->conn, &img->read, &img->total);
 
-    // Drain whatever arrived this frame into the growable buffer.
     size_t avail;
     while ((avail = http->getBytesAvailable(img->conn)) > 0) {
         if (img->len + avail > img->cap) {
@@ -131,8 +130,7 @@ void netimg_poll(NetImage* img) {
         img->len += (size_t)got;
     }
 
-    // Finished when the whole body is here (Content-Length reached) or the
-    // server closed the connection after sending it.
+    // Without a Content-Length, the server closing the connection ends the body.
     int done = (img->total > 0 && img->read >= img->total && img->len > 0)
         || (err == NET_CONNECTION_CLOSED && img->len > 0);
     if (done) {
@@ -141,18 +139,12 @@ void netimg_poll(NetImage* img) {
             return;
         }
         netimg_decode(img);
-        http->close(img->conn);
-        http->release(img->conn);
-        img->conn = NULL;
+        netimg_close(img);
     }
 }
 
 void netimg_free(NetImage* img) {
-    if (img->conn != NULL) {
-        img->pd->network->http->close(img->conn);
-        img->pd->network->http->release(img->conn);
-        img->conn = NULL;
-    }
+    netimg_close(img);
     if (img->buf != NULL) {
         img->pd->system->realloc(img->buf, 0);
         img->buf = NULL;
