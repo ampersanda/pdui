@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>pui_text_field_keyboard - pui API</title><style>
+:root { --blue: #0553b1; --ink: #202124; --line: #e0e0e0; --bg: #fff; }
+@media (prefers-color-scheme: dark) {
+  :root { --blue: #7cacf8; --ink: #e8eaed; --line: #3c4043; --bg: #1f1f1f; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; font: 15px/1.6 -apple-system, "Segoe UI", Roboto, sans-serif;
+       color: var(--ink); background: var(--bg); }
+header { background: var(--blue); color: #fff; padding: 14px 24px;
+         font-size: 18px; font-weight: 600; }
+header a { color: #fff; text-decoration: none; }
+.wrap { display: flex; max-width: 1100px; margin: 0 auto; }
+nav { width: 240px; flex-shrink: 0; border-right: 1px solid var(--line);
+      padding: 16px; height: calc(100vh - 52px); overflow-y: auto;
+      position: sticky; top: 0; }
+nav input { width: 100%; padding: 6px 8px; margin-bottom: 12px;
+            border: 1px solid var(--line); border-radius: 4px;
+            background: var(--bg); color: var(--ink); }
+nav a { display: block; padding: 4px 8px; color: var(--ink);
+        text-decoration: none; border-radius: 4px; font-size: 14px; }
+nav a:hover { background: rgba(5, 83, 177, .08); }
+nav a.current { color: var(--blue); font-weight: 600; }
+main { padding: 24px 32px; min-width: 0; flex: 1; }
+h1 { font-size: 28px; font-weight: 500; margin: 0 0 4px; }
+.equiv { color: #5f6368; margin-bottom: 20px; }
+.equiv b { color: var(--blue); }
+pre { background: rgba(5, 83, 177, .06); border: 1px solid var(--line);
+      border-radius: 8px; padding: 14px; overflow-x: auto; font-size: 13px; }
+code { font-family: "SF Mono", Menlo, Consolas, monospace; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+td, th { border-bottom: 1px solid var(--line); padding: 8px 10px;
+         text-align: left; vertical-align: top; }
+th { color: #5f6368; font-weight: 600; }
+main a { color: var(--blue); }
+.desc { max-width: 72ch; }
+</style><script>
+function filterNav(q) {
+  q = q.toLowerCase();
+  document.querySelectorAll('nav a[data-name]').forEach(function (a) {
+    a.style.display = a.dataset.name.includes(q) ? '' : 'none';
+  });
+}
+</script></head>
+<body><header><a href="index.html">pui</a> &nbsp;&middot;&nbsp; Playdate UI toolkit API reference</header>
+<div class="wrap"><nav><input placeholder="Filter widgets..." oninput="filterNav(this.value)"><a href="index.html">Overview</a>
+<a href="pui_align.html" data-name="pui_align">pui_align</a>
+<a href="pui_animated_box.html" data-name="pui_animated_box">pui_animated_box</a>
+<a href="pui_animated_image.html" data-name="pui_animated_image">pui_animated_image</a>
+<a href="pui_aspect_ratio.html" data-name="pui_aspect_ratio">pui_aspect_ratio</a>
+<a href="pui_battery.html" data-name="pui_battery">pui_battery</a>
+<a href="pui_button.html" data-name="pui_button">pui_button</a>
+<a href="pui_center.html" data-name="pui_center">pui_center</a>
+<a href="pui_checkbox.html" data-name="pui_checkbox">pui_checkbox</a>
+<a href="pui_clip_rect.html" data-name="pui_clip_rect">pui_clip_rect</a>
+<a href="pui_clock.html" data-name="pui_clock">pui_clock</a>
+<a href="pui_colored_box.html" data-name="pui_colored_box">pui_colored_box</a>
+<a href="pui_column.html" data-name="pui_column">pui_column</a>
+<a href="pui_constrained_box.html" data-name="pui_constrained_box">pui_constrained_box</a>
+<a href="pui_crank_indicator.html" data-name="pui_crank_indicator">pui_crank_indicator</a>
+<a href="pui_custom_paint.html" data-name="pui_custom_paint">pui_custom_paint</a>
+<a href="pui_decorated_box.html" data-name="pui_decorated_box">pui_decorated_box</a>
+<a href="pui_default_text_style.html" data-name="pui_default_text_style">pui_default_text_style</a>
+<a href="pui_dither_box.html" data-name="pui_dither_box">pui_dither_box</a>
+<a href="pui_divider.html" data-name="pui_divider">pui_divider</a>
+<a href="pui_draw_mode.html" data-name="pui_draw_mode">pui_draw_mode</a>
+<a href="pui_expanded.html" data-name="pui_expanded">pui_expanded</a>
+<a href="pui_fitted_box.html" data-name="pui_fitted_box">pui_fitted_box</a>
+<a href="pui_flex.html" data-name="pui_flex">pui_flex</a>
+<a href="pui_flexible.html" data-name="pui_flexible">pui_flexible</a>
+<a href="pui_fractionally_sized_box.html" data-name="pui_fractionally_sized_box">pui_fractionally_sized_box</a>
+<a href="pui_grid_view.html" data-name="pui_grid_view">pui_grid_view</a>
+<a href="pui_grid_view_builder.html" data-name="pui_grid_view_builder">pui_grid_view_builder</a>
+<a href="pui_image.html" data-name="pui_image">pui_image</a>
+<a href="pui_image_flipped.html" data-name="pui_image_flipped">pui_image_flipped</a>
+<a href="pui_indexed_stack.html" data-name="pui_indexed_stack">pui_indexed_stack</a>
+<a href="pui_invert_box.html" data-name="pui_invert_box">pui_invert_box</a>
+<a href="pui_keyboard.html" data-name="pui_keyboard">pui_keyboard</a>
+<a href="pui_layout_builder.html" data-name="pui_layout_builder">pui_layout_builder</a>
+<a href="pui_leaderboard.html" data-name="pui_leaderboard">pui_leaderboard</a>
+<a href="pui_list_view.html" data-name="pui_list_view">pui_list_view</a>
+<a href="pui_list_view_builder.html" data-name="pui_list_view_builder">pui_list_view_builder</a>
+<a href="pui_marquee.html" data-name="pui_marquee">pui_marquee</a>
+<a href="pui_nine_patch.html" data-name="pui_nine_patch">pui_nine_patch</a>
+<a href="pui_offset_box.html" data-name="pui_offset_box">pui_offset_box</a>
+<a href="pui_option_selector.html" data-name="pui_option_selector">pui_option_selector</a>
+<a href="pui_overlay.html" data-name="pui_overlay">pui_overlay</a>
+<a href="pui_padding.html" data-name="pui_padding">pui_padding</a>
+<a href="pui_padding_all.html" data-name="pui_padding_all">pui_padding_all</a>
+<a href="pui_page_view.html" data-name="pui_page_view">pui_page_view</a>
+<a href="pui_paragraph.html" data-name="pui_paragraph">pui_paragraph</a>
+<a href="pui_paragraph_styled.html" data-name="pui_paragraph_styled">pui_paragraph_styled</a>
+<a href="pui_positioned.html" data-name="pui_positioned">pui_positioned</a>
+<a href="pui_positioned_fill.html" data-name="pui_positioned_fill">pui_positioned_fill</a>
+<a href="pui_progress_bar.html" data-name="pui_progress_bar">pui_progress_bar</a>
+<a href="pui_qr_code.html" data-name="pui_qr_code">pui_qr_code</a>
+<a href="pui_radio.html" data-name="pui_radio">pui_radio</a>
+<a href="pui_repaint_boundary.html" data-name="pui_repaint_boundary">pui_repaint_boundary</a>
+<a href="pui_row.html" data-name="pui_row">pui_row</a>
+<a href="pui_section_view.html" data-name="pui_section_view">pui_section_view</a>
+<a href="pui_single_child_scroll_view.html" data-name="pui_single_child_scroll_view">pui_single_child_scroll_view</a>
+<a href="pui_sized_box.html" data-name="pui_sized_box">pui_sized_box</a>
+<a href="pui_slider.html" data-name="pui_slider">pui_slider</a>
+<a href="pui_spacer.html" data-name="pui_spacer">pui_spacer</a>
+<a href="pui_spinner.html" data-name="pui_spinner">pui_spinner</a>
+<a href="pui_stack.html" data-name="pui_stack">pui_stack</a>
+<a href="pui_stencil.html" data-name="pui_stencil">pui_stencil</a>
+<a href="pui_tab_bar.html" data-name="pui_tab_bar">pui_tab_bar</a>
+<a href="pui_text.html" data-name="pui_text">pui_text</a>
+<a href="pui_text_ellipsis.html" data-name="pui_text_ellipsis">pui_text_ellipsis</a>
+<a href="pui_text_field.html" data-name="pui_text_field">pui_text_field</a>
+<a href="pui_text_field_keyboard.html" data-name="pui_text_field_keyboard" class="current">pui_text_field_keyboard</a>
+<a href="pui_text_styled.html" data-name="pui_text_styled">pui_text_styled</a>
+<a href="pui_tiled_image.html" data-name="pui_tiled_image">pui_tiled_image</a>
+<a href="pui_tilemap.html" data-name="pui_tilemap">pui_tilemap</a>
+<a href="pui_transform.html" data-name="pui_transform">pui_transform</a>
+<a href="pui_vertical_divider.html" data-name="pui_vertical_divider">pui_vertical_divider</a>
+<a href="pui_video.html" data-name="pui_video">pui_video</a>
+<a href="pui_video_stream.html" data-name="pui_video_stream">pui_video_stream</a>
+<a href="pui_visibility.html" data-name="pui_visibility">pui_visibility</a>
+<a href="pui_wifi.html" data-name="pui_wifi">pui_wifi</a>
+<a href="pui_wrap.html" data-name="pui_wrap">pui_wrap</a></nav>
+<main><h1><code>pui_text_field_keyboard</code></h1><pre><code>PuiWidget* pui_text_field_keyboard(PuiArena* arena, const PuiTextFieldState* state, LCDFont* font);</code></pre><p class="desc">The keyboard for a TextField. Returns NULL while closed, so it can stay at the bottom of a Stack.</p></main></div></body></html>
