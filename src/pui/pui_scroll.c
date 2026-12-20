@@ -179,7 +179,8 @@ static int pui_cell_lines(PuiCells g, int count) {
 static void pui_place_cell(PuiCells g, PuiWidget* item, int index, float origin) {
     PuiSize size = pui_swap_size(g.axis, (PuiSize){ g.main, g.cross });
     pui_layout(item, pui_constraints_tight(size.width, size.height));
-    pui_place(item, g.axis, origin + (float)(index / g.lanes) * g.stride_main,
+    int line = index / g.lanes;
+    pui_place(item, g.axis, origin + (float)line * g.stride_main,
         (float)(index % g.lanes) * g.stride_cross);
 }
 
@@ -358,11 +359,12 @@ static int pui_build_sections(const PuiWidget* w, PuiCells g, PuiWidget** out) {
             }
         }
         int first_line = (items_top < 0.0f) ? (int)(-items_top / g.stride_main) : 0;
-        int end = (sections->item != NULL) ? sections->counts[i] : 0;
-        for (int j = first_line * g.lanes; j < end; j++) {
-            if (items_top + (float)(j / g.lanes) * g.stride_main >= viewport)
+        PuiSectionItemBuilder build = sections->item;
+        for (int j = first_line * g.lanes; build != NULL && j < sections->counts[i]; j++) {
+            int line = j / g.lanes;
+            if (items_top + (float)line * g.stride_main >= viewport)
                 break;
-            PuiWidget* item = (out != NULL) ? sections->item(s->arena, i, j, s->userdata) : NULL;
+            PuiWidget* item = (out != NULL) ? build(s->arena, i, j, s->userdata) : NULL;
             if (out == NULL) {
                 n++;
             } else if (item != NULL) {
@@ -432,7 +434,8 @@ static float pui_reveal_item(const PuiWidget* w, int index) {
         return pui_reveal(w, start, start + pui_swap_size(s->axis, child->size).width);
     }
     PuiCells g = pui_cells(s, pui_swap_size(s->axis, w->size).height);
-    float start = (float)(index / g.lanes) * g.stride_main;
+    int line = index / g.lanes;
+    float start = (float)line * g.stride_main;
     return pui_reveal(w, start, start + g.main);
 }
 

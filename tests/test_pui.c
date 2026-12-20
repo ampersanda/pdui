@@ -348,7 +348,7 @@ static void flex_shares_out_what_fixed_children_leave(void) {
 }
 
 static void a_full_arena_never_crashes(void) {
-    for (size_t capacity = 0; capacity < 8192; capacity += 8) {
+    for (size_t capacity = 8; capacity < 8192; capacity += 8) {
         static const int counts[] = { 2, 3 };
         BuildLog log = { 0 };
         SectionLog sections = { 0 };

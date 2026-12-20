@@ -9,6 +9,9 @@
 #   narrowing-conversions      float to int is how everything reaches a pixel.
 #   uppercase-literal-suffix   0.0f, never 0.0F.
 #   FloatLoopCounter           animation phases are floats, and bounded.
+#   EnumCastOutOfRange         PDButtons is a set of flags, so 0 is fine.
+#   implicit-widening-of-multiplication-result   small indices, 32-bit device.
+#   insecureAPI.rand           only used for repeatable test data.
 #   no-int-to-ptr              small ints are passed as callback userdata.
 #   misc-include-cleaner       modules include pui_internal.h, not each header.
 #   inconsistent-declaration-parameter-name
@@ -36,6 +39,9 @@ Checks: >
   -readability-avoid-nested-conditional-operator,
   -readability-inconsistent-declaration-parameter-name,
   -performance-no-int-to-ptr,
+  -bugprone-implicit-widening-of-multiplication-result,
+  -clang-analyzer-optin.core.EnumCastOutOfRange,
+  -clang-analyzer-security.insecureAPI.rand,
   -clang-analyzer-security.FloatLoopCounter
 
 WarningsAsErrors: '*'
