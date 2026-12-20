@@ -1,7 +1,9 @@
-// Page 3: a 200-item builder list, a nine-patch, toggles, a pager and a marquee.
+// A 200-item builder list, a nine-patch, toggles, a pager and a marquee.
 // Up/down walk the toggles, the crank scrolls the list.
 
 #include "demo.h"
+
+#define TOGGLES 3 // Buttons on this page
 
 static int focus;
 static float scroll;
@@ -11,7 +13,7 @@ static float pager_position;
 static PuiWidget* list;
 
 static void input(Demo* d) {
-    focus = (focus + d->focus_count + d->steps) % d->focus_count;
+    focus = (focus + TOGGLES + d->steps) % TOGGLES;
     scroll += d->crank;
 }
 

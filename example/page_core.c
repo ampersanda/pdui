@@ -1,4 +1,4 @@
-// Page 1: flex, stack and a selectable list.
+// Flex, stack and a selectable list.
 // Up/down and the crank move the selection, A presses the item.
 
 #include "demo.h"

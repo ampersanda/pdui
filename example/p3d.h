@@ -38,7 +38,7 @@ typedef struct {
 // Sits on the -z axis and looks at the origin.
 typedef struct {
     float distance; // from the origin; keep it outside the scene
-    float zoom; // at 1, a unit at the origin spans about half the viewport
+    float zoom; // zoom / distance = half viewports per unit at the origin
 } P3dCamera;
 
 typedef struct {

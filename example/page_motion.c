@@ -1,4 +1,4 @@
-// Page 8: one long scrolling column, with transforms and an animated box.
+// One long scrolling column, with transforms and an animated box.
 // The crank and up/down scroll, A resizes the box.
 
 #include "demo.h"

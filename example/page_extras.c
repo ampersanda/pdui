@@ -1,4 +1,4 @@
-// Page 2: images, builders, caching and an eager grid.
+// Images, builders, caching and an eager grid.
 // The crank scrolls the grid, A counts presses.
 
 #include "demo.h"
@@ -57,8 +57,7 @@ static PuiWidget* build(Demo* d) {
                     },
                     PUI_CHILDREN(pui_image(a, d->icon),
                         pui_padding(a, (PuiEdgeInsets){ .left = 6.0f },
-                            pui_text(a, pui_arena_printf(a, "%s - extras", d->number), NULL)),
-                        pui_spacer(a, 1), pui_text(a, "v0.1", NULL))),
+                            pui_text(a, pui_arena_printf(a, "%s - extras", d->number), NULL)))),
                 pui_layout_builder(a, build_constraints_label, NULL),
                 // The label changes every frame but is only repainted once a second.
                 pui_repaint_boundary(a, &cache, d->frame / 50,

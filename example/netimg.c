@@ -65,6 +65,8 @@ static void netimg_start(NetImage* img) {
 
 static void netimg_access_cb(bool allowed, void* userdata) {
     NetImage* img = (NetImage*)userdata;
+    if (img->state != NETIMG_ASKING)
+        return; // a second fetch was answered first
     if (!allowed) {
         netimg_fail(img, NET_NOT_CONNECTED_TO_AP);
         return;
@@ -132,7 +134,7 @@ void netimg_poll(NetImage* img) {
 
     // Without a Content-Length, the server closing the connection ends the body.
     int done = (img->total > 0 && img->read >= img->total && img->len > 0)
-        || (err == NET_CONNECTION_CLOSED && img->len > 0);
+        || err == NET_CONNECTION_CLOSED;
     if (done) {
         if (img->http_status != 200) {
             netimg_fail(img, NET_ERROR_RESPONSE);

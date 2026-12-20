@@ -1,19 +1,19 @@
-// Page 9: text styles, flipped and animated images, stencils, a tilemap and a
+// Text styles, flipped and animated images, stencils, a tilemap and a
 // horizontal grid. The crank scrolls.
 
 #include "demo.h"
 
 #define MAP_COLUMNS 40
 #define MAP_ROWS 3
-#define TILE 16
-#define MAP_WINDOW 190 // visible px of the tilemap
+#define CELLS 68 // ends just before the tilemap does
 
 static LCDBitmap* arrow; // asymmetric, so flips show
 static LCDBitmap* brick;
 static LCDBitmap* fade_mask;
 static LCDBitmapTable* pulse_table;
 static LCDTileMap* tilemap;
-static float scroll;
+static PuiWidget* grid;
+static float scroll; // for the tilemap and the grid
 
 static LCDBitmap* begin_bitmap(PlaydateAPI* pd, int width, int height, LCDColor background) {
     LCDBitmap* bitmap = pd->graphics->newBitmap(width, height, background);
@@ -95,14 +95,14 @@ static PuiWidget* build(Demo* d) {
         PUI_CHILDREN(
             pui_expanded(a, 1, tiled), pui_expanded(a, 1, pui_tilemap(a, tilemap, scroll, 0.0f))));
 
-    PuiWidget* hgrid = pui_grid_view_builder(a,
+    grid = pui_grid_view_builder(a,
         (PuiGridViewStyle){
             .axis = PUI_AXIS_HORIZONTAL,
             .cross_count = 2,
             .main_spacing = 3.0f,
             .cross_spacing = 3.0f,
         },
-        200, scroll, build_cell, NULL);
+        CELLS, scroll, build_cell, NULL);
 
     return pui_default_text_style(a, d->font,
         pui_column(a,
@@ -113,12 +113,12 @@ static PuiWidget* build(Demo* d) {
             PUI_CHILDREN(
                 pui_text(a, pui_arena_printf(a, "%s - text styles & media", d->number), NULL),
                 centered, flips, pui_sized_box(a, PUI_UNSET, 48.0f, boxes),
-                pui_sized_box(a, PUI_UNSET, 46.0f, hgrid))));
+                pui_sized_box(a, PUI_UNSET, 46.0f, grid))));
 }
 
 static void after_layout(Demo* d, PuiWidget* root) {
     (void)root;
-    scroll = demo_clamp_scroll(d, scroll, (float)(MAP_COLUMNS * TILE - MAP_WINDOW));
+    scroll = demo_clamp_scroll(d, scroll, pui_grid_view_builder_max_scroll(grid));
 }
 
 const DemoPage page_media

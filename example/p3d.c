@@ -67,7 +67,7 @@ void p3d_render(const P3dScene* scene, const P3dCamera* camera, PlaydateAPI* pd,
     float cx = viewport.x + viewport.width * 0.5f;
     float cyc = viewport.y + viewport.height * 0.5f;
     float half = (viewport.width < viewport.height ? viewport.width : viewport.height) * 0.5f;
-    float ppu = half * camera->zoom; // projected px per unit at z = 0
+    float ppu = half * camera->zoom; // px per unit at distance 1
     float dist = camera->distance;
 
     int base[P3D_SCENE_MESHES];
@@ -121,11 +121,10 @@ void p3d_render(const P3dScene* scene, const P3dCamera* camera, PlaydateAPI* pd,
             int npts = (q[3] < 0) ? 3 : 4;
             int a = base[m] + q[0], b = base[m] + q[1], c = base[m] + q[2];
             if (mesh->material == P3D_SHADED) {
-                float e1x = p3d_vx[b] - p3d_vx[a], e1y = p3d_vy[b] - p3d_vy[a];
-                float e2x = p3d_vx[c] - p3d_vx[a], e2y = p3d_vy[c] - p3d_vy[a];
-                float nz = e1x * e2y - e1y * e2x;
-                if (nz >= 0.0f)
-                    continue; // facing away from the -z camera
+                float e1x = p3d_px[b] - p3d_px[a], e1y = p3d_py[b] - p3d_py[a];
+                float e2x = p3d_px[c] - p3d_px[a], e2y = p3d_py[c] - p3d_py[a];
+                if (e1x * e2y - e1y * e2x >= 0.0f)
+                    continue; // facing away
             }
             float depth = 0.0f;
             for (int k = 0; k < npts; k++)

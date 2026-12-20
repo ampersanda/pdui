@@ -1,4 +1,4 @@
-// Page 7: option selectors and a text field.
+// Option selectors and a text field.
 // Up/down move focus, left/right and the crank change the focused option, A
 // edits the name. Left/right turn the page from the name field.
 

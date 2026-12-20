@@ -1,4 +1,4 @@
-// Page 10: a list in sections with pinned headers, and system widgets.
+// A list in sections with pinned headers, and system widgets.
 // Up/down and the crank move the selection. The system menu can unpin the
 // headers.
 

@@ -26,7 +26,6 @@ typedef struct {
     PDButtons pushed;
     int steps; // down minus up, with key repeat
     float crank; // degrees since the last frame
-    int focus_count; // reachable Buttons last frame, at least 1
 } Demo;
 
 // Every hook but `build` may be NULL.

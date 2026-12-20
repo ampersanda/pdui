@@ -1,4 +1,4 @@
-// pui demo: ten pages of widgets. Each page_*.c lists its own controls.
+// pui demo: pages of widgets. Each page_*.c lists its own controls.
 // Left/right turn the page, B opens a dialog.
 
 #include "demo.h"
@@ -150,9 +150,7 @@ static int update(void* userdata) {
     if (dialog_open)
         pui_focus_apply(root, 0);
     else if (pages[page]->focus != NULL)
-        d->focus_count = pui_focus_apply(root, *pages[page]->focus);
-    if (d->focus_count < 1)
-        d->focus_count = 1;
+        pui_focus_apply(root, *pages[page]->focus);
 
     pui_render_frame(root, d->pd);
     pui_dispatch_press(root, d->pushed);
@@ -172,7 +170,6 @@ static void init(PlaydateAPI* pd) {
     static uint8_t arena_buffer[96 * 1024];
     Demo* d = &demo;
     d->pd = pd;
-    d->focus_count = 1;
     pui_init(pd);
     pui_arena_init(&d->arena, arena_buffer, sizeof(arena_buffer));
 

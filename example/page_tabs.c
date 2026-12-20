@@ -1,4 +1,4 @@
-// Page 6: a tab bar over a builder grid, ellipsis text, and effects.
+// A tab bar over a builder grid, ellipsis text, and effects.
 // The d-pad moves focus, A presses, the crank scrolls the grid.
 
 #include "demo.h"

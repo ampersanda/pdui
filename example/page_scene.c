@@ -1,4 +1,4 @@
-// Page 5: a 3D scene in a CustomPaint: a big model with two others in orbit.
+// A 3D scene in a CustomPaint: a big model with two others in orbit.
 // The crank turns the model, A changes it, up/down toggle wireframe.
 
 #include "demo.h"

@@ -1,4 +1,4 @@
-// Page 4: slider, progress bar, fitted images, inversion and focus.
+// Slider, progress bar, fitted images, inversion and focus.
 // The crank moves the slider, the d-pad moves focus, A presses.
 
 #include "demo.h"
