@@ -167,6 +167,12 @@ typedef enum {
     PUI_WIDGET_GRID_VIEW_BUILDER,
     PUI_WIDGET_OPTION_SELECTOR,
     PUI_WIDGET_KEYBOARD,
+    PUI_WIDGET_SINGLE_CHILD_SCROLL_VIEW,
+    PUI_WIDGET_TRANSFORM,
+    PUI_WIDGET_DRAW_MODE,
+    PUI_WIDGET_STENCIL,
+    PUI_WIDGET_TILED_IMAGE,
+    PUI_WIDGET_SECTION_VIEW,
 } PuiWidgetKind;
 
 // CustomPaint callback: draw anything inside `bounds` (absolute screen px;
@@ -242,13 +248,14 @@ typedef struct {
 
 // Zero-initialized == 1 column; set cross_count. aspect_ratio 0 means 1.
 typedef struct {
-    int cross_count; // columns (vertical scrolling only for now)
-    float main_spacing; // gap between rows
-    float cross_spacing; // gap between columns
+    int cross_count; // lanes: columns when vertical, rows when horizontal
+    float main_spacing; // gap between cells along the scroll direction
+    float cross_spacing; // gap between lanes
     float aspect_ratio; // cell width / height
     PuiScrollbarMode scrollbar;
     PuiScrollbarDraw scrollbar_draw;
     void* scrollbar_userdata;
+    PuiAxis axis; // scroll direction; horizontal fills top-to-bottom, then right
 } PuiGridViewStyle;
 
 typedef void (*PuiOnPress)(void* userdata);
@@ -355,6 +362,9 @@ struct PuiWidget {
             size_t len;
             LCDFont* font;
             int wrap; // 0 = single line; 1 = word wrap; 2 = ellipsis (see pui_text_ellipsis)
+            PDTextAlignment align;
+            int tracking; // extra px between letters
+            int leading; // extra px between lines
         } text;
         struct {
             const char* text; // NOT copied; must outlive the frame
@@ -404,6 +414,7 @@ struct PuiWidget {
         } button;
         struct {
             LCDBitmap* bitmap; // not owned; sized via getBitmapData
+            LCDBitmapFlip flip;
         } image;
         struct {
             LCDFont* font; // ambient font for descendant pui_text(…, NULL)
@@ -490,6 +501,27 @@ struct PuiWidget {
             const PuiKeyboardState* state; // caller-owned; read at paint
             LCDFont* font;
         } keyboard;
+        struct {
+            PuiAxis axis; // scroll direction; cross axis is tight to the viewport
+            float offset; // scroll position in px (0 = start)
+            float content_main; // set by layout; see pui_scroll_view_max_scroll
+        } scroll_view;
+        struct {
+            float angle; // degrees, clockwise, about the child's center
+            float scale_x;
+            float scale_y;
+        } transform;
+        struct {
+            LCDBitmapDrawMode mode;
+        } draw_mode;
+        struct {
+            LCDBitmap* bitmap; // not owned; white = visible, black = hidden
+            int tile;
+        } stencil;
+        struct {
+            LCDBitmap* bitmap; // not owned; repeated across the box
+        } tiled_image;
+        struct PuiSectionView* section_view; // arena-allocated config + layout results
     } as;
 };
 
@@ -518,7 +550,7 @@ PuiWidget* pui_padding_all(PuiArena* arena, float inset, PuiWidget* child);
 // (PUI_UNSET passes the incoming constraints through). The widget itself
 // still sizes to the incoming constraints applied to the child's size, so
 // the child may be smaller than (or overflow) this widget, anchored at the
-// top-left until an Align widget exists.
+// top-left (wrap in pui_align to position it).
 PuiWidget* pui_fractionally_sized_box(
     PuiArena* arena, float width_factor, float height_factor, PuiWidget* child);
 
@@ -622,8 +654,10 @@ float pui_list_view_max_scroll(const PuiWidget* list_view);
 // visible (already clamped to [0, max_scroll]). Valid after layout.
 float pui_list_view_reveal_offset(const PuiWidget* list_view, int index);
 
-// Vertically scrolling grid with style.cross_count fixed columns; cell width
-// comes from the viewport, cell height from style.aspect_ratio. Same
+// Scrolling grid with style.cross_count fixed lanes. Vertical by default:
+// cell width comes from the viewport, cell height from style.aspect_ratio.
+// With style.axis horizontal the lanes are rows, cell height comes from the
+// viewport, and items fill top-to-bottom before moving right. Same
 // offset/scrollbar/culling model as pui_list_view.
 PuiWidget* pui_grid_view(
     PuiArena* arena, PuiGridViewStyle style, float offset, PuiWidget* const* children, int count);
@@ -646,6 +680,27 @@ int pui_dispatch_press(const PuiWidget* root, PDButtons pushed);
 // Draws an LCDBitmap at its natural size (scaled with drawScaledBitmap when
 // the constraints force a different size). The bitmap is not owned.
 PuiWidget* pui_image(PuiArena* arena, LCDBitmap* bitmap);
+
+// pui_image mirrored on either axis (Flutter's Transform.flip). Works at any
+// size, scaled or not.
+PuiWidget* pui_image_flipped(PuiArena* arena, LCDBitmap* bitmap, LCDBitmapFlip flip);
+
+// Repeats `bitmap` across the box, then paints its child on top (Flutter's
+// DecorationImage with ImageRepeat.repeat). Sizes like ColoredBox. The
+// bitmap is not owned.
+PuiWidget* pui_tiled_image(PuiArena* arena, LCDBitmap* bitmap, PuiWidget* child);
+
+// Paints its child with an LCDBitmapDrawMode (Flutter's ColorFiltered).
+// Affects text and bitmaps, not filled shapes: kDrawModeFillWhite gives
+// white text on a black panel. Restores the previous mode afterwards.
+PuiWidget* pui_draw_mode(PuiArena* arena, LCDBitmapDrawMode mode, PuiWidget* child);
+
+// Masks its child's painting (Flutter's ShaderMask): pixels show where
+// `stencil` is white and vanish where it is black. The stencil is anchored
+// at the child's top-left; with `tile` it repeats (its width must then be a
+// multiple of 32). Layout is unaffected. The child is rendered through a
+// temporary bitmap every frame, so keep masked subtrees small.
+PuiWidget* pui_stencil(PuiArena* arena, LCDBitmap* stencil, int tile, PuiWidget* child);
 
 // Sets the ambient font for descendant pui_text widgets constructed with a
 // NULL font (resolved during layout).
@@ -692,9 +747,27 @@ PuiWidget* pui_repaint_boundary(
 void pui_repaint_cache_free(PuiRepaintCache* cache, PlaydateAPI* pd);
 
 // Multiline text: greedy word wrap against the incoming max width, explicit
-// '\n' respected. Same contract as pui_text otherwise (string not copied,
+// '\n' respected; a single word wider than the line is broken mid-word.
+// Same contract as pui_text otherwise (string not copied,
 // NULL font = DefaultTextStyle). Unbounded width degrades to one line.
 PuiWidget* pui_paragraph(PuiArena* arena, const char* text, LCDFont* font);
+
+// Text styling beyond the font. Zero-initialized == left-aligned with the
+// font's own spacing.
+typedef struct {
+    PDTextAlignment align; // kAlignTextLeft / Center / Right
+    int tracking; // extra px between letters (Flutter's letterSpacing)
+    int leading; // extra px between lines (paragraphs only)
+} PuiTextStyle;
+
+// pui_text with a PuiTextStyle. Center/right alignment needs room to align
+// in, so a non-left style fills the incoming max width when it is bounded.
+PuiWidget* pui_text_styled(PuiArena* arena, const char* text, LCDFont* font, PuiTextStyle style);
+
+// pui_paragraph with a PuiTextStyle: aligned multiline text. Same
+// fill-the-width rule as pui_text_styled for center/right.
+PuiWidget* pui_paragraph_styled(
+    PuiArena* arena, const char* text, LCDFont* font, PuiTextStyle style);
 
 // Auto-scrolling one-line text for labels wider than their box: fills the
 // incoming width, clips, and loops the string horizontally offset by
@@ -845,16 +918,47 @@ PuiWidget* pui_text_ellipsis(PuiArena* arena, const char* text, LCDFont* font);
 // outside it (wrap in pui_clip_rect to contain it).
 PuiWidget* pui_offset_box(PuiArena* arena, float dx, float dy, PuiWidget* child);
 
-// Virtualized GridView (vertical, style.cross_count columns): only the rows
-// intersecting the viewport are built via `builder` and laid out, so
-// item_count can be thousands. Cell size comes from the viewport width and
-// style.aspect_ratio, like pui_grid_view; same offset/scrollbar model.
+// Virtualized GridView: only the cells intersecting the viewport are built
+// via `builder` and laid out, so item_count can be thousands. Cell size and
+// style.axis work like pui_grid_view; same offset/scrollbar model.
 // Items are not visited by pui_focus_apply/pui_focus_move — set `focused`
 // inside the builder, as with pui_list_view_builder.
 PuiWidget* pui_grid_view_builder(PuiArena* arena, PuiGridViewStyle style, int item_count,
     float offset, PuiItemBuilder builder, void* userdata);
 float pui_grid_view_builder_max_scroll(const PuiWidget* gvb);
 float pui_grid_view_builder_reveal_offset(const PuiWidget* gvb, int index);
+
+// Style for pui_section_view. item_extent is required; the rest may be 0.
+typedef struct {
+    int cross_count; // columns per section (0 = 1, a plain list)
+    float item_extent; // fixed row height
+    float header_extent; // fixed header height; 0 = no headers
+    float main_spacing; // gap between rows, and after a header or section
+    float cross_spacing; // gap between columns
+    int pin_headers; // current section's header sticks to the top
+    PuiScrollbarMode scrollbar;
+    PuiScrollbarDraw scrollbar_draw;
+    void* scrollbar_userdata;
+} PuiSectionViewStyle;
+
+// Builds one item of a pui_section_view: row `index` of section `section`.
+typedef PuiWidget* (*PuiSectionItemBuilder)(
+    PuiArena* arena, int section, int index, void* userdata);
+
+// Vertically scrolling list or grid split into sections with headers
+// (Flutter's SliverMainAxisGroup + PinnedHeaderSliver). counts[s] is the
+// item count of section s; the array must outlive the frame. Only visible
+// headers and items are built. `header` receives the section number; give
+// pinned headers an opaque background, since rows scroll under them.
+// Focus works as in pui_list_view_builder: set `focused` in the builder.
+PuiWidget* pui_section_view(PuiArena* arena, PuiSectionViewStyle style, const int* counts,
+    int section_count, float offset, PuiItemBuilder header, PuiSectionItemBuilder item,
+    void* userdata);
+float pui_section_view_max_scroll(const PuiWidget* section_view);
+
+// Smallest offset change that shows the given item, keeping it clear of a
+// pinned header. The first row also reveals its section's header.
+float pui_section_view_reveal_offset(const PuiWidget* section_view, int section, int index);
 
 // Tab-selection callback: `index` is the pressed tab.
 typedef void (*PuiOnSelect)(int index, void* userdata);
@@ -907,6 +1011,199 @@ void pui_keyboard_init(PuiKeyboardState* state, char* buffer, size_t capacity);
 // Returns what happened so the caller can react (refresh derived labels on
 // CHANGED, close the keyboard on SUBMIT).
 PuiKeyboardEvent pui_keyboard_handle(PuiKeyboardState* state, PDButtons pushed);
+
+// Free-form scrollable (Flutter's SingleChildScrollView): the child gets an
+// unbounded main axis and a tight cross axis, the viewport fills the
+// incoming max extent, clips, and shows the slice at `offset` px. The
+// built-in scrollbar appears on overflow. Same caller-state contract as
+// ListView: keep a float, feed it back each frame, clamp after layout with
+// pui_scroll_view_max_scroll() (PuiScrollSim works too). Use it to scroll a
+// whole Column/form; for long same-shaped item lists prefer pui_list_view.
+PuiWidget* pui_single_child_scroll_view(
+    PuiArena* arena, PuiAxis axis, float offset, PuiWidget* child);
+
+// Max useful scroll offset: content extent minus viewport extent (>= 0).
+// Valid only after the enclosing tree was laid out this frame.
+float pui_scroll_view_max_scroll(const PuiWidget* scroll_view);
+
+// Rotates (degrees, clockwise) and scales its child's *painting* about the
+// child's center; layout, size, and focus geometry are unaffected (Flutter's
+// Transform.rotate / Transform.scale). Identity (0, 1, 1) paints through
+// free; anything else renders the child into a temporary bitmap every frame
+// and blits it with drawRotatedBitmap — keep transformed subtrees small.
+// Painting is not clipped to the box (wrap in pui_clip_rect to contain it).
+PuiWidget* pui_transform(
+    PuiArena* arena, float angle, float scale_x, float scale_y, PuiWidget* child);
+
+// Caller-owned state for pui_animated_box: the extents currently painted,
+// eased toward the requested target each frame. Zero-initialize.
+typedef struct {
+    float width; // current animated extents (px)
+    float height;
+    int init; // first call snaps to the target instead of easing
+} PuiAnimatedBoxState;
+
+// Implicitly animated SizedBox (Flutter's AnimatedContainer, size only):
+// pass the *target* extents each frame and the box eases toward them —
+// change the target and it glides, no PuiAnim bookkeeping. `dt` is seconds
+// since the last frame; PUI_UNSET leaves an axis alone. Sugar over
+// pui_sized_box, so it composes with DecoratedBox/ColoredBox for animated
+// panels.
+PuiWidget* pui_animated_box(PuiArena* arena, PuiAnimatedBoxState* state, float width, float height,
+    float dt, PuiWidget* child);
+
+// Caller-owned TextField state: a keyboard state (which wraps your text
+// buffer) plus the editing flag and the d-pad repeaters the modal keyboard
+// needs. Initialize with pui_text_field_init(); the buffer may be
+// pre-filled.
+typedef struct {
+    PuiKeyboardState kb;
+    int editing; // keyboard up? set by the field's press, cleared on SUBMIT
+    PuiRepeat rep_left; // key-repeat state for held d-pad buttons
+    PuiRepeat rep_right;
+    PuiRepeat rep_up;
+    PuiRepeat rep_down;
+} PuiTextFieldState;
+
+void pui_text_field_init(PuiTextFieldState* state, char* buffer, size_t capacity);
+
+// One frame of TextField input. While `editing` it owns ALL input: held
+// d-pad buttons repeat (Playdate-keyboard feel), A types, B deletes, ok
+// submits (clears `editing`). Call it every frame BEFORE building the tree;
+// while state->editing (and on the frame this returns SUBMIT) skip your own
+// pui_dispatch_press / focus handling — the keyboard is modal. Returns
+// IDLE immediately when not editing.
+PuiKeyboardEvent pui_text_field_handle(
+    PuiTextFieldState* state, PDButtons current, PDButtons pushed);
+
+// The field widget (Flutter's TextField): a bordered Button showing the
+// buffer's text (ellipsized), a trailing `_` cursor while editing, or
+// `placeholder` when empty. Pressing it (focus + A via the normal dispatch
+// flow) opens the keyboard by setting state->editing. NULL font =
+// DefaultTextStyle.
+PuiWidget* pui_text_field(
+    PuiArena* arena, PuiTextFieldState* state, const char* placeholder, int focused, LCDFont* font);
+
+// The matching modal keyboard: a pui_keyboard over the field's state while
+// editing, NULL otherwise (NULL children are dropped, so it can sit
+// unconditionally in a Stack — pin it to the bottom).
+PuiWidget* pui_text_field_keyboard(PuiArena* arena, const PuiTextFieldState* state, LCDFont* font);
+
+// ---------------------------------------------------------------------------
+// Media
+//
+// Time-driven widgets take `time` in seconds from your own clock, so pausing
+// or slowing the animation is just a matter of what you pass.
+// ---------------------------------------------------------------------------
+
+// Plays an LCDBitmapTable as a looping animation (Flutter's Image with an
+// animated GIF): shows frame time * fps, wrapped. Sizes like pui_image.
+PuiWidget* pui_animated_image(PuiArena* arena, LCDBitmapTable* table, float time, float fps);
+
+// Indeterminate spinner (Flutter's CircularProgressIndicator): a rotating
+// three-quarter ring, 20x20. Wrap in a SizedBox for other sizes.
+PuiWidget* pui_spinner(PuiArena* arena, float time);
+
+// Draws part of an LCDTileMap, scrolled by (scroll_x, scroll_y) px and
+// clipped. Sizes to the whole map, limited by the incoming constraints.
+// The map is not owned.
+PuiWidget* pui_tilemap(PuiArena* arena, LCDTileMap* map, float scroll_x, float scroll_y);
+
+// Shows a .pdv video at `time` seconds, looping or holding the last frame
+// (Flutter's VideoPlayer). Sizes like pui_image. The frame is decoded while
+// the tree is built, so leave the widget out when it is not visible. The
+// player is not owned. Returns NULL if the frame cannot be decoded.
+PuiWidget* pui_video(PuiArena* arena, LCDVideoPlayer* player, float time, int loop);
+
+// Shows a video stream (file, HTTP or TCP source), advancing it by one
+// update. Build it once per frame. Returns NULL until video data arrives.
+PuiWidget* pui_video_stream(PuiArena* arena, LCDStreamPlayer* stream);
+
+// Largest QR code pui makes: version 10, 57x57 modules, 271 bytes of text.
+#define PUI_QR_MAX_SIZE 57
+#define PUI_QR_MAX_TEXT 271
+
+// Caller-owned encoded QR code. size 0 = empty.
+typedef struct {
+    int size; // modules per side
+    uint8_t modules[(PUI_QR_MAX_SIZE * PUI_QR_MAX_SIZE + 7) / 8]; // 1 = black, row-major
+} PuiQrCode;
+
+// Encodes `text` (byte mode, error correction level L, smallest version that
+// fits). Returns 1, or 0 when the text is too long. Slow enough to run once
+// when the text changes rather than every frame.
+int pui_qr_encode(PuiQrCode* qr, const char* text);
+
+// Draws an encoded QR code as the largest square that fits, with whole-pixel
+// modules and the 4-module white border scanners need. `qr` must outlive the
+// frame. Draws a blank square when the box is too small.
+PuiWidget* pui_qr_code(PuiArena* arena, const PuiQrCode* qr);
+
+// ---------------------------------------------------------------------------
+// System
+// ---------------------------------------------------------------------------
+
+// Blink phase for cursors and "press A" prompts: 1 while visible. Always 1
+// when the player has turned on the system's Reduce Flashing setting.
+int pui_blink_on(float time, float on_seconds, float off_seconds);
+
+// 1 when Reduce Flashing is on (Flutter's MediaQuery.disableAnimationsOf).
+// Check it before full-screen flashes or fast inversions.
+int pui_reduce_flashing(void);
+
+// Turns crank motion into discrete steps (CoreLibs getCrankTicks). Keep one
+// zero-initialized per control and feed it getCrankChange() every frame.
+typedef struct {
+    float degrees; // leftover motion below one tick
+} PuiCrankTicks;
+
+// Returns the signed number of ticks crossed this frame.
+int pui_crank_ticks(PuiCrankTicks* state, float crank_change, int ticks_per_revolution);
+
+// "Use the crank" bubble pointing right, alternating `label` with a turning
+// crank. Show it while the crank is docked, in the bottom-right corner:
+//   pd->system->isCrankDocked() ? pui_crank_indicator(...) : NULL
+// `label` uses the DefaultTextStyle font; NULL shows only the crank.
+PuiWidget* pui_crank_indicator(PuiArena* arena, const char* label, float time);
+
+// Ties a system menu item to an int you own. Must outlive the menu item.
+typedef struct {
+    PDMenuItem* item;
+    int* value;
+} PuiMenuBinding;
+
+// Adds a checkmark item to the system menu; *value follows it (0 or 1).
+// Returns 0 when the menu is full (the system allows three items).
+int pui_menu_bind_checkmark(PuiMenuBinding* binding, const char* title, int* value);
+
+// Adds an options item to the system menu; *value is the selected index.
+int pui_menu_bind_options(
+    PuiMenuBinding* binding, const char* title, const char** options, int count, int* value);
+
+// Renders a tree as the picture beside the system menu. Call it on
+// kEventPause. Keep content in the left 200 px; the menu covers the rest.
+// Start from a white ColoredBox, since unpainted areas stay transparent.
+void pui_set_menu_image(PuiWidget* root, int x_offset);
+
+// Looks `key` up in the game's .strings file for the system language
+// (Flutter's Localizations). Returns an arena copy, or `key` when missing.
+const char* pui_tr(PuiArena* arena, const char* key);
+
+// Current local time as text, honoring the system's 24-hour setting.
+PuiWidget* pui_clock(PuiArena* arena, LCDFont* font);
+
+// Battery icon, 26x12: filled to the charge level, with a bolt while charging.
+PuiWidget* pui_battery(PuiArena* arena);
+
+// Wi-Fi icon, 18x14: full arcs when connected, struck through otherwise.
+PuiWidget* pui_wifi(PuiArena* arena);
+
+// Leaderboard rows (rank, player, score) from a scoreboards->getScores
+// result. `player` marks that player's row by inverting it; may be NULL.
+// NULL scores show a spinner, so pass your pointer straight through while
+// loading. Fills the incoming width. `scores` must outlive the frame.
+PuiWidget* pui_leaderboard(
+    PuiArena* arena, const PDScoresList* scores, const char* player, float time, LCDFont* font);
 
 // ---------------------------------------------------------------------------
 // Scroll physics
@@ -990,6 +1287,67 @@ static inline float pui_ease_out_cubic(float t) {
 static inline float pui_ease_out_back(float t) { // slight overshoot past 1
     float u = t - 1.0f;
     return 1.0f + u * u * (2.70158f * u + 1.70158f);
+}
+
+static inline float pui_ease_in_cubic(float t) {
+    return t * t * t;
+}
+static inline float pui_ease_in_quart(float t) {
+    return t * t * t * t;
+}
+static inline float pui_ease_in_quint(float t) {
+    return t * t * t * t * t;
+}
+static inline float pui_ease_in_sine(float t) {
+    return 1.0f - cosf(t * 1.5707963f);
+}
+static inline float pui_ease_in_expo(float t) {
+    return (t <= 0.0f) ? 0.0f : exp2f(10.0f * (t - 1.0f));
+}
+static inline float pui_ease_in_circ(float t) {
+    return 1.0f - sqrtf((t < 1.0f) ? 1.0f - t * t : 0.0f);
+}
+static inline float pui_ease_in_back(float t) { // dips below 0 first
+    return t * t * (2.70158f * t - 1.70158f);
+}
+static inline float pui_ease_in_elastic(float t) {
+    if (t <= 0.0f || t >= 1.0f)
+        return (t <= 0.0f) ? 0.0f : 1.0f;
+    return -exp2f(10.0f * (t - 1.0f)) * sinf((t - 1.075f) * 20.943951f);
+}
+static inline float pui_ease_out_bounce(float t) {
+    if (t < 1.0f / 2.75f)
+        return 7.5625f * t * t;
+    if (t < 2.0f / 2.75f) {
+        t -= 1.5f / 2.75f;
+        return 7.5625f * t * t + 0.75f;
+    }
+    if (t < 2.5f / 2.75f) {
+        t -= 2.25f / 2.75f;
+        return 7.5625f * t * t + 0.9375f;
+    }
+    t -= 2.625f / 2.75f;
+    return 7.5625f * t * t + 0.984375f;
+}
+
+// Any curve above has an ease-in form; these derive the other three from it:
+//   pui_ease_out(pui_ease_in_expo, t)      fast start, slow end
+//   pui_ease_in_out(pui_ease_in_expo, t)   slow at both ends
+//   pui_ease_out_in(pui_ease_in_expo, t)   slow in the middle
+typedef float (*PuiEaseFn)(float t);
+
+static inline float pui_ease_out(PuiEaseFn ease_in, float t) {
+    return 1.0f - ease_in(1.0f - t);
+}
+static inline float pui_ease_in_out(PuiEaseFn ease_in, float t) {
+    return (t < 0.5f) ? 0.5f * ease_in(2.0f * t) : 1.0f - 0.5f * ease_in(2.0f - 2.0f * t);
+}
+static inline float pui_ease_out_in(PuiEaseFn ease_in, float t) {
+    return (t < 0.5f) ? 0.5f * pui_ease_out(ease_in, 2.0f * t)
+                      : 0.5f + 0.5f * ease_in(2.0f * t - 1.0f);
+}
+static inline float pui_ease_in_bounce(float t) {
+    return 1.0f - pui_ease_out_bounce(1.0f - t);
 }
 
 // ---------------------------------------------------------------------------

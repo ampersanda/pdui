@@ -282,6 +282,12 @@ int pui_dispatch_press(const PuiWidget* root, PDButtons pushed) {
                 return 1;
         }
         return 0;
+    case PUI_WIDGET_SECTION_VIEW:
+        for (const PuiSectionNode* n2 = root->as.section_view->visible; n2 != NULL; n2 = n2->next) {
+            if (pui_dispatch_press(n2->widget, pushed))
+                return 1;
+        }
+        return 0;
     case PUI_WIDGET_PAGE_VIEW:
         // Presses go to the page nearest the current position.
         if (root->as.page_view.count > 0)
@@ -359,6 +365,7 @@ static void pui_focus_walk(PuiWidget* w, int target, int* counter) {
         return;
     case PUI_WIDGET_LIST_VIEW_BUILDER:
     case PUI_WIDGET_GRID_VIEW_BUILDER:
+    case PUI_WIDGET_SECTION_VIEW:
         return; // items don't exist until layout; builder sets focus itself
     case PUI_WIDGET_VISIBILITY:
         return; // hidden subtree: unreachable, consumes no indices
@@ -452,6 +459,7 @@ static void pui_button_walk(
         return;
     case PUI_WIDGET_LIST_VIEW_BUILDER:
     case PUI_WIDGET_GRID_VIEW_BUILDER:
+    case PUI_WIDGET_SECTION_VIEW:
         return; // parity with pui_focus_walk: builder items aren't indexed
     case PUI_WIDGET_VISIBILITY:
         return;

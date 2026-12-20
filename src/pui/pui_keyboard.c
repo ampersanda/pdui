@@ -171,10 +171,10 @@ static void pui_kb_draw_key(PlaydateAPI* pd, LCDFont* font, const char* label, s
         return;
     float tw = (float)pd->graphics->getTextWidth(font, label, len, kUTF8Encoding, 0);
     float th = (float)pd->graphics->getFontHeight(font);
-    pd->graphics->setDrawMode(hot ? kDrawModeCopy : kDrawModeFillWhite);
+    LCDBitmapDrawMode saved = pd->graphics->setDrawMode(hot ? kDrawModeCopy : kDrawModeFillWhite);
     pd->graphics->drawText(label, len, kUTF8Encoding, (int)(kx + (kw - tw) * 0.5f),
         (int)(ky + (PUI_KB_KEY_H - th) * 0.5f));
-    pd->graphics->setDrawMode(kDrawModeCopy);
+    pd->graphics->setDrawMode(saved);
 }
 
 void pui_paint_keyboard(const PuiWidget* widget, PlaydateAPI* pd, float x, float y) {
@@ -212,4 +212,71 @@ void pui_paint_keyboard(const PuiWidget* widget, PlaydateAPI* pd, float x, float
         pui_kb_draw_key(
             pd, font, pui_kb_specials[i].label, strlen(pui_kb_specials[i].label), kx, ky, kw, hot);
     }
+}
+
+// ---------------------------------------------------------------------------
+// TextField (sugar over Button + Keyboard)
+// ---------------------------------------------------------------------------
+
+void pui_text_field_init(PuiTextFieldState* state, char* buffer, size_t capacity) {
+    memset(state, 0, sizeof(*state));
+    pui_keyboard_init(&state->kb, buffer, capacity);
+}
+
+static void pui_text_field_open(void* userdata) {
+    ((PuiTextFieldState*)userdata)->editing = 1;
+}
+
+PuiKeyboardEvent pui_text_field_handle(
+    PuiTextFieldState* state, PDButtons current, PDButtons pushed) {
+    if (state == NULL || !state->editing)
+        return PUI_KEYBOARD_IDLE;
+    // Held d-pad buttons repeat; current|pushed so a tap released between
+    // polls still counts as one step.
+    PDButtons held = current | pushed;
+    PDButtons keys = pushed & (kButtonA | kButtonB);
+    if (pui_repeat_step(&state->rep_left, (held & kButtonLeft) != 0))
+        keys |= kButtonLeft;
+    if (pui_repeat_step(&state->rep_right, (held & kButtonRight) != 0))
+        keys |= kButtonRight;
+    if (pui_repeat_step(&state->rep_up, (held & kButtonUp) != 0))
+        keys |= kButtonUp;
+    if (pui_repeat_step(&state->rep_down, (held & kButtonDown) != 0))
+        keys |= kButtonDown;
+    PuiKeyboardEvent event = pui_keyboard_handle(&state->kb, keys);
+    if (event == PUI_KEYBOARD_SUBMIT)
+        state->editing = 0;
+    return event;
+}
+
+PuiWidget* pui_text_field(PuiArena* arena, PuiTextFieldState* state, const char* placeholder,
+    int focused, LCDFont* font) {
+    if (state == NULL)
+        return NULL;
+    const char* shown = state->kb.text;
+    if (state->editing) {
+        // Append the cursor into a frame-arena copy (kb.text is caller-owned
+        // and must not grow past its capacity).
+        char* buf = (char*)pui_arena_alloc(arena, state->kb.len + 2);
+        if (buf != NULL) {
+            memcpy(buf, (state->kb.text != NULL) ? state->kb.text : "", state->kb.len);
+            buf[state->kb.len] = '_';
+            buf[state->kb.len + 1] = '\0';
+            shown = buf;
+        }
+    } else if (state->kb.len == 0) {
+        shown = placeholder;
+    }
+    PuiWidget* label = (shown != NULL) ? pui_text_ellipsis(arena, shown, font) : NULL;
+    return pui_button(arena, focused && !state->editing, pui_text_field_open, state,
+        pui_decorated_box(arena,
+            (PuiDecoration){
+                .border_width = 1.0f, .border_color = kColorBlack, .corner_radius = 2.0f },
+            pui_padding(arena, pui_edge_insets_symmetric(4.0f, 3.0f), label)));
+}
+
+PuiWidget* pui_text_field_keyboard(PuiArena* arena, const PuiTextFieldState* state, LCDFont* font) {
+    if (state == NULL || !state->editing)
+        return NULL;
+    return pui_keyboard(arena, &state->kb, font);
 }

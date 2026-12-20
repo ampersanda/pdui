@@ -2,7 +2,7 @@
 // FractionallySizedBox, ConstrainedBox, DecoratedBox, Image,
 // DefaultTextStyle, LayoutBuilder, ClipRect, AspectRatio, NinePatch,
 // DitherBox, RepaintBoundary, InvertBox, Visibility, FittedBox, Divider,
-// ProgressBar.
+// ProgressBar, Transform, AnimatedBox, DrawMode, Stencil, TiledImage.
 
 #include "pui_internal.h"
 
@@ -135,6 +135,37 @@ PuiWidget* pui_image(PuiArena* arena, LCDBitmap* bitmap) {
     if (w == NULL)
         return NULL;
     w->as.image.bitmap = bitmap;
+    w->as.image.flip = kBitmapUnflipped;
+    return w;
+}
+
+PuiWidget* pui_image_flipped(PuiArena* arena, LCDBitmap* bitmap, LCDBitmapFlip flip) {
+    PuiWidget* w = pui_image(arena, bitmap);
+    if (w != NULL)
+        w->as.image.flip = flip;
+    return w;
+}
+
+PuiWidget* pui_tiled_image(PuiArena* arena, LCDBitmap* bitmap, PuiWidget* child) {
+    PuiWidget* w = pui_widget_alloc(arena, PUI_WIDGET_TILED_IMAGE, child);
+    if (w != NULL)
+        w->as.tiled_image.bitmap = bitmap;
+    return w;
+}
+
+PuiWidget* pui_draw_mode(PuiArena* arena, LCDBitmapDrawMode mode, PuiWidget* child) {
+    PuiWidget* w = pui_widget_alloc(arena, PUI_WIDGET_DRAW_MODE, child);
+    if (w != NULL)
+        w->as.draw_mode.mode = mode;
+    return w;
+}
+
+PuiWidget* pui_stencil(PuiArena* arena, LCDBitmap* stencil, int tile, PuiWidget* child) {
+    PuiWidget* w = pui_widget_alloc(arena, PUI_WIDGET_STENCIL, child);
+    if (w == NULL)
+        return NULL;
+    w->as.stencil.bitmap = stencil;
+    w->as.stencil.tile = tile;
     return w;
 }
 
@@ -227,6 +258,46 @@ PuiWidget* pui_custom_paint(PuiArena* arena, PuiCustomPaintFn fn, void* userdata
     w->as.custom_paint.fn = fn;
     w->as.custom_paint.userdata = userdata;
     return w;
+}
+
+PuiWidget* pui_transform(
+    PuiArena* arena, float angle, float scale_x, float scale_y, PuiWidget* child) {
+    PuiWidget* w = pui_widget_alloc(arena, PUI_WIDGET_TRANSFORM, child);
+    if (w == NULL)
+        return NULL;
+    w->as.transform.angle = angle;
+    w->as.transform.scale_x = scale_x;
+    w->as.transform.scale_y = scale_y;
+    return w;
+}
+
+PuiWidget* pui_animated_box(PuiArena* arena, PuiAnimatedBoxState* state, float width, float height,
+    float dt, PuiWidget* child) {
+    if (state == NULL)
+        return pui_sized_box(arena, width, height, child);
+    if (!state->init) {
+        state->width = width;
+        state->height = height;
+        state->init = 1;
+    }
+    // Frame-rate-independent exponential ease toward the target, snapping
+    // when within half a pixel (same shape as pui_scroll_to).
+    float k = 1.0f - expf(-10.0f * ((dt > 0.0f) ? dt : 0.0f));
+    if (width >= 0.0f && state->width >= 0.0f) {
+        state->width += (width - state->width) * k;
+        if (fabsf(width - state->width) < 0.5f)
+            state->width = width;
+    } else {
+        state->width = width;
+    }
+    if (height >= 0.0f && state->height >= 0.0f) {
+        state->height += (height - state->height) * k;
+        if (fabsf(height - state->height) < 0.5f)
+            state->height = height;
+    } else {
+        state->height = height;
+    }
+    return pui_sized_box(arena, state->width, state->height, child);
 }
 
 PuiWidget* pui_offset_box(PuiArena* arena, float dx, float dy, PuiWidget* child) {
@@ -497,10 +568,73 @@ void pui_paint_image(const PuiWidget* widget, PlaydateAPI* pd, float x, float y)
     int bw = 0, bh = 0, rowbytes = 0;
     pd->graphics->getBitmapData(widget->as.image.bitmap, &bw, &bh, &rowbytes, NULL, NULL);
     if ((int)(widget->size.width + 0.5f) == bw && (int)(widget->size.height + 0.5f) == bh)
-        pd->graphics->drawBitmap(widget->as.image.bitmap, (int)x, (int)y, kBitmapUnflipped);
-    else if (bw > 0 && bh > 0)
-        pd->graphics->drawScaledBitmap(widget->as.image.bitmap, (int)x, (int)y,
-            widget->size.width / (float)bw, widget->size.height / (float)bh);
+        pd->graphics->drawBitmap(widget->as.image.bitmap, (int)x, (int)y, widget->as.image.flip);
+    else if (bw > 0 && bh > 0) {
+        // drawScaledBitmap has no flip argument; a negative scale mirrors.
+        LCDBitmapFlip flip = widget->as.image.flip;
+        float sx = widget->size.width / (float)bw;
+        float sy = widget->size.height / (float)bh;
+        if (flip == kBitmapFlippedX || flip == kBitmapFlippedXY)
+            sx = -sx;
+        if (flip == kBitmapFlippedY || flip == kBitmapFlippedXY)
+            sy = -sy;
+        pd->graphics->drawScaledBitmap(widget->as.image.bitmap, (int)x, (int)y, sx, sy);
+    }
+}
+
+void pui_paint_tiled_image(const PuiWidget* widget, PlaydateAPI* pd, float x, float y) {
+    if (widget->as.tiled_image.bitmap != NULL)
+        pd->graphics->tileBitmap(widget->as.tiled_image.bitmap, (int)x, (int)y,
+            (int)(widget->size.width + 0.5f), (int)(widget->size.height + 0.5f), kBitmapUnflipped);
+}
+
+void pui_paint_draw_mode(const PuiWidget* widget, PlaydateAPI* pd, float x, float y) {
+    if (widget->child == NULL)
+        return;
+    LCDBitmapDrawMode saved = pd->graphics->setDrawMode(widget->as.draw_mode.mode);
+    pui_paint(widget->child, pd, x + widget->child->rel_x, y + widget->child->rel_y);
+    pd->graphics->setDrawMode(saved);
+}
+
+// Renders `child` into a fresh transparent bitmap, through `stencil` when
+// given. Returns NULL when empty or out of memory; the caller frees it.
+static LCDBitmap* pui_render_child(
+    const PuiWidget* child, PlaydateAPI* pd, LCDBitmap* stencil, int tile) {
+    int bw = (int)(child->size.width + 0.5f);
+    int bh = (int)(child->size.height + 0.5f);
+    if (bw <= 0 || bh <= 0)
+        return NULL;
+    LCDBitmap* tmp = pd->graphics->newBitmap(bw, bh, kColorClear);
+    if (tmp == NULL)
+        return NULL;
+    int saved = pui_clip_stash(); // child clips are bitmap-local while here
+    pd->graphics->pushContext(tmp);
+    if (stencil != NULL)
+        pd->graphics->setStencilImage(stencil, tile);
+    pui_paint(child, pd, 0.0f, 0.0f);
+    if (stencil != NULL)
+        pd->graphics->setStencilImage(NULL, 0);
+    pd->graphics->popContext();
+    pui_clip_unstash(saved);
+    return tmp;
+}
+
+void pui_paint_stencil(const PuiWidget* widget, PlaydateAPI* pd, float x, float y) {
+    const PuiWidget* child = widget->child;
+    if (child == NULL)
+        return;
+    x += child->rel_x;
+    y += child->rel_y;
+    // Stencils are anchored to the drawing target, not the widget, so the
+    // child goes through a bitmap whose origin is the child's own.
+    LCDBitmap* tmp
+        = pui_render_child(child, pd, widget->as.stencil.bitmap, widget->as.stencil.tile);
+    if (tmp == NULL) {
+        pui_paint(child, pd, x, y); // unmasked fallback
+        return;
+    }
+    pd->graphics->drawBitmap(tmp, (int)x, (int)y, kBitmapUnflipped);
+    pd->graphics->freeBitmap(tmp);
 }
 
 void pui_paint_invert_box(const PuiWidget* widget, PlaydateAPI* pd, float x, float y) {
@@ -533,6 +667,30 @@ void pui_paint_offset_box(const PuiWidget* widget, PlaydateAPI* pd, float x, flo
     if (widget->child != NULL)
         pui_paint(widget->child, pd, x + widget->as.offset_box.dx + widget->child->rel_x,
             y + widget->as.offset_box.dy + widget->child->rel_y);
+}
+
+void pui_paint_transform(const PuiWidget* widget, PlaydateAPI* pd, float x, float y) {
+    const PuiWidget* child = widget->child;
+    if (child == NULL)
+        return;
+    float angle = widget->as.transform.angle;
+    float sx = widget->as.transform.scale_x;
+    float sy = widget->as.transform.scale_y;
+    if (angle == 0.0f && sx == 1.0f && sy == 1.0f) {
+        pui_paint(child, pd, x + child->rel_x, y + child->rel_y);
+        return;
+    }
+    // Playdate can only rotate bitmaps, so the child is rendered into a
+    // temporary one every frame — the cost of a non-identity transform.
+    LCDBitmap* tmp = pui_render_child(child, pd, NULL, 0);
+    if (tmp == NULL) {
+        pui_paint(child, pd, x + child->rel_x, y + child->rel_y); // untransformed fallback
+        return;
+    }
+    float cx = x + child->rel_x + child->size.width * 0.5f;
+    float cy = y + child->rel_y + child->size.height * 0.5f;
+    pd->graphics->drawRotatedBitmap(tmp, (int)cx, (int)cy, angle, 0.5f, 0.5f, sx, sy);
+    pd->graphics->freeBitmap(tmp);
 }
 
 void pui_paint_custom_paint(const PuiWidget* widget, PlaydateAPI* pd, float x, float y) {

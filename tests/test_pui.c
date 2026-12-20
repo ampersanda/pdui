@@ -1,0 +1,384 @@
+// Host-side checks for pui's layout and encoding logic, against a fake
+// Playdate API where every character is 8x10 px. Run: scripts/test.sh
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "pui.h"
+
+static int failures;
+#define CHECK(cond)                                                                                \
+    do {                                                                                           \
+        if (!(cond)) {                                                                             \
+            printf("  FAIL %s:%d  %s\n", __func__, __LINE__, #cond);                               \
+            failures++;                                                                            \
+        }                                                                                          \
+    } while (0)
+#define NEAR(a, b) (fabsf((a) - (b)) < 0.01f)
+
+// --- fake API ---------------------------------------------------------------
+
+typedef struct {
+    char text[64];
+    int x, y;
+} Drawn;
+static Drawn drawn[32];
+static int drawn_count;
+static int tracking;
+static int reduce_flashing;
+
+static int codepoint_bytes(const char* s, size_t count) { // the SDK counts codepoints
+    int i = 0;
+    while (count > 0 && s[i] != '\0') {
+        i++;
+        while (((unsigned char)s[i] & 0xC0) == 0x80)
+            i++;
+        count--;
+    }
+    return i;
+}
+static int fake_width(LCDFont* f, const void* t, size_t len, PDStringEncoding e, int track) {
+    (void)f, (void)e;
+    int chars = 0;
+    for (int i = 0, n = codepoint_bytes(t, len); i < n; i++)
+        chars += (((const char*)t)[i] & 0xC0) != 0x80;
+    return chars * (8 + track);
+}
+static uint8_t fake_height(LCDFont* f) {
+    (void)f;
+    return 10;
+}
+static int fake_draw(const void* t, size_t len, PDStringEncoding e, int x, int y) {
+    (void)e;
+    Drawn* d = &drawn[drawn_count++ % 32];
+    snprintf(d->text, sizeof(d->text), "%.*s", codepoint_bytes(t, len), (const char*)t);
+    d->x = x;
+    d->y = y;
+    return 0;
+}
+static void fake_font(LCDFont* f) {
+    (void)f;
+}
+static void fake_set_tracking(int t) {
+    tracking = t;
+}
+static int fake_get_tracking(void) {
+    return tracking;
+}
+static void fake_clip(int x, int y, int w, int h) {
+    (void)x, (void)y, (void)w, (void)h;
+}
+static void fake_clear_clip(void) {
+}
+static void fake_rect(int x, int y, int w, int h, LCDColor c) {
+    (void)x, (void)y, (void)w, (void)h, (void)c;
+}
+static void fake_round_rect(int x, int y, int w, int h, int r, int line, LCDColor c) {
+    (void)x, (void)y, (void)w, (void)h, (void)r, (void)line, (void)c;
+}
+static int fake_reduce(void) {
+    return reduce_flashing;
+}
+
+static struct playdate_graphics gfx;
+static struct playdate_sys sys;
+static PlaydateAPI api;
+static uint8_t memory[256 * 1024];
+static PuiArena arena;
+
+static void reset(void) {
+    pui_arena_init(&arena, memory, sizeof(memory));
+    drawn_count = 0;
+}
+static void render(PuiWidget* w, float width, float height) {
+    pui_layout(w, pui_constraints_loose(width, height));
+    pui_paint(w, &api, 0.0f, 0.0f);
+}
+
+// --- text -------------------------------------------------------------------
+
+static void paragraph_wraps_at_words(void) {
+    reset();
+    PuiWidget* w = pui_paragraph(&arena, "aaa bbb ccc", NULL);
+    render(w, 60.0f, 200.0f); // 7 characters fit
+    CHECK(drawn_count == 2);
+    CHECK(strcmp(drawn[0].text, "aaa bbb") == 0);
+    CHECK(strcmp(drawn[1].text, "ccc") == 0);
+    CHECK(NEAR(w->size.height, 20.0f));
+}
+
+static void paragraph_breaks_a_word_wider_than_the_line(void) {
+    reset();
+    PuiWidget* w = pui_paragraph(&arena, "a bcdefghijk l", NULL);
+    render(w, 40.0f, 200.0f); // 5 characters fit
+    CHECK(w->size.width <= 40.0f);
+    CHECK(drawn_count == 4);
+    CHECK(strcmp(drawn[1].text, "bcdef") == 0);
+    CHECK(strcmp(drawn[2].text, "ghijk") == 0);
+    CHECK(strcmp(drawn[3].text, "l") == 0);
+}
+
+static void paragraph_slices_utf8_by_codepoint(void) {
+    reset();
+    render(pui_paragraph(&arena, "\xC3\xA9\xC3\xA9\xC3\xA9 zz", NULL), 32.0f, 200.0f);
+    CHECK(drawn_count == 2);
+    CHECK(strcmp(drawn[0].text, "\xC3\xA9\xC3\xA9\xC3\xA9") == 0);
+    CHECK(strcmp(drawn[1].text, "zz") == 0);
+}
+
+// Layout shrinks the box to the widest line and paint wraps again against
+// that, so any disagreement would draw more lines than were measured.
+static void paragraph_paints_the_lines_it_measured(void) {
+    srand(1);
+    for (int round = 0; round < 3000; round++) {
+        char text[41];
+        int n = rand() % 40;
+        for (int i = 0; i < n; i++)
+            text[i] = "ab  c\nd e"[rand() % 9];
+        text[n] = '\0';
+        reset();
+        PuiWidget* w = pui_paragraph(&arena, text, NULL);
+        render(w, (float)(rand() % 90), 1000.0f);
+        int lines = (int)(w->size.height / 10.0f + 0.5f);
+        if (drawn_count != lines && !(n == 0 && lines == 1)) {
+            printf("  text \"%s\": measured %d lines, drew %d\n", text, lines, drawn_count);
+            CHECK(drawn_count == lines);
+            return;
+        }
+    }
+}
+
+static void styled_text_aligns_tracks_and_leads(void) {
+    reset();
+    PuiWidget* w = pui_paragraph_styled(
+        &arena, "aaaa bb", NULL, (PuiTextStyle){ .align = kAlignTextRight, .leading = 4 });
+    render(w, 50.0f, 200.0f);
+    CHECK(NEAR(w->size.width, 50.0f));
+    CHECK(drawn[0].x == 50 - 32);
+    CHECK(drawn[1].x == 50 - 16);
+    CHECK(drawn[1].y == 14);
+    CHECK(NEAR(w->size.height, 24.0f));
+
+    reset();
+    w = pui_text_styled(
+        &arena, "ab", NULL, (PuiTextStyle){ .align = kAlignTextCenter, .tracking = 2 });
+    render(w, 100.0f, 200.0f);
+    CHECK(drawn[0].x == 40);
+    CHECK(tracking == 0); // restored
+}
+
+// --- grids ------------------------------------------------------------------
+
+static PuiWidget* box_item(PuiArena* a, int index, void* userdata) {
+    (void)index;
+    (*(int*)userdata)++;
+    return pui_sized_box(a, 1.0f, 1.0f, NULL);
+}
+
+static void horizontal_grid_fills_down_then_right(void) {
+    reset();
+    PuiWidget* kids[5];
+    for (int i = 0; i < 5; i++)
+        kids[i] = pui_sized_box(&arena, 1.0f, 1.0f, NULL);
+    PuiWidget* g = pui_grid_view(&arena,
+        (PuiGridViewStyle){ .axis = PUI_AXIS_HORIZONTAL, .cross_count = 2, .aspect_ratio = 2.0f },
+        0.0f, kids, 5);
+    pui_layout(g, pui_constraints_loose(100.0f, 40.0f)); // cells are 40x20
+    CHECK(NEAR(kids[1]->rel_x, 0.0f) && NEAR(kids[1]->rel_y, 20.0f));
+    CHECK(NEAR(kids[2]->rel_x, 40.0f) && NEAR(kids[2]->rel_y, 0.0f));
+    CHECK(NEAR(pui_grid_view_max_scroll(g), 20.0f));
+    CHECK(NEAR(pui_grid_view_reveal_offset(g, 4), 20.0f));
+}
+
+static void grid_builder_builds_only_visible_cells(void) {
+    for (int axis = 0; axis < 2; axis++) {
+        reset();
+        int built = 0;
+        PuiWidget* g = pui_grid_view_builder(&arena,
+            (PuiGridViewStyle){ .axis = (PuiAxis)axis, .cross_count = 4 }, 4000, 1005.0f, box_item,
+            &built);
+        pui_layout(g, pui_constraints_loose(100.0f, 100.0f)); // 25 px cells
+        CHECK(built == 5 * 4);
+        CHECK(g->as.grid_view_builder.first_index == 40 * 4);
+        CHECK(NEAR(pui_grid_view_builder_max_scroll(g), 25000.0f - 100.0f));
+    }
+}
+
+static void grid_builder_survives_offsets_outside_the_content(void) {
+    const float offsets[] = { -500.0f, 99999.0f };
+    for (int i = 0; i < 2; i++) {
+        reset();
+        int built = 0;
+        PuiWidget* g = pui_grid_view_builder(
+            &arena, (PuiGridViewStyle){ .cross_count = 2 }, 6, offsets[i], box_item, &built);
+        render(g, 100.0f, 100.0f);
+        CHECK(built == 0);
+    }
+}
+
+// --- section view -----------------------------------------------------------
+
+typedef struct {
+    int headers;
+    int items;
+    int pressed_section;
+} SectionLog;
+
+static PuiWidget* sec_header(PuiArena* a, int section, void* userdata) {
+    (void)section;
+    ((SectionLog*)userdata)->headers++;
+    return pui_text(a, "H", NULL);
+}
+static void sec_press(void* userdata) {
+    ((SectionLog*)userdata)->pressed_section = 1;
+}
+static PuiWidget* sec_item(PuiArena* a, int section, int index, void* userdata) {
+    ((SectionLog*)userdata)->items++;
+    return pui_button(a, section == 1 && index == 0, sec_press, userdata, pui_text(a, "i", NULL));
+}
+
+static const int sec_counts[] = { 3, 0, 200 };
+static PuiWidget* make_sections(float offset, int pin, SectionLog* log) {
+    reset();
+    memset(log, 0, sizeof(*log));
+    PuiWidget* v = pui_section_view(&arena,
+        (PuiSectionViewStyle){ .item_extent = 20.0f, .header_extent = 10.0f, .pin_headers = pin },
+        sec_counts, 3, offset, sec_header, sec_item, log);
+    render(v, 100.0f, 50.0f);
+    return v;
+}
+
+static void section_view_builds_only_visible_rows(void) {
+    SectionLog log;
+    PuiWidget* v = make_sections(0.0f, 0, &log);
+    CHECK(log.headers == 1 && log.items == 2);
+    CHECK(NEAR(pui_section_view_max_scroll(v), 70.0f + 10.0f + 4010.0f - 50.0f));
+    make_sections(1000.0f, 0, &log);
+    CHECK(log.headers == 0 && log.items == 3);
+}
+
+static void section_view_pins_and_pushes_the_header(void) {
+    SectionLog log;
+    make_sections(25.0f, 1, &log);
+    CHECK(log.headers == 2); // the pinned one, and section 1's at the bottom
+    CHECK(strcmp(drawn[drawn_count - 1].text, "H") == 0 && drawn[drawn_count - 1].y == 0);
+    make_sections(65.0f, 1, &log); // 5 px of section 0 left: its header slides out
+    CHECK(drawn[drawn_count - 1].y == -5);
+}
+
+static void section_view_reveals_items_clear_of_the_pinned_header(void) {
+    SectionLog log;
+    PuiWidget* v = make_sections(1000.0f, 1, &log);
+    float offset = pui_section_view_reveal_offset(v, 2, 10); // row top is at 80 + 10 + 200
+    CHECK(NEAR(offset, 280.0f));
+    CHECK(NEAR(pui_section_view_reveal_offset(v, 0, 0), 0.0f));
+    CHECK(NEAR(pui_section_view_reveal_offset(v, 99, 0), 1000.0f)); // out of range: unchanged
+}
+
+static void section_view_dispatches_presses(void) {
+    static const int counts[] = { 1, 1 };
+    SectionLog log = { 0 };
+    reset();
+    PuiWidget* v = pui_section_view(&arena, (PuiSectionViewStyle){ .item_extent = 20.0f }, counts, 2,
+        0.0f, NULL, sec_item, &log);
+    render(v, 100.0f, 100.0f);
+    CHECK(pui_dispatch_press(v, kButtonA) == 1);
+    CHECK(log.pressed_section == 1);
+}
+
+// --- crank, blink, easing ---------------------------------------------------
+
+static void crank_ticks_accumulate_both_ways(void) {
+    PuiCrankTicks t = { 0 };
+    CHECK(pui_crank_ticks(&t, 20.0f, 12) == 0);
+    CHECK(pui_crank_ticks(&t, 20.0f, 12) == 1);
+    CHECK(pui_crank_ticks(&t, -45.0f, 12) == -1);
+    CHECK(pui_crank_ticks(&t, 95.0f, 12) == 3);
+    CHECK(pui_crank_ticks(&t, 95.0f, 0) == 0);
+}
+
+static void blink_holds_steady_when_flashing_is_reduced(void) {
+    reduce_flashing = 0;
+    CHECK(pui_blink_on(0.2f, 0.5f, 0.5f) && !pui_blink_on(0.7f, 0.5f, 0.5f));
+    reduce_flashing = 1;
+    CHECK(pui_blink_on(0.7f, 0.5f, 0.5f));
+    reduce_flashing = 0;
+}
+
+static void easing_curves_start_at_0_and_end_at_1(void) {
+    const PuiEaseFn fns[] = { pui_ease_in_quad, pui_ease_in_cubic, pui_ease_in_quart,
+        pui_ease_in_quint, pui_ease_in_sine, pui_ease_in_expo, pui_ease_in_circ, pui_ease_in_back,
+        pui_ease_in_elastic, pui_ease_in_bounce, pui_ease_out_bounce };
+    for (size_t i = 0; i < sizeof(fns) / sizeof(fns[0]); i++) {
+        CHECK(NEAR(fns[i](0.0f), 0.0f) && NEAR(fns[i](1.0f), 1.0f));
+        CHECK(NEAR(pui_ease_out(fns[i], 0.0f), 0.0f) && NEAR(pui_ease_out(fns[i], 1.0f), 1.0f));
+        CHECK(NEAR(pui_ease_in_out(fns[i], 0.5f), 0.5f));
+        CHECK(NEAR(pui_ease_out_in(fns[i], 0.4999f), 0.5f));
+    }
+}
+
+// --- QR ---------------------------------------------------------------------
+
+static void qr_picks_the_smallest_version(void) {
+    static PuiQrCode qr;
+    static char text[PUI_QR_MAX_TEXT + 2];
+    const int limits[10] = { 17, 32, 53, 78, 106, 134, 154, 192, 230, 271 };
+    for (int v = 0; v < 10; v++) {
+        memset(text, 'x', sizeof(text));
+        text[limits[v]] = '\0';
+        CHECK(pui_qr_encode(&qr, text) == 1 && qr.size == 21 + 4 * v);
+    }
+    memset(text, 'x', sizeof(text));
+    text[PUI_QR_MAX_TEXT + 1] = '\0';
+    CHECK(pui_qr_encode(&qr, text) == 0 && qr.size == 0);
+}
+
+int main(int argc, char** argv) {
+    if (argc == 2) { // dump a code as a PBM, to check with a real decoder
+        static PuiQrCode qr;
+        if (!pui_qr_encode(&qr, argv[1]))
+            return 1;
+        printf("P1\n%d %d\n", qr.size, qr.size);
+        for (int i = 0; i < qr.size * qr.size; i++)
+            printf("%d%c", (qr.modules[i >> 3] >> (i & 7)) & 1, (i + 1) % qr.size ? ' ' : '\n');
+        return 0;
+    }
+    gfx.getTextWidth = fake_width;
+    gfx.getFontHeight = fake_height;
+    gfx.drawText = fake_draw;
+    gfx.setFont = fake_font;
+    gfx.setTextTracking = fake_set_tracking;
+    gfx.getTextTracking = fake_get_tracking;
+    gfx.setClipRect = fake_clip;
+    gfx.clearClipRect = fake_clear_clip;
+    gfx.fillRect = fake_rect;
+    gfx.drawRect = fake_rect;
+    gfx.drawRoundRect = fake_round_rect;
+    sys.getReduceFlashing = fake_reduce;
+    api.graphics = &gfx;
+    api.system = &sys;
+    pui_init(&api);
+
+    paragraph_wraps_at_words();
+    paragraph_breaks_a_word_wider_than_the_line();
+    paragraph_slices_utf8_by_codepoint();
+    paragraph_paints_the_lines_it_measured();
+    styled_text_aligns_tracks_and_leads();
+    horizontal_grid_fills_down_then_right();
+    grid_builder_builds_only_visible_cells();
+    grid_builder_survives_offsets_outside_the_content();
+    section_view_builds_only_visible_rows();
+    section_view_pins_and_pushes_the_header();
+    section_view_reveals_items_clear_of_the_pinned_header();
+    section_view_dispatches_presses();
+    crank_ticks_accumulate_both_ways();
+    blink_holds_steady_when_flashing_is_reduced();
+    easing_curves_start_at_0_and_end_at_1();
+    qr_picks_the_smallest_version();
+    if (failures == 0)
+        printf("all tests passed\n");
+    else
+        printf("%d check(s) failed\n", failures);
+    return failures != 0;
+}

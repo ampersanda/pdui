@@ -3,6 +3,9 @@
 
 #include "pui_internal.h"
 
+#include <stdarg.h>
+#include <stdio.h>
+
 PlaydateAPI* pui_pd;
 LCDFont* pui_ambient_font;
 
@@ -61,6 +64,20 @@ void* pui_arena_alloc(PuiArena* arena, size_t size) {
         return NULL;
     arena->used = offset + size;
     return arena->base + offset;
+}
+
+const char* pui_arena_printf(PuiArena* arena, const char* fmt, ...) {
+    va_list args;
+    va_start(args, fmt);
+    int n = vsnprintf(NULL, 0, fmt, args);
+    va_end(args);
+    char* out = (n >= 0) ? (char*)pui_arena_alloc(arena, (size_t)n + 1) : NULL;
+    if (out == NULL)
+        return "";
+    va_start(args, fmt);
+    vsnprintf(out, (size_t)n + 1, fmt, args);
+    va_end(args);
+    return out;
 }
 
 // ---------------------------------------------------------------------------
@@ -261,6 +278,12 @@ PuiSize pui_layout(PuiWidget* widget, PuiConstraints constraints) {
     case PUI_WIDGET_KEYBOARD:
         pui_layout_keyboard(widget, constraints);
         break;
+    case PUI_WIDGET_SINGLE_CHILD_SCROLL_VIEW:
+        pui_layout_scroll_view(widget, constraints);
+        break;
+    case PUI_WIDGET_SECTION_VIEW:
+        pui_layout_section_view(widget, constraints);
+        break;
     case PUI_WIDGET_COLORED_BOX:
     case PUI_WIDGET_FLEXIBLE:
     case PUI_WIDGET_POSITIONED:
@@ -271,6 +294,10 @@ PuiSize pui_layout(PuiWidget* widget, PuiConstraints constraints) {
     case PUI_WIDGET_INVERT_BOX:
     case PUI_WIDGET_VISIBILITY:
     case PUI_WIDGET_OFFSET_BOX:
+    case PUI_WIDGET_TRANSFORM:
+    case PUI_WIDGET_DRAW_MODE:
+    case PUI_WIDGET_STENCIL:
+    case PUI_WIDGET_TILED_IMAGE:
         // Size-transparent wrappers (and paint-only decorators).
         pui_layout_child_or_min(widget, constraints);
         break;
@@ -296,6 +323,9 @@ void pui_paint(const PuiWidget* widget, PlaydateAPI* pd, float x, float y) {
         break;
     case PUI_WIDGET_NINE_PATCH:
         pui_paint_nine_patch(widget, pd, x, y);
+        break;
+    case PUI_WIDGET_TILED_IMAGE:
+        pui_paint_tiled_image(widget, pd, x, y);
         break;
     // Kinds that fully own their painting (children included).
     case PUI_WIDGET_TEXT:
@@ -374,6 +404,21 @@ void pui_paint(const PuiWidget* widget, PlaydateAPI* pd, float x, float y) {
         return;
     case PUI_WIDGET_OFFSET_BOX:
         pui_paint_offset_box(widget, pd, x, y);
+        return;
+    case PUI_WIDGET_TRANSFORM:
+        pui_paint_transform(widget, pd, x, y);
+        return;
+    case PUI_WIDGET_SINGLE_CHILD_SCROLL_VIEW:
+        pui_paint_scroll_view(widget, pd, x, y);
+        return;
+    case PUI_WIDGET_SECTION_VIEW:
+        pui_paint_section_view(widget, pd, x, y);
+        return;
+    case PUI_WIDGET_DRAW_MODE:
+        pui_paint_draw_mode(widget, pd, x, y);
+        return;
+    case PUI_WIDGET_STENCIL:
+        pui_paint_stencil(widget, pd, x, y);
         return;
     default:
         break;

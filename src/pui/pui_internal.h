@@ -24,6 +24,10 @@ static inline float pui_clampf(float v, float lo, float hi) {
 
 // --- core services (pui_core.c) --------------------------------------------
 
+// printf into the arena. Returns "" when the arena is exhausted.
+const char* pui_arena_printf(PuiArena* arena, const char* fmt, ...)
+    __attribute__((format(printf, 2, 3)));
+
 PuiWidget* pui_widget_alloc(PuiArena* arena, PuiWidgetKind kind, PuiWidget* child);
 int pui_copy_children(PuiArena* arena, PuiWidget* const* children, int count, PuiWidget*** out);
 
@@ -60,6 +64,10 @@ void pui_layout_progress_bar(PuiWidget* w, PuiConstraints c);
 void pui_layout_custom_paint(PuiWidget* w, PuiConstraints c);
 void pui_paint_custom_paint(const PuiWidget* w, PlaydateAPI* pd, float x, float y);
 void pui_paint_offset_box(const PuiWidget* w, PlaydateAPI* pd, float x, float y);
+void pui_paint_transform(const PuiWidget* w, PlaydateAPI* pd, float x, float y);
+void pui_paint_draw_mode(const PuiWidget* w, PlaydateAPI* pd, float x, float y);
+void pui_paint_stencil(const PuiWidget* w, PlaydateAPI* pd, float x, float y);
+void pui_paint_tiled_image(const PuiWidget* w, PlaydateAPI* pd, float x, float y);
 void pui_paint_colored_box(const PuiWidget* w, PlaydateAPI* pd, float x, float y);
 void pui_paint_invert_box(const PuiWidget* w, PlaydateAPI* pd, float x, float y);
 void pui_paint_fitted_box(const PuiWidget* w, PlaydateAPI* pd, float x, float y);
@@ -77,11 +85,10 @@ void pui_layout_wrap(PuiWidget* w, PuiConstraints c);
 
 // --- pui_text.c -------------------------------------------------------------
 
-// Greedy word wrap shared by Text layout (measure) and paint (draw) so the
-// two always agree. Returns the line count; widest line via *out_width when
-// measuring.
-int pui_wrap_lines(PlaydateAPI* pd, LCDFont* font, const char* text, size_t len, float max_width,
-    int draw, float x, float y, float* out_width);
+// The SDK counts UTF-8 text in codepoints; pui slices strings in bytes. These
+// convert, so a slice never measures or draws past its end.
+float pui_text_width(PlaydateAPI* pd, LCDFont* font, const char* text, size_t bytes, int tracking);
+void pui_draw_text(PlaydateAPI* pd, const char* text, size_t bytes, float x, float y);
 void pui_layout_text(PuiWidget* w, PuiConstraints c);
 void pui_layout_marquee(PuiWidget* w, PuiConstraints c);
 void pui_paint_text(const PuiWidget* w, PlaydateAPI* pd, float x, float y);
@@ -110,10 +117,34 @@ void pui_layout_list_view(PuiWidget* w, PuiConstraints c);
 void pui_layout_grid_view(PuiWidget* w, PuiConstraints c);
 void pui_layout_list_view_builder(PuiWidget* w, PuiConstraints c);
 void pui_layout_grid_view_builder(PuiWidget* w, PuiConstraints c);
+void pui_layout_scroll_view(PuiWidget* w, PuiConstraints c);
 void pui_paint_list_view(const PuiWidget* w, PlaydateAPI* pd, float x, float y);
 void pui_paint_grid_view(const PuiWidget* w, PlaydateAPI* pd, float x, float y);
 void pui_paint_list_view_builder(const PuiWidget* w, PlaydateAPI* pd, float x, float y);
 void pui_paint_grid_view_builder(const PuiWidget* w, PlaydateAPI* pd, float x, float y);
+void pui_paint_scroll_view(const PuiWidget* w, PlaydateAPI* pd, float x, float y);
+
+// One built header or item of a section view.
+typedef struct PuiSectionNode {
+    PuiWidget* widget;
+    struct PuiSectionNode* next;
+} PuiSectionNode;
+
+struct PuiSectionView {
+    PuiSectionViewStyle style;
+    const int* counts;
+    int section_count;
+    float offset;
+    float content_main;
+    PuiItemBuilder header;
+    PuiSectionItemBuilder item;
+    void* userdata;
+    PuiArena* arena;
+    PuiSectionNode* visible; // paint order: the pinned header comes last
+};
+
+void pui_layout_section_view(PuiWidget* w, PuiConstraints c);
+void pui_paint_section_view(const PuiWidget* w, PlaydateAPI* pd, float x, float y);
 
 // --- pui_input.c ------------------------------------------------------------
 
