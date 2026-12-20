@@ -27,6 +27,8 @@ static Drawn drawn[32];
 static int drawn_count;
 static int tracking;
 static int reduce_flashing;
+static LCDFont* font;
+static int filled[LCD_COLUMNS]; // rectangles covering each column
 static PuiRect clip;
 static PuiRect clip_outside; // of the bitmap being drawn into
 
@@ -60,7 +62,7 @@ static int fake_draw(const void* t, size_t len, PDStringEncoding e, int x, int y
     return 0;
 }
 static void fake_font(LCDFont* f) {
-    (void)f;
+    font = f;
 }
 static void fake_set_tracking(int t) {
     tracking = t;
@@ -93,7 +95,9 @@ static void fake_pop(void) {
     clip = clip_outside;
 }
 static void fake_rect(int x, int y, int w, int h, LCDColor c) {
-    (void)x, (void)y, (void)w, (void)h, (void)c;
+    (void)y, (void)h, (void)c;
+    for (int i = (x > 0) ? x : 0; i < x + w && i < LCD_COLUMNS; i++)
+        filled[i]++;
 }
 static void fake_round_rect(int x, int y, int w, int h, int r, int line, LCDColor c) {
     (void)x, (void)y, (void)w, (void)h, (void)r, (void)line, (void)c;
@@ -371,6 +375,15 @@ static void a_full_arena_never_crashes(void) {
     }
 }
 
+static void null_text_style_keeps_the_outer_font(void) {
+    reset();
+    LCDFont* outer = (LCDFont*)memory;
+    render(pui_default_text_style(
+               &arena, outer, pui_default_text_style(&arena, NULL, pui_text(&arena, "a", NULL))),
+        50.0f, 20.0f);
+    CHECK(font == outer);
+}
+
 // --- rounding, sizing and memory ---------------------------------------------
 
 static void rows_keep_their_distance_while_scrolling(void) {
@@ -381,6 +394,37 @@ static void rows_keep_their_distance_while_scrolling(void) {
     render(pui_list_view(&arena, (PuiListViewStyle){ 0 }, 3.5f, rows, 2), 50.0f, 30.0f);
     CHECK(drawn_at("a", 0, -4));
     CHECK(drawn_at("b", 0, 16));
+}
+
+static void text_stays_put_inside_a_scrolling_row(void) {
+    int gap = 0;
+    for (int step = 0; step < 8; step++) {
+        reset();
+        PuiWidget* label = pui_align(&arena, PUI_ALIGNMENT_CENTER, pui_text(&arena, "a", NULL));
+        PuiWidget* row = pui_stack(&arena, PUI_ALIGNMENT_TOP_LEFT,
+            PUI_CHILDREN(
+                pui_text(&arena, "top", NULL), pui_sized_box(&arena, 50.0f, 21.0f, label)));
+        render(pui_list_view(&arena, (PuiListViewStyle){ 0 }, (float)step * 0.25f, &row, 1), 50.0f,
+            20.0f);
+        int now = drawn[1].y - drawn[0].y;
+        if (step == 0)
+            gap = now;
+        CHECK(drawn_count == 2 && now == gap);
+    }
+}
+
+static void flex_shares_leave_no_gaps_or_overlaps(void) {
+    for (int count = 3; count <= 9; count++) {
+        reset();
+        memset(filled, 0, sizeof(filled));
+        PuiWidget* boxes[9];
+        for (int i = 0; i < count; i++)
+            boxes[i] = pui_expanded(&arena, 1,
+                pui_colored_box(&arena, kColorBlack, pui_sized_box(&arena, PUI_UNSET, 9.0f, NULL)));
+        render(pui_row(&arena, (PuiFlexStyle){ 0 }, boxes, count), LCD_COLUMNS, 20.0f);
+        for (int x = 0; x < LCD_COLUMNS; x++)
+            CHECK(filled[x] == 1);
+    }
 }
 
 static void aspect_ratio_uses_the_height_when_the_width_is_unbounded(void) {
@@ -522,6 +566,17 @@ static void text_field_shows_the_cursor_of_a_long_text(void) {
 
 // --- crank, blink, easing ---------------------------------------------------
 
+static void empty_text_field_keeps_its_height_when_opened(void) {
+    reset();
+    char buffer[8] = "";
+    PuiTextFieldState field;
+    pui_text_field_init(&field, buffer, sizeof(buffer));
+    PuiSize closed = render(pui_text_field(&arena, &field, NULL, 1, NULL), 80.0f, 40.0f);
+    field.editing = 1;
+    PuiSize open = render(pui_text_field(&arena, &field, NULL, 1, NULL), 80.0f, 40.0f);
+    CHECK(NEAR(closed.height, open.height));
+}
+
 static void crank_ticks_accumulate_both_ways(void) {
     PuiCrankTicks t = { 0 };
     CHECK(pui_crank_ticks(&t, 20.0f, 12) == 0);
@@ -618,7 +673,10 @@ int main(int argc, char** argv) {
     section_view_dispatches_presses();
     flex_shares_out_what_fixed_children_leave();
     a_full_arena_never_crashes();
+    null_text_style_keeps_the_outer_font();
     rows_keep_their_distance_while_scrolling();
+    text_stays_put_inside_a_scrolling_row();
+    flex_shares_leave_no_gaps_or_overlaps();
     aspect_ratio_uses_the_height_when_the_width_is_unbounded();
     paragraph_measures_every_line_when_unbounded();
     arena_aligns_memory_in_any_buffer();
@@ -629,6 +687,7 @@ int main(int argc, char** argv) {
     keyboard_types_deletes_and_stops_at_capacity();
     backspace_removes_a_whole_character();
     text_field_shows_the_cursor_of_a_long_text();
+    empty_text_field_keeps_its_height_when_opened();
     crank_ticks_accumulate_both_ways();
     blink_holds_steady_when_flashing_is_reduced();
     easing_curves_start_at_0_and_end_at_1();

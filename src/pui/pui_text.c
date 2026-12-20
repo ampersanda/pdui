@@ -101,7 +101,8 @@ PuiWidget* pui_default_text_style(PuiArena* arena, LCDFont* font, PuiWidget* chi
 
 void pui_layout_default_text_style(PuiWidget* w, PuiConstraints c) {
     LCDFont* saved = pui_ambient_font;
-    pui_ambient_font = w->as.default_text_style.font;
+    if (w->as.default_text_style.font != NULL)
+        pui_ambient_font = w->as.default_text_style.font;
     pui_layout_child_or_min(w, c);
     pui_ambient_font = saved;
 }

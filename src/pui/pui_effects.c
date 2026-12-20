@@ -183,7 +183,7 @@ void pui_paint_repaint_boundary(const PuiWidget* w, PlaydateAPI* pd, float x, fl
         pui_paint_children(w, pd, x, y);
         return;
     }
-    PuiPixels r = pui_pixels(x, y, w->size);
+    PuiPixels r = pui_pixels(0.0f, 0.0f, w->size);
     int version = w->as.repaint_boundary.version;
     if (cache->bitmap == NULL || cache->version != version || cache->width != r.width
         || cache->height != r.height) {
@@ -196,7 +196,7 @@ void pui_paint_repaint_boundary(const PuiWidget* w, PlaydateAPI* pd, float x, fl
         };
     }
     if (cache->bitmap != NULL)
-        pd->graphics->drawBitmap(cache->bitmap, r.x, r.y, kBitmapUnflipped);
+        pd->graphics->drawBitmap(cache->bitmap, pui_px(x), pui_px(y), kBitmapUnflipped);
     else
         pui_paint_children(w, pd, x, y);
 }

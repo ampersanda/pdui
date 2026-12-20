@@ -111,7 +111,7 @@ PuiWidget* pui_list_view(
         return NULL;
     w->as.scroll = (PuiScroll){
         .axis = style.axis,
-        .offset = offset,
+        .offset = floorf(offset + 0.5f),
         .scrollbar = style.scrollbar,
         .scrollbar_draw = style.scrollbar_draw,
         .scrollbar_userdata = style.scrollbar_userdata,
@@ -190,7 +190,7 @@ PuiWidget* pui_grid_view(
         return NULL;
     w->as.scroll = (PuiScroll){
         .axis = style.axis,
-        .offset = offset,
+        .offset = floorf(offset + 0.5f),
         .scrollbar = style.scrollbar,
         .scrollbar_draw = style.scrollbar_draw,
         .scrollbar_userdata = style.scrollbar_userdata,
@@ -291,7 +291,7 @@ PuiWidget* pui_section_view(PuiArena* arena, PuiSectionViewStyle style, const in
     };
     w->as.scroll = (PuiScroll){
         .axis = PUI_AXIS_VERTICAL,
-        .offset = offset,
+        .offset = floorf(offset + 0.5f),
         .scrollbar = style.scrollbar,
         .scrollbar_draw = style.scrollbar_draw,
         .scrollbar_userdata = style.scrollbar_userdata,

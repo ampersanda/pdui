@@ -247,12 +247,13 @@ PuiWidget* pui_text_field(PuiArena* arena, PuiTextFieldState* state, const char*
     if (state == NULL)
         return NULL;
     const char* text = (state->kb.text != NULL) ? state->kb.text : "";
+    if (placeholder == NULL)
+        placeholder = "";
     PuiWidget* label;
     if (state->editing) {
         char* edited = (char*)pui_arena_printf(arena, "%s_", text);
-        label = pui_layout_builder(arena, pui_text_field_tail, edited);
-        if (font != NULL)
-            label = pui_default_text_style(arena, font, label);
+        label = pui_default_text_style(
+            arena, font, pui_layout_builder(arena, pui_text_field_tail, edited));
     } else {
         label = pui_text_ellipsis(arena, (state->kb.len > 0) ? text : placeholder, font);
     }

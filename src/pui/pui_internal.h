@@ -80,7 +80,7 @@ typedef struct {
 
 typedef struct {
     PuiAxis axis;
-    float offset;
+    float offset; // whole px, so content does not shift inside its row
     float content; // extent along the axis, set by layout
     PuiScrollbarMode scrollbar;
     PuiScrollbarDraw scrollbar_draw;
@@ -292,10 +292,11 @@ static inline void pui_place_aligned(PuiWidget* w, PuiSize box, PuiAlignment ali
     w->rel_y = (box.height - w->size.height) * alignment.y;
 }
 
-// Positions round down, also off the top left of the screen: a cast would round
-// those up, and rows would jump while scrolling. Sizes round to nearest.
+// Every edge rounds down, so boxes that touch in layout touch on screen. A cast
+// would round up off the top left of the screen. The margin is for shares that
+// add up to 399.9999.
 static inline int pui_px(float position) {
-    return (int)floorf(position);
+    return (int)floorf(position + 0.01f);
 }
 
 typedef struct {
@@ -306,7 +307,8 @@ typedef struct {
 } PuiPixels;
 
 static inline PuiPixels pui_pixels(float x, float y, PuiSize size) {
-    return (PuiPixels){ pui_px(x), pui_px(y), (int)(size.width + 0.5f), (int)(size.height + 0.5f) };
+    int l = pui_px(x), t = pui_px(y);
+    return (PuiPixels){ l, t, pui_px(x + size.width) - l, pui_px(y + size.height) - t };
 }
 
 // ---------------------------------------------------------------------------
