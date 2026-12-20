@@ -1,9 +1,8 @@
-// Media: AnimatedImage, Spinner, Tilemap, Video. All are compositions over
-// Image and CustomPaint.
+// AnimatedImage, Tilemap and Video.
 
 #include "pui_internal.h"
 
-// Frame to show at `time`; loops, or holds the last frame.
+// Without `loop`, stays on the last frame.
 static int pui_frame_at(float time, float fps, int count, int loop) {
     int frame = (int)floorf(time * fps);
     if (!loop)
@@ -19,21 +18,6 @@ PuiWidget* pui_animated_image(PuiArena* arena, LCDBitmapTable* table, float time
         return NULL;
     return pui_image(
         arena, pui_pd->graphics->getTableBitmap(table, pui_frame_at(time, fps, count, 1)));
-}
-
-static void pui_spinner_paint(PlaydateAPI* pd, PuiRect b, void* userdata) {
-    float start = *(const float*)userdata;
-    float d = (b.width < b.height) ? b.width : b.height;
-    pd->graphics->drawEllipse((int)(b.x + (b.width - d) * 0.5f), (int)(b.y + (b.height - d) * 0.5f),
-        (int)d, (int)d, 3, start, start + 270.0f, kColorBlack);
-}
-
-PuiWidget* pui_spinner(PuiArena* arena, float time) {
-    float* start = (float*)pui_arena_alloc(arena, sizeof(float));
-    if (start == NULL)
-        return NULL;
-    *start = fmodf(time * 360.0f, 360.0f);
-    return pui_sized_box(arena, 20.0f, 20.0f, pui_custom_paint(arena, pui_spinner_paint, start));
 }
 
 typedef struct {
@@ -70,7 +54,7 @@ PuiWidget* pui_video(PuiArena* arena, LCDVideoPlayer* player, float time, int lo
     video->getInfo(player, NULL, NULL, &fps, &count, NULL);
     if (count <= 0)
         return NULL;
-    LCDBitmap* target = video->getContext(player); // allocated on first use
+    LCDBitmap* target = video->getContext(player);
     if (target == NULL || !video->renderFrame(player, pui_frame_at(time, fps, count, loop)))
         return NULL;
     return pui_image(arena, target);

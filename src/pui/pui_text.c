@@ -1,112 +1,76 @@
-// Text, Paragraph, Marquee, and the shared word-wrap engine.
+// Text, Paragraph, Marquee, DefaultTextStyle, and text drawing for other
+// modules.
 
 #include "pui_internal.h"
 
 #include <string.h>
 
 // ---------------------------------------------------------------------------
-// Constructors
+// Measuring and drawing
 // ---------------------------------------------------------------------------
 
-PuiWidget* pui_text(PuiArena* arena, const char* text, LCDFont* font) {
-    PuiWidget* w = pui_widget_alloc(arena, PUI_WIDGET_TEXT, NULL);
-    if (w == NULL)
-        return NULL;
-    w->as.text.text = text;
-    w->as.text.len = (text != NULL) ? strlen(text) : 0;
-    w->as.text.font = font;
-    w->as.text.wrap = 0;
-    w->as.text.align = kAlignTextLeft;
-    w->as.text.tracking = 0;
-    w->as.text.leading = 0;
-    return w;
+static int pui_is_continuation(char byte) { // of a UTF-8 sequence
+    return ((unsigned char)byte & 0xC0) == 0x80;
 }
-
-PuiWidget* pui_text_styled(PuiArena* arena, const char* text, LCDFont* font, PuiTextStyle style) {
-    PuiWidget* w = pui_text(arena, text, font);
-    if (w == NULL)
-        return NULL;
-    w->as.text.align = style.align;
-    w->as.text.tracking = style.tracking;
-    w->as.text.leading = style.leading;
-    return w;
-}
-
-PuiWidget* pui_paragraph_styled(
-    PuiArena* arena, const char* text, LCDFont* font, PuiTextStyle style) {
-    PuiWidget* w = pui_text_styled(arena, text, font, style);
-    if (w != NULL)
-        w->as.text.wrap = 1;
-    return w;
-}
-
-PuiWidget* pui_paragraph(PuiArena* arena, const char* text, LCDFont* font) {
-    PuiWidget* w = pui_text(arena, text, font);
-    if (w != NULL)
-        w->as.text.wrap = 1;
-    return w;
-}
-
-PuiWidget* pui_text_ellipsis(PuiArena* arena, const char* text, LCDFont* font) {
-    PuiWidget* w = pui_text(arena, text, font);
-    if (w != NULL)
-        w->as.text.wrap = 2;
-    return w;
-}
-
-PuiWidget* pui_marquee(PuiArena* arena, const char* text, LCDFont* font, float shift) {
-    PuiWidget* w = pui_widget_alloc(arena, PUI_WIDGET_MARQUEE, NULL);
-    if (w == NULL)
-        return NULL;
-    w->as.marquee.text = text;
-    w->as.marquee.len = (text != NULL) ? strlen(text) : 0;
-    w->as.marquee.font = font;
-    w->as.marquee.shift = shift;
-    return w;
-}
-
-// ---------------------------------------------------------------------------
-// Measuring and drawing slices
-// ---------------------------------------------------------------------------
 
 static size_t pui_codepoints(const char* text, size_t bytes) {
     size_t n = 0;
     for (size_t i = 0; i < bytes; i++)
-        n += ((unsigned char)text[i] & 0xC0) != 0x80;
+        n += !pui_is_continuation(text[i]);
     return n;
 }
 
-float pui_text_width(PlaydateAPI* pd, LCDFont* font, const char* text, size_t bytes, int tracking) {
+static float pui_text_width(
+    PlaydateAPI* pd, LCDFont* font, const char* text, size_t bytes, int tracking) {
     return (float)pd->graphics->getTextWidth(
         font, text, pui_codepoints(text, bytes), kUTF8Encoding, tracking);
 }
 
-void pui_draw_text(PlaydateAPI* pd, const char* text, size_t bytes, float x, float y) {
+static void pui_draw_text(PlaydateAPI* pd, const char* text, size_t bytes, float x, float y) {
     pd->graphics->drawText(text, pui_codepoints(text, bytes), kUTF8Encoding, (int)x, (int)y);
 }
 
-// Longest UTF-8-safe prefix of text whose width (plus `extra` px) fits in
-// `avail`, found by binary search over the byte length.
-static size_t pui_fit_prefix(PlaydateAPI* pd, LCDFont* font, const char* text, size_t len,
-    float avail, float extra, int tracking) {
+PuiLabel pui_label(const char* text, LCDFont* font) {
+    return (PuiLabel){ text, (text != NULL) ? strlen(text) : 0, font };
+}
+
+float pui_label_width(PlaydateAPI* pd, const PuiLabel* label) {
+    if (label->text == NULL)
+        return 0.0f;
+    return pui_text_width(pd, label->font, label->text, label->len, 0);
+}
+
+void pui_draw_label_centered(PlaydateAPI* pd, const PuiLabel* label, PuiRect box) {
+    if (label->text == NULL || label->font == NULL)
+        return;
+    float height = (float)pd->graphics->getFontHeight(label->font);
+    pd->graphics->setFont(label->font);
+    pui_draw_text(pd, label->text, label->len,
+        box.x + (box.width - pui_label_width(pd, label)) * 0.5f,
+        box.y + (box.height - height) * 0.5f);
+}
+
+// Bytes of the longest prefix that fits in `avail` px without splitting a
+// character.
+static size_t pui_fit_prefix(
+    PlaydateAPI* pd, LCDFont* font, const char* text, size_t len, float avail, int tracking) {
     size_t lo = 0;
     size_t hi = len;
     while (lo < hi) {
         size_t mid = (lo + hi + 1) / 2;
-        while (mid < len && ((unsigned char)text[mid] & 0xC0) == 0x80)
-            mid++; // never split a UTF-8 sequence
-        if (pui_text_width(pd, font, text, mid, tracking) + extra <= avail)
+        while (mid < len && pui_is_continuation(text[mid]))
+            mid++;
+        if (pui_text_width(pd, font, text, mid, tracking) <= avail) {
             lo = mid;
-        else {
+        } else {
             hi = mid - 1;
-            while (hi > lo && ((unsigned char)text[hi] & 0xC0) == 0x80)
+            while (hi > lo && pui_is_continuation(text[hi]))
                 hi--;
         }
     }
     return lo;
 }
 
-// Left edge of a line of width `line_w` inside a box of width `box_w`.
 static float pui_align_x(PDTextAlignment align, float x, float box_w, float line_w) {
     if (align == kAlignTextCenter)
         return x + (box_w - line_w) * 0.5f;
@@ -116,23 +80,76 @@ static float pui_align_x(PDTextAlignment align, float x, float box_w, float line
 }
 
 // ---------------------------------------------------------------------------
-// Word wrap
-//
-// Greedy word wrap, shared by layout (measure) and paint (draw) so the two
-// always agree. Splits on spaces, honors '\n', and breaks a word only when it
-// is wider than a whole line. Spaces at either end of a line are neither
-// measured nor drawn: layout shrinks the box to the widest line, and paint
-// wraps against that, so counting them would wrap differently. Returns the
-// line count and, when measuring, the widest line via *out_width.
+// DefaultTextStyle
 // ---------------------------------------------------------------------------
 
-static int pui_wrap_lines(const PuiWidget* widget, PlaydateAPI* pd, float max_width, int draw,
-    float x, float y, float* out_width) {
-    LCDFont* font = widget->as.text.font;
-    const char* text = widget->as.text.text;
-    size_t len = widget->as.text.len;
-    int tracking = widget->as.text.tracking;
-    float line_h = (float)(pd->graphics->getFontHeight(font) + widget->as.text.leading);
+static LCDFont* pui_ambient_font; // during layout
+
+void pui_label_resolve_font(LCDFont** font) {
+    if (*font == NULL)
+        *font = pui_ambient_font;
+}
+
+PuiWidget* pui_default_text_style(PuiArena* arena, LCDFont* font, PuiWidget* child) {
+    PuiWidget* w = pui_widget_alloc(arena, PUI_WIDGET_DEFAULT_TEXT_STYLE, child);
+    if (w != NULL)
+        w->as.default_text_style.font = font;
+    return w;
+}
+
+void pui_layout_default_text_style(PuiWidget* w, PuiConstraints c) {
+    LCDFont* saved = pui_ambient_font;
+    pui_ambient_font = w->as.default_text_style.font;
+    pui_layout_child_or_min(w, c);
+    pui_ambient_font = saved;
+}
+
+// ---------------------------------------------------------------------------
+// Text
+// ---------------------------------------------------------------------------
+
+static PuiWidget* pui_text_alloc(
+    PuiArena* arena, const char* text, LCDFont* font, PuiTextMode mode, PuiTextStyle style) {
+    PuiWidget* w = pui_widget_alloc(arena, PUI_WIDGET_TEXT, NULL);
+    if (w == NULL)
+        return NULL;
+    w->as.text.label = pui_label(text, font);
+    w->as.text.mode = mode;
+    w->as.text.style = style;
+    return w;
+}
+
+PuiWidget* pui_text(PuiArena* arena, const char* text, LCDFont* font) {
+    return pui_text_alloc(arena, text, font, PUI_TEXT_LINE, (PuiTextStyle){ 0 });
+}
+
+PuiWidget* pui_text_styled(PuiArena* arena, const char* text, LCDFont* font, PuiTextStyle style) {
+    return pui_text_alloc(arena, text, font, PUI_TEXT_LINE, style);
+}
+
+PuiWidget* pui_text_ellipsis(PuiArena* arena, const char* text, LCDFont* font) {
+    return pui_text_alloc(arena, text, font, PUI_TEXT_ELLIPSIS, (PuiTextStyle){ 0 });
+}
+
+PuiWidget* pui_paragraph(PuiArena* arena, const char* text, LCDFont* font) {
+    return pui_text_alloc(arena, text, font, PUI_TEXT_WRAP, (PuiTextStyle){ 0 });
+}
+
+PuiWidget* pui_paragraph_styled(
+    PuiArena* arena, const char* text, LCDFont* font, PuiTextStyle style) {
+    return pui_text_alloc(arena, text, font, PUI_TEXT_WRAP, style);
+}
+
+// Measures or draws wrapped text and returns the number of lines. Layout
+// shrinks the box to the widest line and paint wraps against that, so spaces
+// at either end of a line must not count: the two would wrap differently.
+static int pui_wrap_lines(const PuiWidget* w, PlaydateAPI* pd, float max_width, int draw, float x,
+    float y, float* out_width) {
+    LCDFont* font = w->as.text.label.font;
+    const char* text = w->as.text.label.text;
+    size_t len = w->as.text.label.len;
+    int tracking = w->as.text.style.tracking;
+    float line_h = (float)(pd->graphics->getFontHeight(font) + w->as.text.style.leading);
     float widest = 0.0f;
     int lines = 0;
     size_t start = 0;
@@ -141,49 +158,48 @@ static int pui_wrap_lines(const PuiWidget* widget, PlaydateAPI* pd, float max_wi
         while (start < len && text[start] == ' ')
             start++;
         if (start == len && lines > 0)
-            break; // only trailing spaces were left
+            break;
         size_t end = start; // end of the text on this line
-        size_t probe = start; // where the next line picks up
+        size_t next = start; // where the next line picks up
         float line_w = 0.0f;
-        while (probe < len && text[probe] != '\n') {
-            // Extend the line by one word, plus the spaces before it.
-            size_t word = probe;
+        while (next < len && text[next] != '\n') {
+            size_t word = next;
             while (word < len && text[word] == ' ')
                 word++;
             size_t word_end = word;
             while (word_end < len && text[word_end] != ' ' && text[word_end] != '\n')
                 word_end++;
             if (word_end == word) {
-                probe = word; // trailing spaces: swallow them
+                next = word;
                 break;
             }
-            float w = pui_text_width(pd, font, text + start, word_end - start, tracking);
-            if (w > max_width) {
+            float width = pui_text_width(pd, font, text + start, word_end - start, tracking);
+            if (width > max_width) {
                 if (end > start)
-                    break; // the word starts the next line instead
-                size_t fit = pui_fit_prefix(
-                    pd, font, text + start, word_end - start, max_width, 0.0f, tracking);
-                if (fit == 0) { // not even one character fits: emit it anyway
+                    break;
+                size_t fit
+                    = pui_fit_prefix(pd, font, text + start, word_end - start, max_width, tracking);
+                if (fit == 0) { // always draw at least one character
                     fit = 1;
                     while (
                         start + fit < word_end && ((unsigned char)text[start + fit] & 0xC0) == 0x80)
                         fit++;
                 }
-                end = probe = start + fit;
+                end = next = start + fit;
                 line_w = pui_text_width(pd, font, text + start, fit, tracking);
                 break;
             }
-            end = probe = word_end;
-            line_w = w;
+            end = next = word_end;
+            line_w = width;
         }
         if (draw)
             pui_draw_text(pd, text + start, end - start,
-                pui_align_x(widget->as.text.align, x, widget->size.width, line_w),
+                pui_align_x(w->as.text.style.align, x, w->size.width, line_w),
                 y + (float)lines * line_h);
         if (line_w > widest)
             widest = line_w;
         lines++;
-        start = probe;
+        start = next;
         if (start < len && text[start] == '\n')
             start++;
     }
@@ -192,104 +208,98 @@ static int pui_wrap_lines(const PuiWidget* widget, PlaydateAPI* pd, float max_wi
     return (lines > 0) ? lines : 1;
 }
 
-// ---------------------------------------------------------------------------
-// Layout
-// ---------------------------------------------------------------------------
-
-void pui_layout_text(PuiWidget* widget, PuiConstraints constraints) {
-    // A NULL font resolves to the nearest DefaultTextStyle ancestor (stored
-    // back so paint sees the same font).
-    if (widget->as.text.font == NULL)
-        widget->as.text.font = pui_ambient_font;
-    PuiSize s = { 0.0f, 0.0f };
-    if (pui_pd != NULL && widget->as.text.text != NULL) {
-        LCDFont* font = widget->as.text.font;
-        int bounded = constraints.max_width < PUI_INFINITY;
+void pui_layout_text(PuiWidget* w, PuiConstraints c) {
+    PuiLabel* label = &w->as.text.label;
+    PuiTextStyle style = w->as.text.style;
+    pui_label_resolve_font(&label->font);
+    PuiSize size = { 0.0f, 0.0f };
+    if (pui_pd != NULL && label->text != NULL) {
+        int bounded = c.max_width < PUI_INFINITY;
         int lines = 1;
-        if (widget->as.text.wrap == 1 && bounded)
-            lines = pui_wrap_lines(widget, pui_pd, constraints.max_width, 0, 0.0f, 0.0f, &s.width);
+        if (w->as.text.mode == PUI_TEXT_WRAP && bounded)
+            lines = pui_wrap_lines(w, pui_pd, c.max_width, 0, 0.0f, 0.0f, &size.width);
         else
-            s.width = pui_text_width(
-                pui_pd, font, widget->as.text.text, widget->as.text.len, widget->as.text.tracking);
-        if (widget->as.text.align != kAlignTextLeft && bounded)
-            s.width = constraints.max_width;
-        s.height = (float)(lines * pui_pd->graphics->getFontHeight(font)
-            + (lines - 1) * widget->as.text.leading);
+            size.width
+                = pui_text_width(pui_pd, label->font, label->text, label->len, style.tracking);
+        if (style.align != kAlignTextLeft && bounded)
+            size.width = c.max_width;
+        size.height = (float)(lines * pui_pd->graphics->getFontHeight(label->font)
+            + (lines - 1) * style.leading);
     }
-    widget->size = pui_constraints_constrain(constraints, s);
+    w->size = pui_constraints_constrain(c, size);
 }
 
-void pui_layout_marquee(PuiWidget* widget, PuiConstraints constraints) {
-    // Fills the incoming width; one line tall.
-    if (widget->as.marquee.font == NULL)
-        widget->as.marquee.font = pui_ambient_font;
-    PuiSize s = { 0.0f, 0.0f };
-    if (pui_pd != NULL && widget->as.marquee.text != NULL) {
-        float text_w = (float)pui_pd->graphics->getTextWidth(widget->as.marquee.font,
-            widget->as.marquee.text, widget->as.marquee.len, kUTF8Encoding, 0);
-        s.width = (constraints.max_width < PUI_INFINITY) ? constraints.max_width : text_w;
-        s.height = (float)pui_pd->graphics->getFontHeight(widget->as.marquee.font);
+static void pui_paint_text_line(const PuiWidget* w, PlaydateAPI* pd, float x, float y) {
+    const PuiLabel* label = &w->as.text.label;
+    int tracking = w->as.text.style.tracking;
+    float box_w = w->size.width;
+    float full = pui_text_width(pd, label->font, label->text, label->len, tracking);
+    if (w->as.text.mode != PUI_TEXT_ELLIPSIS || full <= box_w + 0.5f) {
+        pui_draw_text(
+            pd, label->text, label->len, pui_align_x(w->as.text.style.align, x, box_w, full), y);
+        return;
     }
-    widget->size = pui_constraints_constrain(constraints, s);
+    const PuiLabel dots = pui_label("...", label->font);
+    float dots_w = pui_text_width(pd, dots.font, dots.text, dots.len, tracking);
+    size_t keep
+        = pui_fit_prefix(pd, label->font, label->text, label->len, box_w - dots_w, tracking);
+    pui_draw_text(pd, label->text, keep, x, y);
+    pui_draw_text(pd, dots.text, dots.len,
+        x + pui_text_width(pd, label->font, label->text, keep, tracking), y);
+}
+
+void pui_paint_text(const PuiWidget* w, PlaydateAPI* pd, float x, float y) {
+    if (w->as.text.label.text == NULL)
+        return;
+    pd->graphics->setFont(w->as.text.label.font);
+    int saved = pd->graphics->getTextTracking();
+    pd->graphics->setTextTracking(w->as.text.style.tracking);
+    if (w->as.text.mode == PUI_TEXT_WRAP)
+        pui_wrap_lines(w, pd, w->size.width, 1, x, y, NULL);
+    else
+        pui_paint_text_line(w, pd, x, y);
+    pd->graphics->setTextTracking(saved);
 }
 
 // ---------------------------------------------------------------------------
-// Paint
+// Marquee
 // ---------------------------------------------------------------------------
 
-void pui_paint_text(const PuiWidget* widget, PlaydateAPI* pd, float x, float y) {
-    const char* text = widget->as.text.text;
-    if (text == NULL)
-        return;
-    LCDFont* font = widget->as.text.font;
-    size_t len = widget->as.text.len;
-    int tracking = widget->as.text.tracking;
-    float box_w = widget->size.width;
-    pd->graphics->setFont(font);
-    int saved = 0;
-    if (tracking != 0) {
-        saved = pd->graphics->getTextTracking();
-        pd->graphics->setTextTracking(tracking);
-    }
-    if (widget->as.text.wrap == 1) {
-        pui_wrap_lines(widget, pd, box_w, 1, x, y, NULL);
-    } else {
-        float full = pui_text_width(pd, font, text, len, tracking);
-        if (widget->as.text.wrap == 2 && full > box_w + 0.5f) {
-            static const char ell[] = "...";
-            float ew = pui_text_width(pd, font, ell, sizeof(ell) - 1, tracking);
-            size_t keep = pui_fit_prefix(pd, font, text, len, box_w, ew, tracking);
-            pui_draw_text(pd, text, keep, x, y);
-            pui_draw_text(
-                pd, ell, sizeof(ell) - 1, x + pui_text_width(pd, font, text, keep, tracking), y);
-        } else {
-            pui_draw_text(pd, text, len, pui_align_x(widget->as.text.align, x, box_w, full), y);
-        }
-    }
-    if (tracking != 0)
-        pd->graphics->setTextTracking(saved);
+PuiWidget* pui_marquee(PuiArena* arena, const char* text, LCDFont* font, float shift) {
+    PuiWidget* w = pui_widget_alloc(arena, PUI_WIDGET_MARQUEE, NULL);
+    if (w == NULL)
+        return NULL;
+    w->as.marquee.label = pui_label(text, font);
+    w->as.marquee.shift = shift;
+    return w;
 }
 
-void pui_paint_marquee(const PuiWidget* widget, PlaydateAPI* pd, float x, float y) {
-    if (widget->as.marquee.text == NULL)
+void pui_layout_marquee(PuiWidget* w, PuiConstraints c) {
+    PuiLabel* label = &w->as.marquee.label;
+    pui_label_resolve_font(&label->font);
+    PuiSize size = { 0.0f, 0.0f };
+    if (pui_pd != NULL && label->text != NULL)
+        size = (PuiSize){ pui_fill(c.max_width, pui_label_width(pui_pd, label)),
+            (float)pui_pd->graphics->getFontHeight(label->font) };
+    w->size = pui_constraints_constrain(c, size);
+}
+
+void pui_paint_marquee(const PuiWidget* w, PlaydateAPI* pd, float x, float y) {
+    const PuiLabel* label = &w->as.marquee.label;
+    if (label->text == NULL)
         return;
-    pd->graphics->setFont(widget->as.marquee.font);
-    float text_w = (float)pd->graphics->getTextWidth(
-        widget->as.marquee.font, widget->as.marquee.text, widget->as.marquee.len, kUTF8Encoding, 0);
-    if (text_w <= widget->size.width) {
-        pd->graphics->drawText(
-            widget->as.marquee.text, widget->as.marquee.len, kUTF8Encoding, (int)x, (int)y);
+    pd->graphics->setFont(label->font);
+    float text_w = pui_label_width(pd, label);
+    if (text_w <= w->size.width) {
+        pui_draw_text(pd, label->text, label->len, x, y);
         return;
     }
-    const float gap = 24.0f;
-    float period = text_w + gap;
-    float phase = fmodf(widget->as.marquee.shift, period);
+    float period = text_w + 24.0f; // gap between repeats
+    float phase = fmodf(w->as.marquee.shift, period);
     if (phase < 0.0f)
         phase += period;
-    pui_push_clip(pd, (PuiRect){ x, y, widget->size.width, widget->size.height });
-    pd->graphics->drawText(
-        widget->as.marquee.text, widget->as.marquee.len, kUTF8Encoding, (int)(x - phase), (int)y);
-    pd->graphics->drawText(widget->as.marquee.text, widget->as.marquee.len, kUTF8Encoding,
-        (int)(x - phase + period), (int)y);
-    pui_pop_clip(pd);
+    PuiClip clip = pui_push_clip(pd, (PuiRect){ x, y, w->size.width, w->size.height });
+    pui_draw_text(pd, label->text, label->len, x - phase, y);
+    pui_draw_text(pd, label->text, label->len, x - phase + period, y);
+    pui_pop_clip(pd, clip);
 }

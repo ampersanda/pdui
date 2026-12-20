@@ -3,9 +3,6 @@
 #
 #   scripts/lint.sh            # check formatting + run clang-tidy (CI mode)
 #   scripts/lint.sh --fix      # rewrite files in place, apply tidy fixes
-#
-# clang-tidy needs compile flags; we pass the Playdate C_API include and the
-# simulator defines directly rather than depending on a compile_commands.json.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -22,7 +19,7 @@ done
 : "${CLANG_FORMAT:?clang-format not found (brew install llvm@21)}"
 
 SDK="${PLAYDATE_SDK_PATH:-$HOME/Developer/PlaydateSDK}"
-SOURCES=(src/pui/*.c src/pui/*.h example/*.c)
+SOURCES=(src/pui/*.c src/pui/*.h example/*.c example/*.h tests/*.c)
 TIDY_FLAGS=(-- -std=gnu11 -DTARGET_EXTENSION=1 -DTARGET_SIMULATOR=1
   -I"$ROOT/src/pui" -I"$SDK/C_API")
 

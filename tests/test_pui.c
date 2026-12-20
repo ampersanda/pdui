@@ -1,5 +1,5 @@
-// Host-side checks for pui's layout and encoding logic, against a fake
-// Playdate API where every character is 8x10 px. Run: scripts/test.sh
+// Tests pui through pui.h only, against a fake Playdate API where every
+// character is 8x10 px. Run: scripts/test.sh
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -27,6 +27,8 @@ static Drawn drawn[32];
 static int drawn_count;
 static int tracking;
 static int reduce_flashing;
+static PuiRect clip;
+static PuiRect clip_outside; // of the bitmap being drawn into
 
 static int codepoint_bytes(const char* s, size_t count) { // the SDK counts codepoints
     int i = 0;
@@ -67,9 +69,28 @@ static int fake_get_tracking(void) {
     return tracking;
 }
 static void fake_clip(int x, int y, int w, int h) {
-    (void)x, (void)y, (void)w, (void)h;
+    clip = (PuiRect){ (float)x, (float)y, (float)w, (float)h };
 }
 static void fake_clear_clip(void) {
+    clip = (PuiRect){ 0.0f, 0.0f, LCD_COLUMNS, LCD_ROWS };
+}
+static LCDBitmap* fake_new_bitmap(int w, int h, LCDColor c) {
+    (void)w, (void)h, (void)c;
+    return malloc(1);
+}
+static void fake_free_bitmap(LCDBitmap* b) {
+    free(b);
+}
+static void fake_draw_bitmap(LCDBitmap* b, int x, int y, LCDBitmapFlip f) {
+    (void)b, (void)x, (void)y, (void)f;
+}
+static void fake_push(LCDBitmap* b) { // one level is enough here
+    (void)b;
+    clip_outside = clip;
+    fake_clear_clip();
+}
+static void fake_pop(void) {
+    clip = clip_outside;
 }
 static void fake_rect(int x, int y, int w, int h, LCDColor c) {
     (void)x, (void)y, (void)w, (void)h, (void)c;
@@ -91,28 +112,39 @@ static void reset(void) {
     pui_arena_init(&arena, memory, sizeof(memory));
     drawn_count = 0;
 }
-static void render(PuiWidget* w, float width, float height) {
-    pui_layout(w, pui_constraints_loose(width, height));
+static PuiSize render(PuiWidget* w, float width, float height) {
+    PuiSize size = pui_layout(w, pui_constraints_loose(width, height));
     pui_paint(w, &api, 0.0f, 0.0f);
+    return size;
+}
+static int drawn_at(const char* text, int x, int y) {
+    for (int i = 0; i < drawn_count && i < 32; i++) {
+        if (strcmp(drawn[i].text, text) == 0)
+            return drawn[i].x == x && drawn[i].y == y;
+    }
+    return 0;
+}
+static void count_press(void* userdata) {
+    (*(int*)userdata)++;
 }
 
 // --- text -------------------------------------------------------------------
 
 static void paragraph_wraps_at_words(void) {
     reset();
-    PuiWidget* w = pui_paragraph(&arena, "aaa bbb ccc", NULL);
-    render(w, 60.0f, 200.0f); // 7 characters fit
+    PuiSize size
+        = render(pui_paragraph(&arena, "aaa bbb ccc", NULL), 60.0f, 200.0f); // 7 characters fit
     CHECK(drawn_count == 2);
     CHECK(strcmp(drawn[0].text, "aaa bbb") == 0);
     CHECK(strcmp(drawn[1].text, "ccc") == 0);
-    CHECK(NEAR(w->size.height, 20.0f));
+    CHECK(NEAR(size.height, 20.0f));
 }
 
 static void paragraph_breaks_a_word_wider_than_the_line(void) {
     reset();
-    PuiWidget* w = pui_paragraph(&arena, "a bcdefghijk l", NULL);
-    render(w, 40.0f, 200.0f); // 5 characters fit
-    CHECK(w->size.width <= 40.0f);
+    PuiSize size
+        = render(pui_paragraph(&arena, "a bcdefghijk l", NULL), 40.0f, 200.0f); // 5 characters fit
+    CHECK(size.width <= 40.0f);
     CHECK(drawn_count == 4);
     CHECK(strcmp(drawn[1].text, "bcdef") == 0);
     CHECK(strcmp(drawn[2].text, "ghijk") == 0);
@@ -127,8 +159,7 @@ static void paragraph_slices_utf8_by_codepoint(void) {
     CHECK(strcmp(drawn[1].text, "zz") == 0);
 }
 
-// Layout shrinks the box to the widest line and paint wraps again against
-// that, so any disagreement would draw more lines than were measured.
+// The game places things below a paragraph by its measured height.
 static void paragraph_paints_the_lines_it_measured(void) {
     srand(1);
     for (int round = 0; round < 3000; round++) {
@@ -138,9 +169,8 @@ static void paragraph_paints_the_lines_it_measured(void) {
             text[i] = "ab  c\nd e"[rand() % 9];
         text[n] = '\0';
         reset();
-        PuiWidget* w = pui_paragraph(&arena, text, NULL);
-        render(w, (float)(rand() % 90), 1000.0f);
-        int lines = (int)(w->size.height / 10.0f + 0.5f);
+        PuiSize size = render(pui_paragraph(&arena, text, NULL), (float)(rand() % 90), 1000.0f);
+        int lines = (int)(size.height / 10.0f + 0.5f);
         if (drawn_count != lines && !(n == 0 && lines == 1)) {
             printf("  text \"%s\": measured %d lines, drew %d\n", text, lines, drawn_count);
             CHECK(drawn_count == lines);
@@ -153,12 +183,12 @@ static void styled_text_aligns_tracks_and_leads(void) {
     reset();
     PuiWidget* w = pui_paragraph_styled(
         &arena, "aaaa bb", NULL, (PuiTextStyle){ .align = kAlignTextRight, .leading = 4 });
-    render(w, 50.0f, 200.0f);
-    CHECK(NEAR(w->size.width, 50.0f));
+    PuiSize size = render(w, 50.0f, 200.0f);
+    CHECK(NEAR(size.width, 50.0f));
     CHECK(drawn[0].x == 50 - 32);
     CHECK(drawn[1].x == 50 - 16);
     CHECK(drawn[1].y == 14);
-    CHECK(NEAR(w->size.height, 24.0f));
+    CHECK(NEAR(size.height, 24.0f));
 
     reset();
     w = pui_text_styled(
@@ -170,23 +200,30 @@ static void styled_text_aligns_tracks_and_leads(void) {
 
 // --- grids ------------------------------------------------------------------
 
-static PuiWidget* box_item(PuiArena* a, int index, void* userdata) {
-    (void)index;
-    (*(int*)userdata)++;
+typedef struct {
+    int built;
+    int first;
+} BuildLog;
+
+static PuiWidget* logged_item(PuiArena* a, int index, void* userdata) {
+    BuildLog* log = (BuildLog*)userdata;
+    if (log->built++ == 0)
+        log->first = index;
     return pui_sized_box(a, 1.0f, 1.0f, NULL);
 }
 
 static void horizontal_grid_fills_down_then_right(void) {
     reset();
+    static const char* const labels[5] = { "a", "b", "c", "d", "e" };
     PuiWidget* kids[5];
     for (int i = 0; i < 5; i++)
-        kids[i] = pui_sized_box(&arena, 1.0f, 1.0f, NULL);
+        kids[i] = pui_text(&arena, labels[i], NULL);
     PuiWidget* g = pui_grid_view(&arena,
         (PuiGridViewStyle){ .axis = PUI_AXIS_HORIZONTAL, .cross_count = 2, .aspect_ratio = 2.0f },
         0.0f, kids, 5);
-    pui_layout(g, pui_constraints_loose(100.0f, 40.0f)); // cells are 40x20
-    CHECK(NEAR(kids[1]->rel_x, 0.0f) && NEAR(kids[1]->rel_y, 20.0f));
-    CHECK(NEAR(kids[2]->rel_x, 40.0f) && NEAR(kids[2]->rel_y, 0.0f));
+    render(g, 100.0f, 40.0f); // cells are 40x20
+    CHECK(drawn_at("b", 0, 20));
+    CHECK(drawn_at("c", 40, 0));
     CHECK(NEAR(pui_grid_view_max_scroll(g), 20.0f));
     CHECK(NEAR(pui_grid_view_reveal_offset(g, 4), 20.0f));
 }
@@ -194,26 +231,29 @@ static void horizontal_grid_fills_down_then_right(void) {
 static void grid_builder_builds_only_visible_cells(void) {
     for (int axis = 0; axis < 2; axis++) {
         reset();
-        int built = 0;
+        BuildLog log = { 0 };
         PuiWidget* g = pui_grid_view_builder(&arena,
-            (PuiGridViewStyle){ .axis = (PuiAxis)axis, .cross_count = 4 }, 4000, 1005.0f, box_item,
-            &built);
+            (PuiGridViewStyle){ .axis = (PuiAxis)axis, .cross_count = 4 }, 4000, 1005.0f,
+            logged_item, &log);
         pui_layout(g, pui_constraints_loose(100.0f, 100.0f)); // 25 px cells
-        CHECK(built == 5 * 4);
-        CHECK(g->as.grid_view_builder.first_index == 40 * 4);
+        CHECK(log.built == 5 * 4);
+        CHECK(log.first == 40 * 4);
         CHECK(NEAR(pui_grid_view_builder_max_scroll(g), 25000.0f - 100.0f));
     }
 }
 
-static void grid_builder_survives_offsets_outside_the_content(void) {
-    const float offsets[] = { -500.0f, 99999.0f };
+static void builders_build_nothing_outside_the_content(void) {
+    const float offsets[] = { -110.0f, 99999.0f };
     for (int i = 0; i < 2; i++) {
         reset();
-        int built = 0;
-        PuiWidget* g = pui_grid_view_builder(
-            &arena, (PuiGridViewStyle){ .cross_count = 2 }, 6, offsets[i], box_item, &built);
-        render(g, 100.0f, 100.0f);
-        CHECK(built == 0);
+        BuildLog log = { 0 };
+        render(pui_grid_view_builder(&arena, (PuiGridViewStyle){ .cross_count = 2 }, 6, offsets[i],
+                   logged_item, &log),
+            100.0f, 100.0f);
+        render(pui_list_view_builder(
+                   &arena, (PuiListViewStyle){ 0 }, 20.0f, 6, offsets[i], logged_item, &log),
+            100.0f, 100.0f);
+        CHECK(log.built == 0);
     }
 }
 
@@ -280,11 +320,136 @@ static void section_view_dispatches_presses(void) {
     static const int counts[] = { 1, 1 };
     SectionLog log = { 0 };
     reset();
-    PuiWidget* v = pui_section_view(&arena, (PuiSectionViewStyle){ .item_extent = 20.0f }, counts, 2,
-        0.0f, NULL, sec_item, &log);
+    PuiWidget* v = pui_section_view(&arena, (PuiSectionViewStyle){ .item_extent = 20.0f }, counts,
+        2, 0.0f, NULL, sec_item, &log);
     render(v, 100.0f, 100.0f);
     CHECK(pui_dispatch_press(v, kButtonA) == 1);
     CHECK(log.pressed_section == 1);
+}
+
+// --- layout -----------------------------------------------------------------
+
+static void flex_shares_out_what_fixed_children_leave(void) {
+    reset();
+    PuiWidget* row = pui_row(&arena, (PuiFlexStyle){ .spacing = 10.0f },
+        PUI_CHILDREN(pui_text(&arena, "ab", NULL), NULL,
+            pui_expanded(&arena, 1, pui_text(&arena, "c", NULL)),
+            pui_expanded(&arena, 2, pui_text(&arena, "d", NULL)), pui_text(&arena, "e", NULL)));
+    // 200 - 16 - 8 - 3 gaps leaves 146: shares of 48.67 and 97.33.
+    CHECK(NEAR(render(row, 200.0f, 50.0f).width, 200.0f));
+    CHECK(drawn_at("c", 26, 0));
+    CHECK(drawn_at("d", 84, 0));
+    CHECK(drawn_at("e", 192, 0));
+}
+
+static void a_full_arena_never_crashes(void) {
+    for (size_t capacity = 0; capacity < 8192; capacity += 8) {
+        static const int counts[] = { 2, 3 };
+        BuildLog log = { 0 };
+        SectionLog sections = { 0 };
+        PuiListViewStyle list = { 0 };
+        static const char* const tabs[] = { "a", "b" };
+        void* buffer = malloc(capacity); // exact, so ASan sees any overrun
+        pui_arena_init(&arena, buffer, capacity);
+        PuiWidget* root = pui_overlay(&arena,
+            pui_column(&arena, (PuiFlexStyle){ 0 },
+                PUI_CHILDREN(pui_tab_bar(&arena, tabs, 2, 0, NULL, NULL),
+                    pui_checkbox(&arena, 1, 1, NULL, NULL, pui_text(&arena, "c", NULL)),
+                    pui_expanded(&arena, 1,
+                        pui_list_view_builder(&arena, list, 20.0f, 50, 0.0f, logged_item, &log)),
+                    pui_expanded(&arena, 1,
+                        pui_section_view(&arena,
+                            (PuiSectionViewStyle){ .item_extent = 20.0f, .header_extent = 10.0f },
+                            counts, 2, 0.0f, sec_header, sec_item, &sections)))),
+            pui_center(&arena, pui_text(&arena, pui_arena_printf(&arena, "%d", 5), NULL)),
+            PUI_ALIGNMENT_CENTER, kColorBlack, 1);
+        pui_focus_apply(root, 0);
+        pui_render_frame(root, &api);
+        pui_focus_move(root, 0, kButtonDown);
+        pui_dispatch_press(root, kButtonA);
+        free(buffer);
+    }
+}
+
+// --- painting ---------------------------------------------------------------
+
+static void note_clip(PlaydateAPI* pd, PuiRect bounds, void* userdata) {
+    (void)pd, (void)bounds;
+    *(PuiRect*)userdata = clip;
+}
+
+static void painting_offscreen_keeps_the_clip(void) {
+    reset();
+    PuiRect after = { 0 };
+    PuiRepaintCache cache = { 0 };
+    PuiWidget* cached = pui_repaint_boundary(
+        &arena, &cache, 0, pui_clip_rect(&arena, pui_sized_box(&arena, 5.0f, 5.0f, NULL)));
+    PuiWidget* list = pui_list_view(&arena, (PuiListViewStyle){ 0 }, 0.0f,
+        PUI_CHILDREN(cached,
+            pui_sized_box(&arena, PUI_UNSET, 100.0f, pui_custom_paint(&arena, note_clip, &after))));
+    render(list, 100.0f, 50.0f);
+    pui_repaint_cache_free(&cache, &api);
+    CHECK(NEAR(after.width, 100.0f) && NEAR(after.y, 5.0f) && NEAR(after.height, 45.0f));
+}
+
+// --- focus and presses ------------------------------------------------------
+
+static PuiWidget* counting_button(int* presses) {
+    return pui_button(&arena, 1, count_press, presses, pui_sized_box(&arena, 10.0f, 10.0f, NULL));
+}
+
+static void only_reachable_buttons_take_focus_and_presses(void) {
+    int hidden = 0;
+    int shown = 0;
+    for (int kind = 0; kind < 4; kind++) {
+        reset();
+        PuiWidget* a = counting_button(&hidden);
+        PuiWidget* b = counting_button(&shown);
+        PuiWidget* root = (kind == 0)
+            ? pui_indexed_stack(&arena, 1, PUI_ALIGNMENT_TOP_LEFT, PUI_CHILDREN(a, b))
+            : (kind == 1) ? pui_page_view(&arena, 0.6f, PUI_CHILDREN(a, b))
+            : (kind == 2) ? pui_overlay(&arena, a, b, PUI_ALIGNMENT_CENTER, kColorBlack, 0)
+                          : pui_column(&arena, (PuiFlexStyle){ 0 },
+                                PUI_CHILDREN(pui_visibility(&arena, 0, 1, a), b));
+        render(root, 100.0f, 100.0f);
+        CHECK(pui_dispatch_press(root, kButtonA) == 1);
+        CHECK(hidden == 0 && shown == 2 * kind + 1);
+        CHECK(pui_focus_apply(root, 0) == 1);
+        CHECK(pui_dispatch_press(root, kButtonA) == 1);
+        CHECK(hidden == 0 && shown == 2 * kind + 2);
+        pui_focus_apply(root, 7);
+        CHECK(pui_dispatch_press(root, kButtonA) == 0);
+    }
+}
+
+static void focus_moves_by_position(void) {
+    reset();
+    int presses = 0;
+    PuiWidget* grid[4];
+    for (int i = 0; i < 4; i++)
+        grid[i] = counting_button(&presses);
+    PuiWidget* root = pui_grid_view(&arena, (PuiGridViewStyle){ .cross_count = 2 }, 0.0f, grid, 4);
+    render(root, 100.0f, 100.0f);
+    CHECK(pui_focus_move(root, 0, kButtonRight) == 1);
+    CHECK(pui_focus_move(root, 0, kButtonDown) == 2);
+    CHECK(pui_focus_move(root, 3, kButtonUp) == 1);
+    CHECK(pui_focus_move(root, 3, kButtonLeft) == 2);
+    CHECK(pui_focus_move(root, 0, kButtonLeft) == 0);
+    CHECK(pui_focus_move(root, 9, kButtonRight) == 9);
+}
+
+// --- keyboard ---------------------------------------------------------------
+
+static void keyboard_types_deletes_and_stops_at_capacity(void) {
+    char buffer[4] = "";
+    PuiKeyboardState kb;
+    pui_keyboard_init(&kb, buffer, sizeof(buffer));
+    for (int i = 0; i < 3; i++)
+        CHECK(pui_keyboard_handle(&kb, kButtonA) == PUI_KEYBOARD_CHANGED);
+    CHECK(strcmp(buffer, "qqq") == 0);
+    CHECK(pui_keyboard_handle(&kb, kButtonA) == PUI_KEYBOARD_IDLE);
+    CHECK(pui_keyboard_handle(&kb, kButtonB) == PUI_KEYBOARD_CHANGED);
+    CHECK(strcmp(buffer, "qq") == 0);
 }
 
 // --- crank, blink, easing ---------------------------------------------------
@@ -355,6 +520,11 @@ int main(int argc, char** argv) {
     gfx.fillRect = fake_rect;
     gfx.drawRect = fake_rect;
     gfx.drawRoundRect = fake_round_rect;
+    gfx.newBitmap = fake_new_bitmap;
+    gfx.freeBitmap = fake_free_bitmap;
+    gfx.drawBitmap = fake_draw_bitmap;
+    gfx.pushContext = fake_push;
+    gfx.popContext = fake_pop;
     sys.getReduceFlashing = fake_reduce;
     api.graphics = &gfx;
     api.system = &sys;
@@ -367,11 +537,17 @@ int main(int argc, char** argv) {
     styled_text_aligns_tracks_and_leads();
     horizontal_grid_fills_down_then_right();
     grid_builder_builds_only_visible_cells();
-    grid_builder_survives_offsets_outside_the_content();
+    builders_build_nothing_outside_the_content();
     section_view_builds_only_visible_rows();
     section_view_pins_and_pushes_the_header();
     section_view_reveals_items_clear_of_the_pinned_header();
     section_view_dispatches_presses();
+    flex_shares_out_what_fixed_children_leave();
+    a_full_arena_never_crashes();
+    painting_offscreen_keeps_the_clip();
+    only_reachable_buttons_take_focus_and_presses();
+    focus_moves_by_position();
+    keyboard_types_deletes_and_stops_at_capacity();
     crank_ticks_accumulate_both_ways();
     blink_holds_steady_when_flashing_is_reduced();
     easing_curves_start_at_0_and_end_at_1();

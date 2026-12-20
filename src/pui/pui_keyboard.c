@@ -1,9 +1,5 @@
-// Switch-style on-screen keyboard: state machine (pui_keyboard_handle) and
-// the panel widget. The Playdate C API exposes no system keyboard, so text
-// entry needs one drawn in-game; the layout follows the Nintendo Switch
-// keyboard — a dark panel, a digit row over three qwerty rows, and a bottom
-// shift/space/del/ok row — mapped to the Playdate's controls: d-pad moves
-// the highlight, A presses the key, B is backspace.
+// The on-screen keyboard and TextField. The layout follows the Nintendo Switch
+// keyboard.
 
 #include "pui_internal.h"
 
@@ -15,7 +11,7 @@
 
 #define PUI_KB_COLS 10
 #define PUI_KB_CHAR_ROWS 4
-#define PUI_KB_ROWS (PUI_KB_CHAR_ROWS + 1) // + the shift/space/del/ok row
+#define PUI_KB_ROWS (PUI_KB_CHAR_ROWS + 1) // plus shift, space, del and ok
 
 static const char pui_kb_chars[PUI_KB_CHAR_ROWS][PUI_KB_COLS] = {
     { '1', '2', '3', '4', '5', '6', '7', '8', '9', '0' },
@@ -24,8 +20,6 @@ static const char pui_kb_chars[PUI_KB_CHAR_ROWS][PUI_KB_COLS] = {
     { 'z', 'x', 'c', 'v', 'b', 'n', 'm', ',', '.', '?' },
 };
 
-// The shift layer, as on the Switch: letters go uppercase, everything else
-// becomes a symbol (digits take their US-layout punctuation).
 static const char pui_kb_chars_shift[PUI_KB_CHAR_ROWS][PUI_KB_COLS] = {
     { '!', '@', '#', '$', '%', '^', '&', '*', '(', ')' },
     { 'Q', 'W', 'E', 'R', 'T', 'Y', 'U', 'I', 'O', 'P' },
@@ -33,14 +27,10 @@ static const char pui_kb_chars_shift[PUI_KB_CHAR_ROWS][PUI_KB_COLS] = {
     { 'Z', 'X', 'C', 'V', 'B', 'N', 'M', ';', ':', '\'' },
 };
 
-// The character the key at (row, col) produces under the current shift
-// state; layout/paint and the press handler share this so what you see is
-// always what you type.
 static char pui_kb_char_at(const PuiKeyboardState* state, int row, int col) {
     return state->shift ? pui_kb_chars_shift[row][col] : pui_kb_chars[row][col];
 }
 
-// Bottom-row keys as [start_col, end_col) spans of the 10-column grid.
 typedef enum {
     PUI_KB_KEY_SHIFT,
     PUI_KB_KEY_SPACE,
@@ -49,7 +39,7 @@ typedef enum {
 } PuiKbSpecial;
 
 static const struct {
-    int start;
+    int start; // columns [start, end)
     int end;
     const char* label;
 } pui_kb_specials[] = {
@@ -80,7 +70,7 @@ void pui_keyboard_init(PuiKeyboardState* state, char* buffer, size_t capacity) {
         buffer[capacity - 1] = '\0';
         state->len = strlen(buffer);
     }
-    state->row = 1; // start on the qwerty row, like the Switch cursor
+    state->row = 1; // the letters
     state->col = 0;
     state->shift = 0;
 }
@@ -95,7 +85,7 @@ static PuiKeyboardEvent pui_kb_backspace(PuiKeyboardState* state) {
 
 static PuiKeyboardEvent pui_kb_append(PuiKeyboardState* state, char ch) {
     if (state->text == NULL || state->len + 1 >= state->capacity)
-        return PUI_KEYBOARD_IDLE; // buffer full: swallow the key
+        return PUI_KEYBOARD_IDLE;
     state->text[state->len++] = ch;
     state->text[state->len] = '\0';
     return PUI_KEYBOARD_CHANGED;
@@ -138,11 +128,11 @@ PuiKeyboardEvent pui_keyboard_handle(PuiKeyboardState* state, PDButtons pushed) 
 // Widget
 // ---------------------------------------------------------------------------
 
-// Panel metrics. Height is fixed: pad + 5 key rows + 4 gaps + pad.
 #define PUI_KB_PAD 6.0f
 #define PUI_KB_GAP 3.0f
 #define PUI_KB_KEY_H 19.0f
-#define PUI_KB_HEIGHT (2.0f * PUI_KB_PAD + 5.0f * PUI_KB_KEY_H + 4.0f * PUI_KB_GAP)
+#define PUI_KB_HEIGHT                                                                              \
+    (2.0f * PUI_KB_PAD + PUI_KB_ROWS * PUI_KB_KEY_H + (PUI_KB_ROWS - 1) * PUI_KB_GAP)
 
 PuiWidget* pui_keyboard(PuiArena* arena, const PuiKeyboardState* state, LCDFont* font) {
     PuiWidget* w = pui_widget_alloc(arena, PUI_WIDGET_KEYBOARD, NULL);
@@ -153,69 +143,58 @@ PuiWidget* pui_keyboard(PuiArena* arena, const PuiKeyboardState* state, LCDFont*
     return w;
 }
 
-void pui_layout_keyboard(PuiWidget* widget, PuiConstraints constraints) {
-    if (widget->as.keyboard.font == NULL)
-        widget->as.keyboard.font = pui_ambient_font;
-    float w = (constraints.max_width < PUI_INFINITY) ? constraints.max_width : (float)LCD_COLUMNS;
-    widget->size = pui_constraints_constrain(constraints, (PuiSize){ w, PUI_KB_HEIGHT });
+void pui_layout_keyboard(PuiWidget* w, PuiConstraints c) {
+    pui_label_resolve_font(&w->as.keyboard.font);
+    w->size = pui_constraints_constrain(
+        c, (PuiSize){ pui_fill(c.max_width, (float)LCD_COLUMNS), PUI_KB_HEIGHT });
 }
 
-// One key cap: `hot` inverts it (highlight / active shift). Text draws white
-// on the dark panel, black when the cap is filled white.
-static void pui_kb_draw_key(PlaydateAPI* pd, LCDFont* font, const char* label, size_t len, float kx,
-    float ky, float kw, int hot) {
-    if (hot)
-        pd->graphics->fillRoundRect(
-            (int)kx, (int)ky, (int)(kw + 0.5f), (int)PUI_KB_KEY_H, 3, kColorWhite);
-    if (font == NULL)
-        return;
-    float tw = (float)pd->graphics->getTextWidth(font, label, len, kUTF8Encoding, 0);
-    float th = (float)pd->graphics->getFontHeight(font);
+static void pui_kb_draw_key(PlaydateAPI* pd, const PuiLabel* label, PuiRect key, int hot) {
+    if (hot) {
+        PuiPixels r = pui_pixels(key.x, key.y, (PuiSize){ key.width, key.height });
+        pd->graphics->fillRoundRect(r.x, r.y, r.width, r.height, 3, kColorWhite);
+    }
     LCDBitmapDrawMode saved = pd->graphics->setDrawMode(hot ? kDrawModeCopy : kDrawModeFillWhite);
-    pd->graphics->drawText(label, len, kUTF8Encoding, (int)(kx + (kw - tw) * 0.5f),
-        (int)(ky + (PUI_KB_KEY_H - th) * 0.5f));
+    pui_draw_label_centered(pd, label, key);
     pd->graphics->setDrawMode(saved);
 }
 
-void pui_paint_keyboard(const PuiWidget* widget, PlaydateAPI* pd, float x, float y) {
-    const PuiKeyboardState* state = widget->as.keyboard.state;
-    LCDFont* font = widget->as.keyboard.font;
-    float w = widget->size.width;
-    if (state == NULL || w < 2.0f * PUI_KB_PAD)
+void pui_paint_keyboard(const PuiWidget* w, PlaydateAPI* pd, float x, float y) {
+    const PuiKeyboardState* state = w->as.keyboard.state;
+    LCDFont* font = w->as.keyboard.font;
+    if (state == NULL || w->size.width < 2.0f * PUI_KB_PAD)
         return;
-    pd->graphics->fillRoundRect(
-        (int)x, (int)y, (int)(w + 0.5f), (int)(widget->size.height + 0.5f), 4, kColorBlack);
-    if (font != NULL)
-        pd->graphics->setFont(font);
-    float cell_w = (w - 2.0f * PUI_KB_PAD - (PUI_KB_COLS - 1) * PUI_KB_GAP) / (float)PUI_KB_COLS;
-    float x0 = x + PUI_KB_PAD;
-    float y0 = y + PUI_KB_PAD;
+    PuiPixels r = pui_pixels(x, y, w->size);
+    pd->graphics->fillRoundRect(r.x, r.y, r.width, r.height, 4, kColorBlack);
+    float cell_w
+        = (w->size.width - 2.0f * PUI_KB_PAD - (PUI_KB_COLS - 1) * PUI_KB_GAP) / (float)PUI_KB_COLS;
+    float stride_x = cell_w + PUI_KB_GAP;
+    float stride_y = PUI_KB_KEY_H + PUI_KB_GAP;
+    x += PUI_KB_PAD;
+    y += PUI_KB_PAD;
     for (int row = 0; row < PUI_KB_CHAR_ROWS; row++) {
-        float ky = y0 + (float)row * (PUI_KB_KEY_H + PUI_KB_GAP);
         for (int col = 0; col < PUI_KB_COLS; col++) {
             char ch = pui_kb_char_at(state, row, col);
-            int hot = (state->row == row && state->col == col);
+            PuiRect key
+                = { x + (float)col * stride_x, y + (float)row * stride_y, cell_w, PUI_KB_KEY_H };
             pui_kb_draw_key(
-                pd, font, &ch, 1, x0 + (float)col * (cell_w + PUI_KB_GAP), ky, cell_w, hot);
+                pd, &(PuiLabel){ &ch, 1, font }, key, state->row == row && state->col == col);
         }
     }
-    float ky = y0 + (float)PUI_KB_CHAR_ROWS * (PUI_KB_KEY_H + PUI_KB_GAP);
     for (int i = 0; i < PUI_KB_SPECIAL_COUNT; i++) {
         int start = pui_kb_specials[i].start;
         int span = pui_kb_specials[i].end - start;
-        float kx = x0 + (float)start * (cell_w + PUI_KB_GAP);
-        float kw = (float)span * cell_w + (float)(span - 1) * PUI_KB_GAP;
-        int hot = (state->row == PUI_KB_CHAR_ROWS && (int)pui_kb_special_at(state->col) == i);
-        // The shift cap stays inverted while the sticky shift is on.
-        if (i == PUI_KB_KEY_SHIFT && state->shift)
-            hot = 1;
-        pui_kb_draw_key(
-            pd, font, pui_kb_specials[i].label, strlen(pui_kb_specials[i].label), kx, ky, kw, hot);
+        PuiRect key = { x + (float)start * stride_x, y + (float)PUI_KB_CHAR_ROWS * stride_y,
+            (float)span * stride_x - PUI_KB_GAP, PUI_KB_KEY_H };
+        int hot = (state->row == PUI_KB_CHAR_ROWS && (int)pui_kb_special_at(state->col) == i)
+            || (i == PUI_KB_KEY_SHIFT && state->shift);
+        PuiLabel label = pui_label(pui_kb_specials[i].label, font);
+        pui_kb_draw_key(pd, &label, key, hot);
     }
 }
 
 // ---------------------------------------------------------------------------
-// TextField (sugar over Button + Keyboard)
+// TextField
 // ---------------------------------------------------------------------------
 
 void pui_text_field_init(PuiTextFieldState* state, char* buffer, size_t capacity) {
@@ -231,8 +210,7 @@ PuiKeyboardEvent pui_text_field_handle(
     PuiTextFieldState* state, PDButtons current, PDButtons pushed) {
     if (state == NULL || !state->editing)
         return PUI_KEYBOARD_IDLE;
-    // Held d-pad buttons repeat; current|pushed so a tap released between
-    // polls still counts as one step.
+    // A tap released between two polls only shows up in `pushed`.
     PDButtons held = current | pushed;
     PDButtons keys = pushed & (kButtonA | kButtonB);
     if (pui_repeat_step(&state->rep_left, (held & kButtonLeft) != 0))
@@ -255,15 +233,7 @@ PuiWidget* pui_text_field(PuiArena* arena, PuiTextFieldState* state, const char*
         return NULL;
     const char* shown = state->kb.text;
     if (state->editing) {
-        // Append the cursor into a frame-arena copy (kb.text is caller-owned
-        // and must not grow past its capacity).
-        char* buf = (char*)pui_arena_alloc(arena, state->kb.len + 2);
-        if (buf != NULL) {
-            memcpy(buf, (state->kb.text != NULL) ? state->kb.text : "", state->kb.len);
-            buf[state->kb.len] = '_';
-            buf[state->kb.len + 1] = '\0';
-            shown = buf;
-        }
+        shown = pui_arena_printf(arena, "%s_", (shown != NULL) ? shown : "");
     } else if (state->kb.len == 0) {
         shown = placeholder;
     }

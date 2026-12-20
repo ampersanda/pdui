@@ -1,5 +1,5 @@
-// System integration: blink, crank, system menu, localization, clock,
-// battery, Wi-Fi, leaderboard.
+// Reduce Flashing, crank prompt, system menu, translations, clock, battery,
+// Wi-Fi and leaderboard.
 
 #include "pui_internal.h"
 
@@ -21,20 +21,9 @@ int pui_blink_on(float time, float on_seconds, float off_seconds) {
 }
 
 // ---------------------------------------------------------------------------
-// Crank
+// Crank indicator
 // ---------------------------------------------------------------------------
 
-int pui_crank_ticks(PuiCrankTicks* state, float crank_change, int ticks_per_revolution) {
-    if (ticks_per_revolution <= 0)
-        return 0;
-    float tick = 360.0f / (float)ticks_per_revolution;
-    state->degrees += crank_change;
-    int steps = (int)(state->degrees / tick);
-    state->degrees -= (float)steps * tick;
-    return steps;
-}
-
-// Side view of a crank: a hub ring, an arm, and a handle that goes around.
 static void pui_crank_glyph_paint(PlaydateAPI* pd, PuiRect b, void* userdata) {
     float angle = *(const float*)userdata;
     float cx = b.x + b.width * 0.5f;
@@ -79,7 +68,6 @@ PuiWidget* pui_crank_indicator(PuiArena* arena, const char* label, float time) {
         PUI_CHILDREN(bubble,
             pui_sized_box(
                 arena, 8.0f, 16.0f, pui_custom_paint(arena, pui_crank_tail_paint, NULL))));
-    // White rim, so the bubble stands out from whatever it covers.
     return pui_decorated_box(arena,
         (PuiDecoration){ .has_fill = 1, .fill = kColorWhite, .corner_radius = 8.0f },
         pui_padding(arena, (PuiEdgeInsets){ 2.0f, 2.0f, 0.0f, 2.0f }, row));
@@ -141,7 +129,7 @@ const char* pui_tr(PuiArena* arena, const char* key) {
     char* copy = (char*)pui_arena_alloc(arena, size);
     if (copy != NULL)
         memcpy(copy, found, size);
-    pui_pd->system->realloc(found, 0); // ours to free
+    pui_pd->system->realloc(found, 0);
     return (copy != NULL) ? copy : key;
 }
 
@@ -173,7 +161,7 @@ static void pui_battery_paint(PlaydateAPI* pd, PuiRect b, void* userdata) {
     pd->graphics->fillRect(x + 24, y + 4, 2, 4, kColorBlack);
     pd->graphics->fillRect(x + 2, y + 2, (int)(20.0f * level + 0.5f), 8, kColorBlack);
     if (pd->system->getPowerStatus() & kPDPowerStatusCharging) {
-        // XOR keeps the bolt visible over both the filled and empty parts.
+        // XOR shows the bolt over both the filled and empty parts.
         int bolt[] = { x + 13, y + 1, x + 7, y + 7, x + 11, y + 7, x + 10, y + 11, x + 16, y + 5,
             x + 12, y + 5 };
         pd->graphics->fillPolygon(6, bolt, kColorXOR, kPolygonFillNonZero);
@@ -187,7 +175,7 @@ PuiWidget* pui_battery(PuiArena* arena) {
 static void pui_wifi_paint(PlaydateAPI* pd, PuiRect b, void* userdata) {
     (void)userdata;
     int cx = (int)(b.x + b.width * 0.5f);
-    int cy = (int)(b.y + b.height) - 2; // arcs share this center
+    int cy = (int)(b.y + b.height) - 2;
     for (int r = 4; r <= 12; r += 4)
         pd->graphics->drawEllipse(cx - r, cy - r, 2 * r, 2 * r, 2, -45.0f, 45.0f, kColorBlack);
     pd->graphics->fillRect(cx - 1, cy - 1, 2, 2, kColorBlack);

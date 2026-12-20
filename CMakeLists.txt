@@ -29,22 +29,7 @@ set(PLAYDATE_GAME_DEVICE pui_demo_DEVICE)
 
 project(${PLAYDATE_GAME_NAME} C ASM)
 
-set(PUI_SOURCES
-	src/pui/pui_core.c
-	src/pui/pui_boxes.c
-	src/pui/pui_flex.c
-	src/pui/pui_text.c
-	src/pui/pui_stack.c
-	src/pui/pui_scroll.c
-	src/pui/pui_input.c
-	src/pui/pui_keyboard.c
-	src/pui/pui_media.c
-	src/pui/pui_system.c
-	src/pui/pui_qr.c
-	example/p3d.c
-	example/netimg.c
-	example/main.c
-)
+file(GLOB PUI_SOURCES CONFIGURE_DEPENDS src/pui/*.c example/*.c)
 
 if (TOOLCHAIN STREQUAL "armgcc")
 	add_executable(${PLAYDATE_GAME_DEVICE} ${PUI_SOURCES})

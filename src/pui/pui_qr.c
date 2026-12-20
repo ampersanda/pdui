@@ -35,8 +35,7 @@ static void pui_qr_set(PuiQrCode* qr, int x, int y, int black) {
         qr->modules[i >> 3] &= (uint8_t)~bit;
 }
 
-// Function patterns are drawn into `qr` and marked in `used`, so the data
-// and the mask skip them.
+// Draws a module and marks it in `used`, so the data and the mask skip it.
 static void pui_qr_fixed(PuiQrCode* qr, PuiQrCode* used, int x, int y, int black) {
     if (x < 0 || y < 0 || x >= qr->size || y >= qr->size)
         return;
