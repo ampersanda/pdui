@@ -8,8 +8,10 @@
 // ---------------------------------------------------------------------------
 // Widget
 //
-// To add a kind: extend the enum and the union, then build. The switches in
-// pui_core.c have no `default`, so the compiler lists what is missing.
+// To add a kind: extend the enum and the union, then build. The layout and paint
+// switches in pui_core.c have no `default`, so the compiler lists what is
+// missing. Also look at pui_reachable_children if it hides children, and at
+// pui_builds_in_layout if it builds them.
 // ---------------------------------------------------------------------------
 
 typedef enum {
@@ -84,13 +86,14 @@ typedef struct {
     PuiScrollbarDraw scrollbar_draw;
     void* scrollbar_userdata;
 
-    // Cells (GRID_VIEW and SECTION_VIEW). The list only uses main_spacing.
+    int item_count;
+    float main_spacing;
+
+    // Cells (GRID_VIEW and SECTION_VIEW).
     int lanes;
     float item_extent; // 0 = from aspect_ratio
     float aspect_ratio;
-    float main_spacing;
     float cross_spacing;
-    int item_count;
 
     // Set when children are built during layout, NULL otherwise.
     PuiArena* arena;
@@ -158,10 +161,6 @@ struct PuiWidget {
             LCDBitmapFlip flip;
         } image;
         struct {
-            int index;
-            PuiAlignment alignment;
-        } indexed_stack;
-        struct {
             const PuiKeyboardState* state;
             LCDFont* font;
         } keyboard;
@@ -222,6 +221,7 @@ struct PuiWidget {
         } slider;
         struct {
             PuiAlignment alignment;
+            int index; // INDEXED_STACK only
         } stack;
         struct {
             LCDBitmap* bitmap;
@@ -292,7 +292,12 @@ static inline void pui_place_aligned(PuiWidget* w, PuiSize box, PuiAlignment ali
     w->rel_y = (box.height - w->size.height) * alignment.y;
 }
 
-// Positions truncate and sizes round, everywhere.
+// Positions round down, also off the top left of the screen: a cast would round
+// those up, and rows would jump while scrolling. Sizes round to nearest.
+static inline int pui_px(float position) {
+    return (int)floorf(position);
+}
+
 typedef struct {
     int x;
     int y;
@@ -301,7 +306,7 @@ typedef struct {
 } PuiPixels;
 
 static inline PuiPixels pui_pixels(float x, float y, PuiSize size) {
-    return (PuiPixels){ (int)x, (int)y, (int)(size.width + 0.5f), (int)(size.height + 0.5f) };
+    return (PuiPixels){ pui_px(x), pui_px(y), (int)(size.width + 0.5f), (int)(size.height + 0.5f) };
 }
 
 // ---------------------------------------------------------------------------
@@ -349,6 +354,10 @@ void pui_pop_clip(PlaydateAPI* pd, PuiClip previous);
 // ---------------------------------------------------------------------------
 
 PuiLabel pui_label(const char* text, LCDFont* font);
+static inline int pui_is_continuation(char byte) { // of a UTF-8 sequence
+    return ((unsigned char)byte & 0xC0) == 0x80;
+}
+
 void pui_label_resolve_font(LCDFont** font); // NULL becomes the DefaultTextStyle
 float pui_label_width(PlaydateAPI* pd, const PuiLabel* label);
 void pui_draw_label_centered(PlaydateAPI* pd, const PuiLabel* label, PuiRect box);
@@ -412,7 +421,6 @@ void pui_paint_viewport(const PuiWidget* w, PlaydateAPI* pd, PuiAxis axis, float
 // pui_stack.c
 void pui_layout_align(PuiWidget* w, PuiConstraints c);
 void pui_layout_stack(PuiWidget* w, PuiConstraints c);
-void pui_layout_indexed_stack(PuiWidget* w, PuiConstraints c);
 void pui_layout_page_view(PuiWidget* w, PuiConstraints c);
 void pui_layout_overlay(PuiWidget* w, PuiConstraints c);
 void pui_paint_overlay(const PuiWidget* w, PlaydateAPI* pd, float x, float y);

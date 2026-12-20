@@ -127,10 +127,10 @@ void pui_paint_nine_patch(const PuiWidget* w, PlaydateAPI* pd, float x, float y)
         PuiClip clip = pui_push_clip(pd, (PuiRect){ left, top, h.dst_extent, v.dst_extent });
         if (sx == 1.0f && sy == 1.0f)
             pd->graphics->drawBitmap(
-                bitmap, (int)(left - h.src), (int)(top - v.src), kBitmapUnflipped);
+                bitmap, pui_px(left - h.src), pui_px(top - v.src), kBitmapUnflipped);
         else
             pd->graphics->drawScaledBitmap(
-                bitmap, (int)(left - h.src * sx + 0.5f), (int)(top - v.src * sy + 0.5f), sx, sy);
+                bitmap, pui_px(left - h.src * sx + 0.5f), pui_px(top - v.src * sy + 0.5f), sx, sy);
         pui_pop_clip(pd, clip);
     }
 }

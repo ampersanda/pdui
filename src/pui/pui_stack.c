@@ -117,21 +117,9 @@ PuiWidget* pui_indexed_stack(
     PuiWidget* w = pui_widget_alloc_multi(arena, PUI_WIDGET_INDEXED_STACK, children, count);
     if (w == NULL)
         return NULL;
-    w->as.indexed_stack.index = index;
-    w->as.indexed_stack.alignment = alignment;
+    w->as.stack.index = index;
+    w->as.stack.alignment = alignment;
     return w;
-}
-
-void pui_layout_indexed_stack(PuiWidget* w, PuiConstraints c) {
-    PuiSize largest = { 0.0f, 0.0f };
-    for (int i = 0; i < w->count; i++) {
-        PuiSize size = pui_layout(w->children[i], pui_constraints_loose(c.max_width, c.max_height));
-        largest.width = fmaxf(largest.width, size.width);
-        largest.height = fmaxf(largest.height, size.height);
-    }
-    w->size = pui_constraints_constrain(c, largest);
-    for (int i = 0; i < w->count; i++)
-        pui_place_aligned(w->children[i], w->size, w->as.indexed_stack.alignment);
 }
 
 // ---------------------------------------------------------------------------

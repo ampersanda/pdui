@@ -9,10 +9,6 @@
 // Measuring and drawing
 // ---------------------------------------------------------------------------
 
-static int pui_is_continuation(char byte) { // of a UTF-8 sequence
-    return ((unsigned char)byte & 0xC0) == 0x80;
-}
-
 static size_t pui_codepoints(const char* text, size_t bytes) {
     size_t n = 0;
     for (size_t i = 0; i < bytes; i++)
@@ -27,7 +23,7 @@ static float pui_text_width(
 }
 
 static void pui_draw_text(PlaydateAPI* pd, const char* text, size_t bytes, float x, float y) {
-    pd->graphics->drawText(text, pui_codepoints(text, bytes), kUTF8Encoding, (int)x, (int)y);
+    pd->graphics->drawText(text, pui_codepoints(text, bytes), kUTF8Encoding, pui_px(x), pui_px(y));
 }
 
 PuiLabel pui_label(const char* text, LCDFont* font) {
@@ -40,13 +36,19 @@ float pui_label_width(PlaydateAPI* pd, const PuiLabel* label) {
     return pui_text_width(pd, label->font, label->text, label->len, 0);
 }
 
+static void pui_draw_label(PlaydateAPI* pd, const PuiLabel* label, float x, float y) {
+    int saved = pd->graphics->getTextTracking();
+    pd->graphics->setFont(label->font);
+    pd->graphics->setTextTracking(0);
+    pui_draw_text(pd, label->text, label->len, x, y);
+    pd->graphics->setTextTracking(saved);
+}
+
 void pui_draw_label_centered(PlaydateAPI* pd, const PuiLabel* label, PuiRect box) {
-    if (label->text == NULL || label->font == NULL)
+    if (label->text == NULL)
         return;
     float height = (float)pd->graphics->getFontHeight(label->font);
-    pd->graphics->setFont(label->font);
-    pui_draw_text(pd, label->text, label->len,
-        box.x + (box.width - pui_label_width(pd, label)) * 0.5f,
+    pui_draw_label(pd, label, box.x + (box.width - pui_label_width(pd, label)) * 0.5f,
         box.y + (box.height - height) * 0.5f);
 }
 
@@ -181,8 +183,7 @@ static int pui_wrap_lines(const PuiWidget* w, PlaydateAPI* pd, float max_width, 
                     = pui_fit_prefix(pd, font, text + start, word_end - start, max_width, tracking);
                 if (fit == 0) { // always draw at least one character
                     fit = 1;
-                    while (
-                        start + fit < word_end && ((unsigned char)text[start + fit] & 0xC0) == 0x80)
+                    while (start + fit < word_end && pui_is_continuation(text[start + fit]))
                         fit++;
                 }
                 end = next = start + fit;
@@ -216,7 +217,7 @@ void pui_layout_text(PuiWidget* w, PuiConstraints c) {
     if (pui_pd != NULL && label->text != NULL) {
         int bounded = c.max_width < PUI_INFINITY;
         int lines = 1;
-        if (w->as.text.mode == PUI_TEXT_WRAP && bounded)
+        if (w->as.text.mode == PUI_TEXT_WRAP)
             lines = pui_wrap_lines(w, pui_pd, c.max_width, 0, 0.0f, 0.0f, &size.width);
         else
             size.width
@@ -288,10 +289,9 @@ void pui_paint_marquee(const PuiWidget* w, PlaydateAPI* pd, float x, float y) {
     const PuiLabel* label = &w->as.marquee.label;
     if (label->text == NULL)
         return;
-    pd->graphics->setFont(label->font);
     float text_w = pui_label_width(pd, label);
     if (text_w <= w->size.width) {
-        pui_draw_text(pd, label->text, label->len, x, y);
+        pui_draw_label(pd, label, x, y);
         return;
     }
     float period = text_w + 24.0f; // gap between repeats
@@ -299,7 +299,7 @@ void pui_paint_marquee(const PuiWidget* w, PlaydateAPI* pd, float x, float y) {
     if (phase < 0.0f)
         phase += period;
     PuiClip clip = pui_push_clip(pd, (PuiRect){ x, y, w->size.width, w->size.height });
-    pui_draw_text(pd, label->text, label->len, x - phase, y);
-    pui_draw_text(pd, label->text, label->len, x - phase + period, y);
+    pui_draw_label(pd, label, x - phase, y);
+    pui_draw_label(pd, label, x - phase + period, y);
     pui_pop_clip(pd, clip);
 }

@@ -6,7 +6,8 @@
 //
 // Contracts shared by everything below:
 //   - Constructors return NULL when the arena is full, and accept NULL
-//     children, so running out of memory skips the frame instead of crashing.
+//     children, so running out of memory leaves widgets out, or skips the
+//     whole frame, instead of crashing.
 //   - Strings, fonts and bitmaps are borrowed, never copied or freed. They
 //     must live until the frame is painted.
 //   - A NULL font means the nearest pui_default_text_style.
@@ -147,7 +148,8 @@ PuiSize pui_layout(PuiWidget* widget, PuiConstraints constraints);
 void pui_paint(const PuiWidget* widget, PlaydateAPI* pd, float x, float y);
 
 // Expands to the (children, count) pair that multi-child constructors take.
-// NULL entries are dropped, so `flag ? widget : NULL` works.
+// NULL entries are dropped, so `flag ? widget : NULL` works, but the ones after
+// it move up an index.
 #define PUI_CHILDREN(...)                                                                          \
     ((PuiWidget* const[]){ __VA_ARGS__ }),                                                         \
         (int)(sizeof((PuiWidget* const[]){ __VA_ARGS__ }) / sizeof(PuiWidget*))
@@ -204,7 +206,8 @@ PuiWidget* pui_animated_box(PuiArena* arena, PuiAnimatedBoxState* state, float w
 typedef PuiWidget* (*PuiLayoutBuilderFn)(
     PuiArena* arena, PuiConstraints constraints, void* userdata);
 
-// [LayoutBuilder] Builds its child once the constraints are known.
+// [LayoutBuilder] Builds its child once the constraints are known. Buttons
+// inside take presses, but pui_focus_apply and pui_focus_move skip them.
 PuiWidget* pui_layout_builder(PuiArena* arena, PuiLayoutBuilderFn fn, void* userdata);
 
 // [ColoredBox] Fills its bounds behind its child. Sizes to the child, or as
@@ -419,10 +422,11 @@ int pui_qr_encode(PuiQrCode* qr, const char* text);
 PuiWidget* pui_qr_code(PuiArena* arena, const PuiQrCode* qr);
 
 // ---------------------------------------------------------------------------
-// Painting effects (layout is unaffected)
+// Painting effects
 // ---------------------------------------------------------------------------
 
-// `bounds` is in screen px, and drawing is clipped to it.
+// `bounds` is in px of the drawing target, usually the screen. Drawing is
+// clipped to it.
 typedef void (*PuiCustomPaintFn)(PlaydateAPI* pd, PuiRect bounds, void* userdata);
 
 // [CustomPaint] Calls your function to draw anything. Fills the available
@@ -599,8 +603,9 @@ float pui_scroll_tick(PuiScrollSim* sim, float dt, float max_scroll);
 
 typedef void (*PuiOnPress)(void* userdata);
 
-// [GestureDetector] Reacts to A while focused, and draws a focus ring around
-// its child. See pui_focus_apply and pui_dispatch_press.
+// [GestureDetector] Reacts to A while focused, and draws a focus ring behind
+// its child, so pad an opaque child by 2 px. See pui_focus_apply and
+// pui_dispatch_press.
 PuiWidget* pui_button(
     PuiArena* arena, int focused, PuiOnPress on_press, void* userdata, PuiWidget* child);
 
@@ -616,7 +621,7 @@ PuiWidget* pui_radio(PuiArena* arena, int selected, int focused, PuiOnPress on_s
 typedef void (*PuiOnSelect)(int index, void* userdata);
 
 // [TabBar] A row of Buttons with the active one underlined. Show the matching
-// page with pui_indexed_stack.
+// page with pui_indexed_stack. Takes its font from pui_default_text_style.
 PuiWidget* pui_tab_bar(PuiArena* arena, const char* const* labels, int count, int active,
     PuiOnSelect on_select, void* userdata);
 
@@ -642,7 +647,7 @@ int pui_option_selector_step(int index, int count, PDButtons pushed);
 // Focus and buttons
 // ---------------------------------------------------------------------------
 
-// Focuses the index-th reachable Button and clears the rest. Returns how many
+// Focuses the index-th reachable Button and no other. Returns how many
 // are reachable: hidden pages and the body behind a dialog are not. Call it
 // after building the tree and before pui_render_frame.
 int pui_focus_apply(PuiWidget* root, int index);
@@ -702,7 +707,7 @@ void pui_keyboard_init(PuiKeyboardState* state, char* buffer, size_t capacity);
 // keyboard all input while it is open.
 PuiKeyboardEvent pui_keyboard_handle(PuiKeyboardState* state, PDButtons pushed);
 
-// [none] An on-screen keyboard with letters, digits and symbols, 120 px tall.
+// [none] An on-screen keyboard with letters, digits and symbols, 119 px tall.
 PuiWidget* pui_keyboard(PuiArena* arena, const PuiKeyboardState* state, LCDFont* font);
 
 typedef struct {
@@ -728,7 +733,7 @@ PuiWidget* pui_text_field(
     PuiArena* arena, PuiTextFieldState* state, const char* placeholder, int focused, LCDFont* font);
 
 // [none] The keyboard for a TextField. Returns NULL while closed, so it can
-// stay at the bottom of a Stack.
+// stay the last child of a Stack.
 PuiWidget* pui_text_field_keyboard(PuiArena* arena, const PuiTextFieldState* state, LCDFont* font);
 
 // ---------------------------------------------------------------------------
@@ -761,7 +766,8 @@ void pui_set_menu_image(PuiWidget* root, int x_offset);
 const char* pui_tr(PuiArena* arena, const char* key);
 
 // [none] A "use the crank" bubble for the right edge of the screen. Show it
-// while isCrankDocked(). A NULL label shows only the crank.
+// while isCrankDocked(). A NULL label shows only the crank. Takes its font from
+// pui_default_text_style.
 PuiWidget* pui_crank_indicator(PuiArena* arena, const char* label, float time);
 
 // [none] The local time, in 12- or 24-hour format as set on the device.

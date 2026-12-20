@@ -41,6 +41,10 @@ static PuiSize pui_scroll_size(PuiAxis axis, PuiConstraints c, float content, fl
     return pui_swap_size(axis, pui_constraints_constrain(c, size));
 }
 
+static float pui_scroll_cross(PuiAxis axis, PuiConstraints c) {
+    return pui_swap_size(axis, pui_scroll_size(axis, c, 0.0f, 0.0f)).height;
+}
+
 static void pui_scrollbar_builtin(PlaydateAPI* pd, PuiRect track, PuiRect thumb, void* userdata) {
     (void)userdata;
     PuiPixels t = pui_pixels(track.x, track.y, (PuiSize){ track.width, track.height });
@@ -112,6 +116,7 @@ PuiWidget* pui_list_view(
         .scrollbar_draw = style.scrollbar_draw,
         .scrollbar_userdata = style.scrollbar_userdata,
         .main_spacing = style.spacing,
+        .item_count = w->count,
     };
     return w;
 }
@@ -254,9 +259,7 @@ static void pui_build_visible_cells(PuiWidget* w, PuiCells g) {
 
 void pui_layout_grid_view(PuiWidget* w, PuiConstraints c) {
     PuiScroll* s = &w->as.scroll;
-    PuiConstraints along = pui_swap_constraints(s->axis, c);
-    PuiCells g = pui_cells(
-        s, pui_clampf(pui_fill(along.max_height, 0.0f), along.min_height, along.max_height));
+    PuiCells g = pui_cells(s, pui_scroll_cross(s->axis, c));
     int lines = pui_cell_lines(g, s->item_count);
     s->content = (lines > 0) ? (float)(lines - 1) * g.stride_main + g.main : 0.0f;
     w->size = pui_scroll_size(s->axis, c, s->content, 0.0f);
@@ -381,7 +384,7 @@ static int pui_build_sections(const PuiWidget* w, PuiCells g, PuiWidget** out) {
 
 void pui_layout_section_view(PuiWidget* w, PuiConstraints c) {
     PuiScroll* s = &w->as.scroll;
-    PuiCells g = pui_cells(s, pui_scroll_size(s->axis, c, 0.0f, 0.0f).width);
+    PuiCells g = pui_cells(s, pui_scroll_cross(s->axis, c));
     float content = 0.0f;
     for (int i = 0; i < s->sections->count; i++)
         content += pui_section_stride(s, g, i);
@@ -419,12 +422,11 @@ static float pui_reveal_item(const PuiWidget* w, int index) {
     const PuiScroll* s = pui_scroll_of(w);
     if (s == NULL)
         return 0.0f;
-    int is_list = (w->kind == PUI_WIDGET_LIST_VIEW);
-    int count = is_list ? w->count : s->item_count;
+    int count = s->item_count;
     if (count <= 0)
         return s->offset;
     index = (index < 0) ? 0 : (index >= count) ? count - 1 : index;
-    if (is_list) {
+    if (w->kind == PUI_WIDGET_LIST_VIEW) {
         const PuiWidget* child = w->children[index];
         float start = s->offset + ((s->axis == PUI_AXIS_VERTICAL) ? child->rel_y : child->rel_x);
         return pui_reveal(w, start, start + pui_swap_size(s->axis, child->size).width);

@@ -348,8 +348,8 @@ int pui_qr_encode(PuiQrCode* qr, const char* text) {
 
 static void pui_qr_paint(PlaydateAPI* pd, PuiRect b, void* userdata) {
     const PuiQrCode* qr = (const PuiQrCode*)userdata;
-    int x = (int)b.x;
-    int y = (int)b.y;
+    int x = pui_px(b.x);
+    int y = pui_px(b.y);
     int side = (int)((b.width < b.height) ? b.width : b.height);
     pd->graphics->fillRect(x, y, (int)(b.width + 0.5f), (int)(b.height + 0.5f), kColorWhite);
     if (qr == NULL || qr->size == 0)

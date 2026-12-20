@@ -48,7 +48,8 @@ void pui_arena_reset(PuiArena* arena) {
 }
 
 void* pui_arena_alloc(PuiArena* arena, size_t size) {
-    size_t offset = (arena->used + (PUI_ARENA_ALIGN - 1)) & ~(size_t)(PUI_ARENA_ALIGN - 1);
+    uintptr_t next = (uintptr_t)arena->base + arena->used;
+    size_t offset = arena->used + (size_t)(-next & (PUI_ARENA_ALIGN - 1)); // `base` may be odd
     if (offset > arena->capacity || size > arena->capacity - offset)
         return NULL;
     arena->used = offset + size;
@@ -151,7 +152,7 @@ PuiChildren pui_reachable_children(const PuiWidget* w) {
             return (PuiChildren){ &w->as.overlay.dialog, 1 };
         return pui_all_children(w);
     case PUI_WIDGET_INDEXED_STACK:
-        index = w->as.indexed_stack.index;
+        index = w->as.stack.index;
         break;
     case PUI_WIDGET_PAGE_VIEW:
         index = (int)pui_clampf(
@@ -205,9 +206,6 @@ PuiSize pui_layout(PuiWidget* w, PuiConstraints c) {
     case PUI_WIDGET_IMAGE:
         pui_layout_image(w, c);
         break;
-    case PUI_WIDGET_INDEXED_STACK:
-        pui_layout_indexed_stack(w, c);
-        break;
     case PUI_WIDGET_KEYBOARD:
         pui_layout_keyboard(w, c);
         break;
@@ -247,6 +245,7 @@ PuiSize pui_layout(PuiWidget* w, PuiConstraints c) {
     case PUI_WIDGET_SLIDER:
         pui_layout_slider(w, c);
         break;
+    case PUI_WIDGET_INDEXED_STACK:
     case PUI_WIDGET_STACK:
         pui_layout_stack(w, c);
         break;

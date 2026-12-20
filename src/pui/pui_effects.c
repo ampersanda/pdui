@@ -99,7 +99,7 @@ void pui_paint_stencil(const PuiWidget* w, PlaydateAPI* pd, float x, float y) {
         pui_paint_children(w, pd, x, y);
         return;
     }
-    pd->graphics->drawBitmap(masked, (int)x, (int)y, kBitmapUnflipped);
+    pd->graphics->drawBitmap(masked, pui_px(x), pui_px(y), kBitmapUnflipped);
     pd->graphics->freeBitmap(masked);
 }
 
@@ -150,8 +150,8 @@ void pui_paint_transform(const PuiWidget* w, PlaydateAPI* pd, float x, float y) 
         pui_paint_children(w, pd, x, y);
         return;
     }
-    pd->graphics->drawRotatedBitmap(picture, (int)(x + w->size.width * 0.5f),
-        (int)(y + w->size.height * 0.5f), angle, 0.5f, 0.5f, sx, sy);
+    pd->graphics->drawRotatedBitmap(picture, pui_px(x + w->size.width * 0.5f),
+        pui_px(y + w->size.height * 0.5f), angle, 0.5f, 0.5f, sx, sy);
     pd->graphics->freeBitmap(picture);
 }
 

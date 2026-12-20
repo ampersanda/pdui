@@ -136,7 +136,7 @@ PuiWidget* pui_aspect_ratio(PuiArena* arena, float ratio, PuiWidget* child) {
 
 void pui_layout_aspect_ratio(PuiWidget* w, PuiConstraints c) {
     float ratio = w->as.aspect_ratio.ratio;
-    PuiSize size = { .width = pui_fill(c.max_width, c.min_width) };
+    PuiSize size = { .width = pui_fill(c.max_width, pui_fill(c.max_height * ratio, c.min_width)) };
     size.height = size.width / ratio;
     if (size.height > c.max_height)
         size = (PuiSize){ c.max_height * ratio, c.max_height };

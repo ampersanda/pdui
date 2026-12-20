@@ -28,6 +28,14 @@ int pui_dispatch_press(const PuiWidget* root, PDButtons pushed) {
 
 typedef void (*PuiButtonVisit)(PuiWidget* button, PuiRect rect, int index, void* ctx);
 
+// Widgets built during layout do not exist yet when focus is applied, so
+// counting them afterwards would shift every index.
+static int pui_builds_in_layout(const PuiWidget* w) {
+    return w->kind == PUI_WIDGET_LAYOUT_BUILDER
+        || ((w->kind == PUI_WIDGET_GRID_VIEW || w->kind == PUI_WIDGET_SECTION_VIEW)
+            && w->as.scroll.arena != NULL);
+}
+
 // Visits every Button in focus order. `rect` is valid after layout. Buttons
 // covered by a dialog have no place in that order and get index -1.
 static void pui_visit_buttons(
@@ -37,10 +45,7 @@ static void pui_visit_buttons(
     if (w->kind == PUI_WIDGET_BUTTON)
         visit(w, (PuiRect){ x, y, w->size.width, w->size.height },
             (counter != NULL) ? (*counter)++ : -1, ctx);
-    // Items built during layout do not exist yet when focus is applied, so
-    // counting them afterwards would shift every index.
-    if ((w->kind == PUI_WIDGET_GRID_VIEW || w->kind == PUI_WIDGET_SECTION_VIEW)
-        && w->as.scroll.arena != NULL)
+    if (pui_builds_in_layout(w))
         return;
     if (w->kind == PUI_WIDGET_OVERLAY && w->as.overlay.dialog != NULL)
         pui_visit_buttons(w->child, x, y, NULL, visit, ctx);

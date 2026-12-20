@@ -31,15 +31,15 @@ static void pui_crank_glyph_paint(PlaydateAPI* pd, PuiRect b, void* userdata) {
     float hx = cx + cosf(angle) * 12.0f;
     float hy = cy + sinf(angle) * 12.0f;
     pd->graphics->drawEllipse(
-        (int)(cx - 8.0f), (int)(cy - 8.0f), 16, 16, 2, 0.0f, 0.0f, kColorWhite);
-    pd->graphics->drawLine((int)cx, (int)cy, (int)hx, (int)hy, 3, kColorWhite);
-    pd->graphics->fillEllipse((int)(hx - 4.0f), (int)(hy - 4.0f), 8, 8, 0.0f, 0.0f, kColorWhite);
+        pui_px(cx - 8.0f), pui_px(cy - 8.0f), 16, 16, 2, 0.0f, 0.0f, kColorWhite);
+    pd->graphics->drawLine(pui_px(cx), pui_px(cy), pui_px(hx), pui_px(hy), 3, kColorWhite);
+    pd->graphics->fillEllipse(pui_px(hx - 4.0f), pui_px(hy - 4.0f), 8, 8, 0.0f, 0.0f, kColorWhite);
 }
 
 static void pui_crank_tail_paint(PlaydateAPI* pd, PuiRect b, void* userdata) {
     (void)userdata;
-    pd->graphics->fillTriangle((int)b.x, (int)b.y, (int)b.x, (int)(b.y + b.height),
-        (int)(b.x + b.width), (int)(b.y + b.height * 0.5f), kColorBlack);
+    pd->graphics->fillTriangle(pui_px(b.x), pui_px(b.y), pui_px(b.x), pui_px(b.y + b.height),
+        pui_px(b.x + b.width), pui_px(b.y + b.height * 0.5f), kColorBlack);
 }
 
 PuiWidget* pui_crank_indicator(PuiArena* arena, const char* label, float time) {
@@ -154,8 +154,8 @@ PuiWidget* pui_clock(PuiArena* arena, LCDFont* font) {
 
 static void pui_battery_paint(PlaydateAPI* pd, PuiRect b, void* userdata) {
     (void)userdata;
-    int x = (int)b.x;
-    int y = (int)b.y;
+    int x = pui_px(b.x);
+    int y = pui_px(b.y);
     float level = pui_clampf(pd->system->getBatteryPercentage() * 0.01f, 0.0f, 1.0f);
     pd->graphics->drawRoundRect(x, y, 24, 12, 2, 1, kColorBlack);
     pd->graphics->fillRect(x + 24, y + 4, 2, 4, kColorBlack);
@@ -174,16 +174,16 @@ PuiWidget* pui_battery(PuiArena* arena) {
 
 static void pui_wifi_paint(PlaydateAPI* pd, PuiRect b, void* userdata) {
     (void)userdata;
-    int cx = (int)(b.x + b.width * 0.5f);
-    int cy = (int)(b.y + b.height) - 2;
+    int cx = pui_px(b.x + b.width * 0.5f);
+    int cy = pui_px(b.y + b.height) - 2;
     for (int r = 4; r <= 12; r += 4)
         pd->graphics->drawEllipse(cx - r, cy - r, 2 * r, 2 * r, 2, -45.0f, 45.0f, kColorBlack);
     pd->graphics->fillRect(cx - 1, cy - 1, 2, 2, kColorBlack);
     if (pd->network->getStatus() != kWifiConnected) {
-        pd->graphics->drawLine((int)b.x + 2, (int)b.y + 1, (int)(b.x + b.width) - 3,
-            (int)(b.y + b.height) - 2, 4, kColorWhite);
-        pd->graphics->drawLine((int)b.x + 2, (int)b.y + 1, (int)(b.x + b.width) - 3,
-            (int)(b.y + b.height) - 2, 2, kColorBlack);
+        pd->graphics->drawLine(pui_px(b.x) + 2, pui_px(b.y) + 1, pui_px(b.x + b.width) - 3,
+            pui_px(b.y + b.height) - 2, 4, kColorWhite);
+        pd->graphics->drawLine(pui_px(b.x) + 2, pui_px(b.y) + 1, pui_px(b.x + b.width) - 3,
+            pui_px(b.y + b.height) - 2, 2, kColorBlack);
     }
 }
 

@@ -131,15 +131,15 @@ void pui_paint_slider(const PuiWidget* w, PlaydateAPI* pd, float x, float y) {
     float cy = y + w->size.height * 0.5f;
     if (travel > 0.0f)
         pd->graphics->fillRect(
-            (int)(x + r), (int)(cy - 1.0f), (int)(travel + 0.5f), 2, kColorBlack);
-    int left = (int)(cx - r);
-    int top = (int)(cy - r);
+            pui_px(x + r), pui_px(cy - 1.0f), (int)(travel + 0.5f), 2, kColorBlack);
+    int left = pui_px(cx - r);
+    int top = pui_px(cy - r);
     int d = (int)(2.0f * r);
     pd->graphics->fillEllipse(left, top, d, d, 0.0f, 0.0f, kColorWhite);
     pd->graphics->drawEllipse(left, top, d, d, 2, 0.0f, 0.0f, kColorBlack);
     if (w->as.slider.focused)
         pd->graphics->fillEllipse(
-            (int)(cx - 3.0f), (int)(cy - 3.0f), 6, 6, 0.0f, 0.0f, kColorBlack);
+            pui_px(cx - 3.0f), pui_px(cy - 3.0f), 6, 6, 0.0f, 0.0f, kColorBlack);
 }
 
 PuiWidget* pui_progress_bar(PuiArena* arena, float value) {
@@ -164,8 +164,8 @@ void pui_paint_progress_bar(const PuiWidget* w, PlaydateAPI* pd, float x, float 
 static void pui_spinner_paint(PlaydateAPI* pd, PuiRect b, void* userdata) {
     float start = *(const float*)userdata;
     float d = fminf(b.width, b.height);
-    pd->graphics->drawEllipse((int)(b.x + (b.width - d) * 0.5f), (int)(b.y + (b.height - d) * 0.5f),
-        (int)d, (int)d, 3, start, start + 270.0f, kColorBlack);
+    pd->graphics->drawEllipse(pui_px(b.x + (b.width - d) * 0.5f),
+        pui_px(b.y + (b.height - d) * 0.5f), (int)d, (int)d, 3, start, start + 270.0f, kColorBlack);
 }
 
 PuiWidget* pui_spinner(PuiArena* arena, float time) {
@@ -204,7 +204,7 @@ void pui_layout_option_selector(PuiWidget* w, PuiConstraints c) {
     PuiLabel* label = &w->as.option_selector.label;
     pui_label_resolve_font(&label->font);
     PuiSize size = { arrows, 20.0f };
-    if (pui_pd != NULL && label->font != NULL) {
+    if (pui_pd != NULL) {
         size.width += pui_label_width(pui_pd, label);
         size.height = (float)pui_pd->graphics->getFontHeight(label->font) + 6.0f;
     }
@@ -215,12 +215,12 @@ void pui_layout_option_selector(PuiWidget* w, PuiConstraints c) {
 void pui_paint_option_selector(const PuiWidget* w, PlaydateAPI* pd, float x, float y) {
     float right = x + w->size.width;
     float cy = y + w->size.height * 0.5f;
-    int top = (int)(cy - 5.0f);
-    int bottom = (int)(cy + 5.0f);
-    pd->graphics->fillTriangle(
-        (int)(x + 11.0f), top, (int)(x + 11.0f), bottom, (int)(x + 4.0f), (int)cy, kColorBlack);
-    pd->graphics->fillTriangle((int)(right - 11.0f), top, (int)(right - 11.0f), bottom,
-        (int)(right - 4.0f), (int)cy, kColorBlack);
+    int top = pui_px(cy - 5.0f);
+    int bottom = pui_px(cy + 5.0f);
+    pd->graphics->fillTriangle(pui_px(x + 11.0f), top, pui_px(x + 11.0f), bottom, pui_px(x + 4.0f),
+        pui_px(cy), kColorBlack);
+    pd->graphics->fillTriangle(pui_px(right - 11.0f), top, pui_px(right - 11.0f), bottom,
+        pui_px(right - 4.0f), pui_px(cy), kColorBlack);
     pui_draw_label_centered(
         pd, &w->as.option_selector.label, (PuiRect){ x, y, w->size.width, w->size.height });
     if (w->as.option_selector.focused)

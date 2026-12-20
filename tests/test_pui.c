@@ -371,6 +371,40 @@ static void a_full_arena_never_crashes(void) {
     }
 }
 
+// --- rounding, sizing and memory ---------------------------------------------
+
+static void rows_keep_their_distance_while_scrolling(void) {
+    reset();
+    PuiWidget* rows[2];
+    for (int i = 0; i < 2; i++)
+        rows[i] = pui_sized_box(&arena, 50.0f, 20.0f, pui_text(&arena, i ? "b" : "a", NULL));
+    render(pui_list_view(&arena, (PuiListViewStyle){ 0 }, 3.5f, rows, 2), 50.0f, 30.0f);
+    CHECK(drawn_at("a", 0, -4));
+    CHECK(drawn_at("b", 0, 16));
+}
+
+static void aspect_ratio_uses_the_height_when_the_width_is_unbounded(void) {
+    reset();
+    PuiSize size = pui_layout(
+        pui_aspect_ratio(&arena, 2.0f, NULL), (PuiConstraints){ 0.0f, PUI_INFINITY, 0.0f, 30.0f });
+    CHECK(NEAR(size.width, 60.0f) && NEAR(size.height, 30.0f));
+}
+
+static void paragraph_measures_every_line_when_unbounded(void) {
+    reset();
+    PuiSize size = render(pui_paragraph(&arena, "aa\nbbb\nc", NULL), PUI_INFINITY, PUI_INFINITY);
+    CHECK(drawn_count == 3);
+    CHECK(NEAR(size.width, 24.0f) && NEAR(size.height, 30.0f));
+}
+
+static void arena_aligns_memory_in_any_buffer(void) {
+    for (int shift = 0; shift < 8; shift++) {
+        pui_arena_init(&arena, memory + shift, 64);
+        CHECK((uintptr_t)pui_arena_alloc(&arena, 1) % 8 == 0);
+        CHECK((uintptr_t)pui_arena_alloc(&arena, 1) % 8 == 0);
+    }
+}
+
 // --- painting ---------------------------------------------------------------
 
 static void note_clip(PlaydateAPI* pd, PuiRect bounds, void* userdata) {
@@ -438,6 +472,22 @@ static void focus_moves_by_position(void) {
     CHECK(pui_focus_move(root, 9, kButtonRight) == 9);
 }
 
+static PuiWidget* build_button(PuiArena* a, PuiConstraints c, void* userdata) {
+    (void)c;
+    return pui_button(a, 0, NULL, userdata, pui_sized_box(a, 10.0f, 10.0f, NULL));
+}
+
+static void focus_index_is_the_same_before_and_after_layout(void) {
+    reset();
+    PuiWidget* root = pui_column(&arena, (PuiFlexStyle){ 0 },
+        PUI_CHILDREN(pui_layout_builder(&arena, build_button, NULL),
+            build_button(&arena, pui_constraints_loose(0.0f, 0.0f), NULL),
+            build_button(&arena, pui_constraints_loose(0.0f, 0.0f), NULL)));
+    CHECK(pui_focus_apply(root, 0) == 2);
+    render(root, 100.0f, 100.0f);
+    CHECK(pui_focus_apply(root, 0) == 2);
+}
+
 // --- keyboard ---------------------------------------------------------------
 
 static void keyboard_types_deletes_and_stops_at_capacity(void) {
@@ -450,6 +500,24 @@ static void keyboard_types_deletes_and_stops_at_capacity(void) {
     CHECK(pui_keyboard_handle(&kb, kButtonA) == PUI_KEYBOARD_IDLE);
     CHECK(pui_keyboard_handle(&kb, kButtonB) == PUI_KEYBOARD_CHANGED);
     CHECK(strcmp(buffer, "qq") == 0);
+}
+
+static void backspace_removes_a_whole_character(void) {
+    char buffer[8] = "a\xC3\xA9";
+    PuiKeyboardState kb;
+    pui_keyboard_init(&kb, buffer, sizeof(buffer));
+    pui_keyboard_handle(&kb, kButtonB);
+    CHECK(strcmp(buffer, "a") == 0);
+}
+
+static void text_field_shows_the_cursor_of_a_long_text(void) {
+    reset();
+    char buffer[32] = "abcdefghij";
+    PuiTextFieldState field;
+    pui_text_field_init(&field, buffer, sizeof(buffer));
+    field.editing = 1;
+    render(pui_text_field(&arena, &field, NULL, 1, NULL), 48.0f, 40.0f); // 5 characters fit
+    CHECK(drawn_count == 1 && strcmp(drawn[0].text, "ghij_") == 0);
 }
 
 // --- crank, blink, easing ---------------------------------------------------
@@ -485,15 +553,21 @@ static void easing_curves_start_at_0_and_end_at_1(void) {
 
 // --- QR ---------------------------------------------------------------------
 
-static void qr_picks_the_smallest_version(void) {
+static void qr_codes_are_the_ones_a_decoder_read(void) {
     static PuiQrCode qr;
     static char text[PUI_QR_MAX_TEXT + 2];
+    uint32_t hash = 2166136261u;
     const int limits[10] = { 17, 32, 53, 78, 106, 134, 154, 192, 230, 271 };
     for (int v = 0; v < 10; v++) {
         memset(text, 'x', sizeof(text));
         text[limits[v]] = '\0';
         CHECK(pui_qr_encode(&qr, text) == 1 && qr.size == 21 + 4 * v);
+        for (size_t i = 0; i < sizeof(qr.modules); i++)
+            hash = (hash ^ qr.modules[i]) * 16777619u;
     }
+    // A real decoder read these ten codes back. If this fails after a change to
+    // the encoder, scan them again: scripts/test.sh "some text" prints a PBM.
+    CHECK(hash == 2011034183u);
     memset(text, 'x', sizeof(text));
     text[PUI_QR_MAX_TEXT + 1] = '\0';
     CHECK(pui_qr_encode(&qr, text) == 0 && qr.size == 0);
@@ -544,14 +618,21 @@ int main(int argc, char** argv) {
     section_view_dispatches_presses();
     flex_shares_out_what_fixed_children_leave();
     a_full_arena_never_crashes();
+    rows_keep_their_distance_while_scrolling();
+    aspect_ratio_uses_the_height_when_the_width_is_unbounded();
+    paragraph_measures_every_line_when_unbounded();
+    arena_aligns_memory_in_any_buffer();
     painting_offscreen_keeps_the_clip();
     only_reachable_buttons_take_focus_and_presses();
     focus_moves_by_position();
+    focus_index_is_the_same_before_and_after_layout();
     keyboard_types_deletes_and_stops_at_capacity();
+    backspace_removes_a_whole_character();
+    text_field_shows_the_cursor_of_a_long_text();
     crank_ticks_accumulate_both_ways();
     blink_holds_steady_when_flashing_is_reduced();
     easing_curves_start_at_0_and_end_at_1();
-    qr_picks_the_smallest_version();
+    qr_codes_are_the_ones_a_decoder_read();
     if (failures == 0)
         printf("all tests passed\n");
     else

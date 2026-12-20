@@ -28,9 +28,9 @@ typedef struct {
 
 static void pui_tilemap_paint(PlaydateAPI* pd, PuiRect b, void* userdata) {
     const PuiTilemapPaint* t = (const PuiTilemapPaint*)userdata;
-    // Whole pixels, so the map never shimmers against the rest of the tree.
-    pd->graphics->tilemap->drawAtPoint(
-        t->map, floorf(b.x) - floorf(t->scroll_x), floorf(b.y) - floorf(t->scroll_y));
+    // Whole pixels, so the map does not shimmer against the rest of the tree.
+    pd->graphics->tilemap->drawAtPoint(t->map, (float)(pui_px(b.x) - pui_px(t->scroll_x)),
+        (float)(pui_px(b.y) - pui_px(t->scroll_y)));
 }
 
 PuiWidget* pui_tilemap(PuiArena* arena, LCDTileMap* map, float scroll_x, float scroll_y) {

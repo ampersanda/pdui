@@ -78,7 +78,9 @@ void pui_keyboard_init(PuiKeyboardState* state, char* buffer, size_t capacity) {
 static PuiKeyboardEvent pui_kb_backspace(PuiKeyboardState* state) {
     if (state->text == NULL || state->len == 0)
         return PUI_KEYBOARD_IDLE;
-    state->len--;
+    do {
+        state->len--;
+    } while (state->len > 0 && pui_is_continuation(state->text[state->len]));
     state->text[state->len] = '\0';
     return PUI_KEYBOARD_CHANGED;
 }
@@ -227,17 +229,33 @@ PuiKeyboardEvent pui_text_field_handle(
     return event;
 }
 
+// The end of the text, so the cursor stays visible in a long one.
+static PuiWidget* pui_text_field_tail(PuiArena* arena, PuiConstraints c, void* userdata) {
+    PuiLabel label = pui_label((const char*)userdata, NULL);
+    pui_label_resolve_font(&label.font);
+    while (pui_pd != NULL && label.len > 0 && pui_label_width(pui_pd, &label) > c.max_width) {
+        do {
+            label.text++;
+            label.len--;
+        } while (pui_is_continuation(*label.text));
+    }
+    return pui_text(arena, label.text, label.font);
+}
+
 PuiWidget* pui_text_field(PuiArena* arena, PuiTextFieldState* state, const char* placeholder,
     int focused, LCDFont* font) {
     if (state == NULL)
         return NULL;
-    const char* shown = state->kb.text;
+    const char* text = (state->kb.text != NULL) ? state->kb.text : "";
+    PuiWidget* label;
     if (state->editing) {
-        shown = pui_arena_printf(arena, "%s_", (shown != NULL) ? shown : "");
-    } else if (state->kb.len == 0) {
-        shown = placeholder;
+        char* edited = (char*)pui_arena_printf(arena, "%s_", text);
+        label = pui_layout_builder(arena, pui_text_field_tail, edited);
+        if (font != NULL)
+            label = pui_default_text_style(arena, font, label);
+    } else {
+        label = pui_text_ellipsis(arena, (state->kb.len > 0) ? text : placeholder, font);
     }
-    PuiWidget* label = (shown != NULL) ? pui_text_ellipsis(arena, shown, font) : NULL;
     return pui_button(arena, focused && !state->editing, pui_text_field_open, state,
         pui_decorated_box(arena,
             (PuiDecoration){
