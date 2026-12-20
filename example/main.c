@@ -3,6 +3,8 @@
 
 #include "demo.h"
 
+#include <stdio.h>
+
 static const DemoPage* const pages[] = {
     &page_core,
     &page_extras,
@@ -18,6 +20,7 @@ static const DemoPage* const pages[] = {
 #define PAGES ((int)(sizeof(pages) / sizeof(pages[0])))
 
 static Demo demo;
+static char titles[PAGES][96];
 static int page;
 static int dialog_open;
 static PDSynth* bump_synth;
@@ -118,11 +121,7 @@ static int update(void* userdata) {
 
     d->pd->graphics->clear(kColorWhite);
     pui_arena_reset(&d->arena);
-    PuiWidget* built[PAGES];
-    for (int i = 0; i < PAGES; i++) {
-        d->number = pui_arena_printf(&d->arena, "pui %d/%d", i + 1, PAGES);
-        built[i] = pages[i]->build(d);
-    }
+    d->title = titles[page];
     static LCDPattern scrim = {
         // a checkerboard, then its mask
         0xAA,
@@ -142,22 +141,20 @@ static int update(void* userdata) {
         0xFF,
         0xFF,
     };
-    PuiWidget* body = pui_padding_all(
-        &d->arena, 8.0f, pui_indexed_stack(&d->arena, page, PUI_ALIGNMENT_TOP_LEFT, built, PAGES));
+    const DemoPage* shown = pages[page];
+    PuiWidget* body = pui_padding_all(&d->arena, 8.0f, shown->build(d));
     PuiWidget* root = pui_overlay(
         &d->arena, body, build_dialog(d), PUI_ALIGNMENT_CENTER, (LCDColor)(uintptr_t)scrim, 1);
 
     if (dialog_open)
         pui_focus_apply(root, 0);
-    else if (pages[page]->focus != NULL)
-        pui_focus_apply(root, *pages[page]->focus);
+    else if (shown->focus != NULL)
+        pui_focus_apply(root, *shown->focus);
 
     pui_render_frame(root, d->pd);
     pui_dispatch_press(root, d->pushed);
-    for (int i = 0; i < PAGES; i++) {
-        if (pages[i]->after_layout != NULL)
-            pages[i]->after_layout(d, root);
-    }
+    if (shown->after_layout != NULL)
+        shown->after_layout(d, root);
     d->pd->system->drawFPS(0, 0);
     return 1;
 }
@@ -192,6 +189,9 @@ static void init(PlaydateAPI* pd) {
     pd->sound->synth->setWaveform(bump_synth, kWaveformSquare);
 
     for (int i = 0; i < PAGES; i++) {
+        const char* name = pages[i]->name;
+        snprintf(titles[i], sizeof(titles[i]), "pui %d/%d%s%s", i + 1, PAGES, name ? " - " : "",
+            name ? name : "");
         if (pages[i]->init != NULL)
             pages[i]->init(d);
     }

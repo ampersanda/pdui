@@ -18,7 +18,7 @@ typedef struct {
     LCDBitmap* panel; // nine-patch source, 5 px slices
     int frame;
     float time; // seconds
-    const char* number; // "pui 1/10", for the page being built
+    const char* title; // "pui 1/10 - name", for the page being built
 
     // Input. A page clears the presses it uses; what is left over turns the
     // page (left/right) or toggles the dialog (B).
@@ -30,9 +30,10 @@ typedef struct {
 
 // Every hook but `build` may be NULL.
 typedef struct {
+    const char* name; // shown in the title
     void (*init)(Demo* d);
     void (*input)(Demo* d); // only while the page is showing without a dialog
-    PuiWidget* (*build)(Demo* d); // every frame, for every page
+    PuiWidget* (*build)(Demo* d); // every frame while showing
     void (*after_layout)(Demo* d, PuiWidget* root); // likewise
     const int* focus; // for pui_focus_apply, when the page uses it
 } DemoPage;

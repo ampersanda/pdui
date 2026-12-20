@@ -141,8 +141,7 @@ static PuiWidget* build(Demo* d) {
                 .cross_axis_alignment = PUI_CROSS_AXIS_ALIGNMENT_STRETCH,
                 .spacing = 4.0f,
             },
-            PUI_CHILDREN(
-                pui_text(a, pui_arena_printf(a, "%s - CustomPaint 3D (p3d)", d->number), NULL),
+            PUI_CHILDREN(pui_text(a, d->title, NULL),
                 pui_expanded(a, 1, pui_custom_paint(a, scene_paint, &d->time)),
                 pui_center(a,
                     pui_text(a,
@@ -151,4 +150,5 @@ static PuiWidget* build(Demo* d) {
                         NULL)))));
 }
 
-const DemoPage page_scene = { .init = init, .input = input, .build = build };
+const DemoPage page_scene
+    = { .name = "CustomPaint 3D (p3d)", .init = init, .input = input, .build = build };

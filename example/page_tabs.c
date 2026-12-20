@@ -156,7 +156,7 @@ static PuiWidget* build(Demo* d) {
                                  .cross_axis_alignment = PUI_CROSS_AXIS_ALIGNMENT_CENTER,
                              },
                              PUI_CHILDREN(pui_tab_bar(a, tab_labels, 3, tab, tab_selected, NULL),
-                                 pui_spacer(a, 1), pui_text(a, d->number, NULL))),
+                                 pui_spacer(a, 1), pui_text(a, d->title, NULL))),
                 pui_expanded(a, 1, content))));
 }
 

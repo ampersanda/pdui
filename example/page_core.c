@@ -85,8 +85,8 @@ static PuiWidget* build(Demo* d) {
             .cross_axis_alignment = PUI_CROSS_AXIS_ALIGNMENT_STRETCH,
             .spacing = 6.0f,
         },
-        PUI_CHILDREN(pui_text(a, pui_arena_printf(a, "%s - core widgets", d->number), d->font),
-            flex_row, stack_bar, pui_expanded(a, 1, list)));
+        PUI_CHILDREN(
+            pui_text(a, d->title, d->font), flex_row, stack_bar, pui_expanded(a, 1, list)));
 }
 
 static void after_layout(Demo* d, PuiWidget* root) {
@@ -101,4 +101,5 @@ static void after_layout(Demo* d, PuiWidget* root) {
     pui_scroll_tick(&scroll, DEMO_DT, pui_list_view_max_scroll(list));
 }
 
-const DemoPage page_core = { .input = input, .build = build, .after_layout = after_layout };
+const DemoPage page_core
+    = { .name = "core widgets", .input = input, .build = build, .after_layout = after_layout };

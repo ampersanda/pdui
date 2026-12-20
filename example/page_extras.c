@@ -50,14 +50,13 @@ static PuiWidget* build(Demo* d) {
                 .cross_axis_alignment = PUI_CROSS_AXIS_ALIGNMENT_STRETCH,
                 .spacing = 6.0f,
             },
-            PUI_CHILDREN(
-                pui_row(a,
-                    (PuiFlexStyle){
-                        .cross_axis_alignment = PUI_CROSS_AXIS_ALIGNMENT_CENTER,
-                    },
-                    PUI_CHILDREN(pui_image(a, d->icon),
-                        pui_padding(a, (PuiEdgeInsets){ .left = 6.0f },
-                            pui_text(a, pui_arena_printf(a, "%s - extras", d->number), NULL)))),
+            PUI_CHILDREN(pui_row(a,
+                             (PuiFlexStyle){
+                                 .cross_axis_alignment = PUI_CROSS_AXIS_ALIGNMENT_CENTER,
+                             },
+                             PUI_CHILDREN(pui_image(a, d->icon),
+                                 pui_padding(a, (PuiEdgeInsets){ .left = 6.0f },
+                                     pui_text(a, d->title, NULL)))),
                 pui_layout_builder(a, build_constraints_label, NULL),
                 // The label changes every frame but is only repainted once a second.
                 pui_repaint_boundary(a, &cache, d->frame / 50,
@@ -84,4 +83,5 @@ static void after_layout(Demo* d, PuiWidget* root) {
     scroll = demo_clamp_scroll(d, scroll, pui_grid_view_max_scroll(grid));
 }
 
-const DemoPage page_extras = { .input = input, .build = build, .after_layout = after_layout };
+const DemoPage page_extras
+    = { .name = "extras", .input = input, .build = build, .after_layout = after_layout };

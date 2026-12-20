@@ -88,8 +88,8 @@ static PuiWidget* build(Demo* d) {
                 .cross_axis_alignment = PUI_CROSS_AXIS_ALIGNMENT_STRETCH,
                 .spacing = 3.0f,
             },
-            PUI_CHILDREN(pui_text(a, pui_arena_printf(a, "%s - controls & focus", d->number), NULL),
-                slider_row, progress_row, pui_divider(a, 1.0f), fit_row, invert_row,
+            PUI_CHILDREN(pui_text(a, d->title, NULL), slider_row, progress_row,
+                pui_divider(a, 1.0f), fit_row, invert_row,
                 pui_visibility(
                     a, visible, 1, pui_text(a, "Visibility: hidden keeps this gap", NULL)),
                 pui_divider(a, 1.0f), row1, row2,
@@ -106,5 +106,8 @@ static void after_layout(Demo* d, PuiWidget* root) {
     dpad = 0;
 }
 
-const DemoPage page_controls
-    = { .input = input, .build = build, .after_layout = after_layout, .focus = &focus };
+const DemoPage page_controls = { .name = "controls & focus",
+    .input = input,
+    .build = build,
+    .after_layout = after_layout,
+    .focus = &focus };

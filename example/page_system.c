@@ -70,7 +70,7 @@ static PuiWidget* build(Demo* d) {
             .cross_axis_alignment = PUI_CROSS_AXIS_ALIGNMENT_CENTER,
             .spacing = 8.0f,
         },
-        PUI_CHILDREN(pui_text(a, d->number, NULL), pui_spacer(a, 1), pui_wifi(a), pui_battery(a),
+        PUI_CHILDREN(pui_text(a, d->title, NULL), pui_spacer(a, 1), pui_wifi(a), pui_battery(a),
             pui_clock(a, NULL)));
     PuiWidget* side = pui_column(a,
         (PuiFlexStyle){

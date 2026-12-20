@@ -71,8 +71,7 @@ static PuiWidget* build(Demo* d) {
                 .cross_axis_alignment = PUI_CROSS_AXIS_ALIGNMENT_STRETCH,
                 .spacing = 5.0f,
             },
-            PUI_CHILDREN(pui_text(a, pui_arena_printf(a, "%s - scroll & motion", d->number), NULL),
-                pui_expanded(a, 1, view))));
+            PUI_CHILDREN(pui_text(a, d->title, NULL), pui_expanded(a, 1, view))));
 }
 
 static void after_layout(Demo* d, PuiWidget* root) {
@@ -80,4 +79,5 @@ static void after_layout(Demo* d, PuiWidget* root) {
     scroll = demo_clamp_scroll(d, scroll, pui_scroll_view_max_scroll(view));
 }
 
-const DemoPage page_motion = { .input = input, .build = build, .after_layout = after_layout };
+const DemoPage page_motion
+    = { .name = "scroll & motion", .input = input, .build = build, .after_layout = after_layout };

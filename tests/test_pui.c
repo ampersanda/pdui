@@ -113,6 +113,7 @@ static uint8_t memory[256 * 1024];
 static PuiArena arena;
 
 static void reset(void) {
+    memset(memory, 0xA5, sizeof(memory)); // a reused arena is full of old widgets
     pui_arena_init(&arena, memory, sizeof(memory));
     drawn_count = 0;
 }

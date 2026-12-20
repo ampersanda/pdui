@@ -110,9 +110,8 @@ static PuiWidget* build(Demo* d) {
                 .cross_axis_alignment = PUI_CROSS_AXIS_ALIGNMENT_STRETCH,
                 .spacing = 5.0f,
             },
-            PUI_CHILDREN(
-                pui_text(a, pui_arena_printf(a, "%s - text styles & media", d->number), NULL),
-                centered, flips, pui_sized_box(a, PUI_UNSET, 48.0f, boxes),
+            PUI_CHILDREN(pui_text(a, d->title, NULL), centered, flips,
+                pui_sized_box(a, PUI_UNSET, 48.0f, boxes),
                 pui_sized_box(a, PUI_UNSET, 46.0f, grid))));
 }
 
@@ -121,5 +120,8 @@ static void after_layout(Demo* d, PuiWidget* root) {
     scroll = demo_clamp_scroll(d, scroll, pui_grid_view_builder_max_scroll(grid));
 }
 
-const DemoPage page_media
-    = { .init = init, .input = input, .build = build, .after_layout = after_layout };
+const DemoPage page_media = { .name = "text styles & media",
+    .init = init,
+    .input = input,
+    .build = build,
+    .after_layout = after_layout };

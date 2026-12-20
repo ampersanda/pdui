@@ -62,7 +62,7 @@ static PuiWidget* build(Demo* d) {
     PuiArena* a = &d->arena;
     PuiWidget* title = pui_row(a, (PuiFlexStyle){ 0 },
         PUI_CHILDREN(pui_text(a, "OptionSelector + TextField", NULL), pui_spacer(a, 1),
-            pui_text(a, d->number, NULL)));
+            pui_text(a, d->title, NULL)));
     PuiWidget* name_row
         = build_row(a, "name", pui_text_field(a, &name_field, "tap to type", focus == NAME, NULL));
     if (name_field.editing) {

@@ -57,16 +57,15 @@ void* pui_arena_alloc(PuiArena* arena, size_t size) {
 }
 
 const char* pui_arena_printf(PuiArena* arena, const char* fmt, ...) {
+    size_t room = arena->capacity - arena->used;
+    char* out = (char*)arena->base + arena->used;
     va_list args;
     va_start(args, fmt);
-    int n = vsnprintf(NULL, 0, fmt, args);
+    int n = vsnprintf(out, room, fmt, args);
     va_end(args);
-    char* out = (n >= 0) ? (char*)pui_arena_alloc(arena, (size_t)n + 1) : NULL;
-    if (out == NULL)
+    if (n < 0 || (size_t)n >= room)
         return "";
-    va_start(args, fmt);
-    vsnprintf(out, (size_t)n + 1, fmt, args);
-    va_end(args);
+    arena->used += (size_t)n + 1;
     return out;
 }
 
@@ -111,8 +110,17 @@ void pui_pop_clip(PlaydateAPI* pd, PuiClip previous) {
 
 PuiWidget* pui_widget_alloc(PuiArena* arena, PuiWidgetKind kind, PuiWidget* child) {
     PuiWidget* w = (PuiWidget*)pui_arena_alloc(arena, sizeof(PuiWidget));
-    if (w != NULL)
-        *w = (PuiWidget){ .kind = kind, .child = child };
+    if (w == NULL)
+        return NULL;
+    // `as` is left to the caller. Clearing it too took 2 ms a frame for 500
+    // widgets on the device, where RAM is slow.
+    w->kind = kind;
+    w->child = child;
+    w->children = NULL;
+    w->count = 0;
+    w->size = (PuiSize){ 0.0f, 0.0f };
+    w->rel_x = 0.0f;
+    w->rel_y = 0.0f;
     return w;
 }
 

@@ -65,13 +65,8 @@ static PuiWidget* build(Demo* d) {
                 .cross_axis_alignment = PUI_CROSS_AXIS_ALIGNMENT_STRETCH,
                 .spacing = 5.0f,
             },
-            PUI_CHILDREN(pui_marquee(a,
-                             pui_arena_printf(a,
-                                 "%s - builder list, nine-patch, toggles, pager, marquee, dither "
-                                 "- B opens the dialog",
-                                 d->number),
-                             NULL, (float)d->frame * 1.2f),
-                np, controls, pager, pui_expanded(a, 1, list))));
+            PUI_CHILDREN(pui_marquee(a, d->title, NULL, (float)d->frame * 1.2f), np, controls,
+                pager, pui_expanded(a, 1, list))));
 }
 
 static void after_layout(Demo* d, PuiWidget* root) {
@@ -80,4 +75,8 @@ static void after_layout(Demo* d, PuiWidget* root) {
 }
 
 const DemoPage page_builder
-    = { .input = input, .build = build, .after_layout = after_layout, .focus = &focus };
+    = { .name = "builder list, nine-patch, toggles, pager, marquee, dither - B opens the dialog",
+          .input = input,
+          .build = build,
+          .after_layout = after_layout,
+          .focus = &focus };
