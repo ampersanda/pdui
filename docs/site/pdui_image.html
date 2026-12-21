@@ -11,11 +11,9 @@
 }
 .page { box-sizing: border-box; margin: 0; color: var(--ink); background: var(--bg);
         font: 1rem/1.5 Allo, Helvetica, Arial, sans-serif; }
-.header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.75rem;
-          padding: 1rem 1.5rem; background: var(--yellow); color: var(--black); }
+.header { padding: 1rem 1.5rem; background: var(--yellow); color: var(--black); }
 .header__link { color: inherit; font-size: 1.75rem; font-weight: 800; line-height: 1.2;
                 letter-spacing: -0.03em; text-decoration: none; }
-.header__tagline { font-weight: 600; }
 .layout { display: flex; max-width: 75rem; margin: 0 auto; }
 .layout__main { flex: 1; min-width: 0; padding: 1.5rem 2rem; }
 .nav { box-sizing: border-box; position: sticky; top: 0; flex-shrink: 0;
@@ -71,7 +69,7 @@ function filterNav(q) {
   });
 }
 </script></head>
-<body class="page"><header class="header"><a class="header__link" href="index.html">pdui</a><span class="header__tagline">Playdate UI toolkit</span></header>
+<body class="page"><header class="header"><a class="header__link" href="index.html">pdui</a></header>
 <div class="layout"><nav class="nav"><input class="nav__filter" aria-label="Filter widgets" placeholder="Filter widgets..." oninput="filterNav(this.value)"><a class="nav__link" href="index.html">Overview</a>
 <a class="nav__link" href="pdui_align.html" data-name="pdui_align">pdui_align</a>
 <a class="nav__link" href="pdui_animated_box.html" data-name="pdui_animated_box">pdui_animated_box</a>
@@ -155,7 +153,7 @@ function filterNav(q) {
         pdui_transform(a, 0.0f, 3.0f, 3.0f,
             row_of(a,
                 PDUI_CHILDREN(pdui_image(a, icon), pdui_image(a, arrow), pdui_image(a, brick)))));
-}</pre><details class="helpers"><summary class="helpers__toggle">Shared helpers it uses</summary><pre class="code listing">static LCDBitmap* icon; // 16 x 16
+}</pre><details class="helpers"><summary class="helpers__toggle">Shared helpers</summary><pre class="code listing">static LCDBitmap* icon; // 16 x 16
 
 static LCDBitmap* arrow; // 16 x 16
 

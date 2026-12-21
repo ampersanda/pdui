@@ -262,11 +262,14 @@ static PduiWidget* s_wrap(PduiArena* a) {
 }
 
 static PduiWidget* s_align(PduiArena* a) {
-    PduiAlignment where = { pdui_wavef(t, 3.0f), pdui_wavef(t, 4.4f) };
     return pdui_padding_all(a, 16.0f,
         outline(a,
-            pdui_align(
-                a, where, filled(a, pdui_padding_all(a, 6.0f, pdui_text(a, "align", NULL))))));
+            pdui_stack(a, PDUI_ALIGNMENT_TOP_LEFT,
+                PDUI_CHILDREN(pdui_align(a, PDUI_ALIGNMENT_TOP_LEFT, chip(a, "top left")),
+                    pdui_align(a, PDUI_ALIGNMENT_TOP_RIGHT, chip(a, "top right")),
+                    pdui_align(a, PDUI_ALIGNMENT_CENTER, chip(a, "center")),
+                    pdui_align(a, PDUI_ALIGNMENT_BOTTOM_LEFT, chip(a, "bottom left")),
+                    pdui_align(a, PDUI_ALIGNMENT_BOTTOM_RIGHT, chip(a, "bottom right"))))));
 }
 
 static PduiWidget* s_center(PduiArena* a) {
@@ -333,7 +336,7 @@ static PduiWidget* s_overlay(PduiArena* a) {
         0xFF, 0xFF, 0xFF, 0xFF, 0xFF };
     PduiWidget* body = pdui_padding_all(a, 16.0f,
         pdui_paragraph(a,
-            "The page underneath. An overlay puts a dialog over it, with a scrim between, and only "
+            "The page underneath. An overlay puts a dialog on top, with a scrim between, and only "
             "the dialog takes focus and presses.",
             NULL));
     PduiWidget* dialog = pdui_decorated_box(a,
@@ -595,7 +598,7 @@ static PduiWidget* s_offset_box(PduiArena* a) {
     return pdui_center(a,
         pdui_stack(a, PDUI_ALIGNMENT_TOP_LEFT,
             PDUI_CHILDREN(swatch(a, 0.25f, 120.0f, 80.0f),
-                pdui_offset_box(a, 30.0f * cosf(t * 2.0943951f), 20.0f * sinf(t * 2.0943951f),
+                pdui_offset_box(a, 30.0f, 20.0f,
                     filled(a, pdui_sized_box(a, 120.0f, 80.0f, label(a, "offset")))))));
 }
 
@@ -891,7 +894,7 @@ static const struct {
     { "pdui_flexible", s_flexible, 0 },
     { "pdui_spacer", s_spacer, 0 },
     { "pdui_wrap", s_wrap, 5 },
-    { "pdui_align", s_align, 13.2f },
+    { "pdui_align", s_align, 0 },
     { "pdui_center", s_center, 0 },
     { "pdui_stack", s_stack, 0 },
     { "pdui_positioned", s_positioned, 0 },
@@ -922,7 +925,7 @@ static const struct {
     { "pdui_draw_mode", s_draw_mode, 0 },
     { "pdui_stencil", s_stencil, 0 },
     { "pdui_visibility", s_visibility, 3.2f },
-    { "pdui_offset_box", s_offset_box, 3 },
+    { "pdui_offset_box", s_offset_box, 0 },
     { "pdui_transform", s_transform, 6 },
     { "pdui_repaint_boundary", s_repaint_boundary, 6 },
     { "pdui_list_view", s_list_view, 6 },

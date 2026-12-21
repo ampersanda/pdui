@@ -2,7 +2,7 @@
 
 Playdate SDK 3.1.2 features that started out as gaps in pdui, what Flutter calls
 the same thing, and the pdui API that now covers them. Core Flutter names were checked against Flutter 3.44.8.
-*(package)* means it is not in Flutter itself, so a pub.dev package is the usual answer.
+*(package)* means not part of Flutter, so a pub.dev package is the usual answer.
 
 ## High value
 

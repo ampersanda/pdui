@@ -11,11 +11,9 @@
 }
 .page { box-sizing: border-box; margin: 0; color: var(--ink); background: var(--bg);
         font: 1rem/1.5 Allo, Helvetica, Arial, sans-serif; }
-.header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.75rem;
-          padding: 1rem 1.5rem; background: var(--yellow); color: var(--black); }
+.header { padding: 1rem 1.5rem; background: var(--yellow); color: var(--black); }
 .header__link { color: inherit; font-size: 1.75rem; font-weight: 800; line-height: 1.2;
                 letter-spacing: -0.03em; text-decoration: none; }
-.header__tagline { font-weight: 600; }
 .layout { display: flex; max-width: 75rem; margin: 0 auto; }
 .layout__main { flex: 1; min-width: 0; padding: 1.5rem 2rem; }
 .nav { box-sizing: border-box; position: sticky; top: 0; flex-shrink: 0;
@@ -71,7 +69,7 @@ function filterNav(q) {
   });
 }
 </script></head>
-<body class="page"><header class="header"><a class="header__link" href="index.html">pdui</a><span class="header__tagline">Playdate UI toolkit</span></header>
+<body class="page"><header class="header"><a class="header__link" href="index.html">pdui</a></header>
 <div class="layout"><nav class="nav"><input class="nav__filter" aria-label="Filter widgets" placeholder="Filter widgets..." oninput="filterNav(this.value)"><a class="nav__link" href="index.html">Overview</a>
 <a class="nav__link nav__link--current" aria-current="page" href="pdui_align.html" data-name="pdui_align">pdui_align</a>
 <a class="nav__link" href="pdui_animated_box.html" data-name="pdui_animated_box">pdui_animated_box</a>
@@ -150,19 +148,21 @@ function filterNav(q) {
 <a class="nav__link" href="pdui_visibility.html" data-name="pdui_visibility">pdui_visibility</a>
 <a class="nav__link" href="pdui_wifi.html" data-name="pdui_wifi">pdui_wifi</a>
 <a class="nav__link" href="pdui_wrap.html" data-name="pdui_wrap">pdui_wrap</a></nav>
-<main class="layout__main"><h1 class="title code">pdui_align</h1><p class="equivalent">Flutter: <b class="equivalent__name">Align</b></p><picture><source media="(prefers-reduced-motion: reduce)" srcset="img/pdui_align.png"><img class="shot shot--large" src="img/pdui_align.gif" alt="pdui_align on a Playdate" width="800" height="480" loading="lazy"></picture><pre class="code listing">PduiWidget* pdui_align(PduiArena* arena, PduiAlignment alignment, PduiWidget* child);</pre><p class="text">Fills the available space and positions its child inside. Shrinks to the child on an unbounded axis.</p><h2 class="subtitle">Sample</h2><pre class="code listing listing--sample">static PduiWidget* s_align(PduiArena* a) {
-    PduiAlignment where = { pdui_wavef(t, 3.0f), pdui_wavef(t, 4.4f) };
+<main class="layout__main"><h1 class="title code">pdui_align</h1><p class="equivalent">Flutter: <b class="equivalent__name">Align</b></p><span class="shot shot--missing">no capture</span><pre class="code listing">PduiWidget* pdui_align(PduiArena* arena, PduiAlignment alignment, PduiWidget* child);</pre><p class="text">Fills the available space and positions its child inside. Shrinks to the child on an unbounded axis.</p><h2 class="subtitle">Sample</h2><pre class="code listing listing--sample">static PduiWidget* s_align(PduiArena* a) {
     return pdui_padding_all(a, 16.0f,
         outline(a,
-            pdui_align(
-                a, where, filled(a, pdui_padding_all(a, 6.0f, pdui_text(a, &quot;align&quot;, NULL))))));
-}</pre><details class="helpers"><summary class="helpers__toggle">Shared helpers it uses</summary><pre class="code listing">static float t; // seconds since this entry was shown
-
-static PduiWidget* outline(PduiArena* a, PduiWidget* child) {
+            pdui_stack(a, PDUI_ALIGNMENT_TOP_LEFT,
+                PDUI_CHILDREN(pdui_align(a, PDUI_ALIGNMENT_TOP_LEFT, chip(a, &quot;top left&quot;)),
+                    pdui_align(a, PDUI_ALIGNMENT_TOP_RIGHT, chip(a, &quot;top right&quot;)),
+                    pdui_align(a, PDUI_ALIGNMENT_CENTER, chip(a, &quot;center&quot;)),
+                    pdui_align(a, PDUI_ALIGNMENT_BOTTOM_LEFT, chip(a, &quot;bottom left&quot;)),
+                    pdui_align(a, PDUI_ALIGNMENT_BOTTOM_RIGHT, chip(a, &quot;bottom right&quot;))))));
+}</pre><details class="helpers"><summary class="helpers__toggle">Shared helpers</summary><pre class="code listing">static PduiWidget* outline(PduiArena* a, PduiWidget* child) {
     return pdui_decorated_box(
         a, (PduiDecoration){ .border_width = 1.0f, .border_color = kColorBlack }, child);
 }
 
-static PduiWidget* filled(PduiArena* a, PduiWidget* child) {
-    return pdui_colored_box(a, kColorBlack, pdui_draw_mode(a, kDrawModeFillWhite, child));
+static PduiWidget* chip(PduiArena* a, const char* text) {
+    return outline(
+        a, pdui_padding(a, pdui_edge_insets_symmetric(6.0f, 2.0f), pdui_text(a, text, NULL)));
 }</pre></details></main></div><footer class="footer">Unofficial. Playdate is a registered trademark of Panic.</footer></body></html>

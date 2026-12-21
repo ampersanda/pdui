@@ -121,6 +121,7 @@ def main():
         time.sleep(1.0)
         if seconds == 0:
             (OUT / f"{name}.png").write_bytes(playdate.call("screenshot"))
+            (OUT / f"{name}.gif").unlink(missing_ok=True)  # was animated before
         else:
             with tempfile.TemporaryDirectory() as folder:
                 path = Path(folder) / f"{name}.png"

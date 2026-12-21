@@ -286,8 +286,8 @@ PduiWidget* pdui_column(
 PduiWidget* pdui_flex(
     PduiArena* arena, PduiAxis axis, PduiFlexStyle style, PduiWidget* const* children, int count);
 
-// [Expanded] Fills `flex` shares of the space left in a Row or Column. Where
-// the main axis is unbounded, it acts like its child.
+// [Expanded] Fills `flex` shares of the space left in a Row or Column. Acts
+// like its child where the main axis is unbounded.
 PduiWidget* pdui_expanded(PduiArena* arena, int flex, PduiWidget* child);
 
 // [Flexible] Like pdui_expanded, but the child may be smaller than its share.
@@ -314,7 +314,7 @@ PduiWidget* pdui_stack(
     PduiArena* arena, PduiAlignment alignment, PduiWidget* const* children, int count);
 
 // [Positioned] Pins a Stack child by its distance from the edges. Setting
-// both sides of an axis stretches it; PDUI_UNSET leaves a side free.
+// both sides of an axis stretches the child; PDUI_UNSET leaves a side free.
 PduiWidget* pdui_positioned(
     PduiArena* arena, float left, float top, float right, float bottom, PduiWidget* child);
 
@@ -331,8 +331,8 @@ PduiWidget* pdui_indexed_stack(
 PduiWidget* pdui_page_view(
     PduiArena* arena, float position, PduiWidget* const* children, int count);
 
-// [showDialog] Shows `dialog` over `body`, where it takes all focus and
-// presses. A NULL dialog shows only the body. Pass a dither pattern as the
+// [showDialog] Displays `dialog` over `body` and gives the dialog all focus
+// and presses. A NULL dialog shows only the body. Pass a dither pattern as the
 // scrim to keep the body visible underneath.
 PduiWidget* pdui_overlay(PduiArena* arena, PduiWidget* body, PduiWidget* dialog,
     PduiAlignment alignment, LCDColor scrim, int has_scrim);
@@ -365,11 +365,11 @@ PduiWidget* pdui_paragraph(PduiArena* arena, const char* text, LCDFont* font);
 PduiWidget* pdui_paragraph_styled(
     PduiArena* arena, const char* text, LCDFont* font, PduiTextStyle style);
 
-// [none] One line that scrolls sideways when it is too long. Increase `shift`
-// each frame to move it.
+// [none] One line that scrolls sideways when too long to fit. To move the text,
+// raise `shift` each frame.
 PduiWidget* pdui_marquee(PduiArena* arena, const char* text, LCDFont* font, float shift);
 
-// [DefaultTextStyle] Sets the font for text below it that has none.
+// [DefaultTextStyle] Sets the font for text further down the tree that has none.
 PduiWidget* pdui_default_text_style(PduiArena* arena, LCDFont* font, PduiWidget* child);
 
 // ---------------------------------------------------------------------------
@@ -401,11 +401,11 @@ PduiWidget* pdui_animated_image(PduiArena* arena, LCDBitmapTable* table, float t
 PduiWidget* pdui_tilemap(PduiArena* arena, LCDTileMap* map, float scroll_x, float scroll_y);
 
 // [video_player package] The frame of a .pdv video at `time` seconds. Decodes
-// while building, so leave it out when hidden. Returns NULL if decoding fails.
+// while building, so leave the video out when hidden. Returns NULL if decoding fails.
 PduiWidget* pdui_video(PduiArena* arena, LCDVideoPlayer* player, float time, int loop);
 
-// [video_player package] Advances and shows a video stream. Build it once per
-// frame. Returns NULL until data arrives.
+// [video_player package] Advances and shows a video stream. Create the widget
+// once per frame. Returns NULL until data arrives.
 PduiWidget* pdui_video_stream(PduiArena* arena, LCDStreamPlayer* stream);
 
 #define PDUI_QR_MAX_SIZE 57
@@ -440,8 +440,8 @@ typedef struct PduiCanvas PduiCanvas;
 typedef void (*PduiCanvasFn)(PduiCanvas* canvas, void* userdata);
 
 // [CustomPaint + Canvas] Draws like a p5.js sketch, from (0, 0) at its top
-// left. The pdui_canvas_* functions draw on it. Sizes like
-// pdui_custom_paint.
+// left. The pdui_canvas_* functions do the drawing. Sizes
+// like pdui_custom_paint.
 PduiWidget* pdui_canvas(PduiArena* arena, PduiCanvasFn fn, void* userdata);
 
 // [ClipRect] Clips its child to its bounds.
@@ -467,7 +467,7 @@ PduiWidget* pdui_visibility(PduiArena* arena, int visible, int maintain_size, Pd
 PduiWidget* pdui_offset_box(PduiArena* arena, float dx, float dy, PduiWidget* child);
 
 // [Transform.rotate / .scale] Rotates its child clockwise in degrees and
-// scales it, about its center. Not clipped. Allocates a bitmap the size of
+// scales the child, around the center. Not clipped. Allocates a bitmap the size of
 // the child every frame, except at (0, 1, 1).
 PduiWidget* pdui_transform(
     PduiArena* arena, float angle, float scale_x, float scale_y, PduiWidget* child);
@@ -739,12 +739,12 @@ PduiKeyboardEvent pdui_text_field_handle(
     PduiTextFieldState* state, PDButtons current, PDButtons pushed);
 
 // [TextField] A Button showing the text, or `placeholder` when empty. Pressing
-// it opens the keyboard.
+// the field opens the keyboard.
 PduiWidget* pdui_text_field(PduiArena* arena, PduiTextFieldState* state, const char* placeholder,
     int focused, LCDFont* font);
 
-// [none] The keyboard for a TextField. Returns NULL while closed, so it can
-// stay the last child of a Stack.
+// [none] The keyboard for a TextField. Returns NULL while closed, so the
+// keyboard can stay the last child of a Stack.
 PduiWidget* pdui_text_field_keyboard(
     PduiArena* arena, const PduiTextFieldState* state, LCDFont* font);
 
@@ -777,8 +777,8 @@ void pdui_set_menu_image(PduiWidget* root, int x_offset);
 // Looks `key` up in the game's .strings file. Returns `key` when missing.
 const char* pdui_tr(PduiArena* arena, const char* key);
 
-// [none] A "use the crank" bubble for the right edge of the screen. Show it
-// while isCrankDocked(). A NULL label shows only the crank. Takes its font from
+// [none] A "use the crank" bubble for the right edge of the screen. Display
+// the bubble while isCrankDocked(). A NULL label shows only the crank. Takes its font from
 // pdui_default_text_style.
 PduiWidget* pdui_crank_indicator(PduiArena* arena, const char* label, float time);
 

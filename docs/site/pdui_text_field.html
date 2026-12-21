@@ -11,11 +11,9 @@
 }
 .page { box-sizing: border-box; margin: 0; color: var(--ink); background: var(--bg);
         font: 1rem/1.5 Allo, Helvetica, Arial, sans-serif; }
-.header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.75rem;
-          padding: 1rem 1.5rem; background: var(--yellow); color: var(--black); }
+.header { padding: 1rem 1.5rem; background: var(--yellow); color: var(--black); }
 .header__link { color: inherit; font-size: 1.75rem; font-weight: 800; line-height: 1.2;
                 letter-spacing: -0.03em; text-decoration: none; }
-.header__tagline { font-weight: 600; }
 .layout { display: flex; max-width: 75rem; margin: 0 auto; }
 .layout__main { flex: 1; min-width: 0; padding: 1.5rem 2rem; }
 .nav { box-sizing: border-box; position: sticky; top: 0; flex-shrink: 0;
@@ -71,7 +69,7 @@ function filterNav(q) {
   });
 }
 </script></head>
-<body class="page"><header class="header"><a class="header__link" href="index.html">pdui</a><span class="header__tagline">Playdate UI toolkit</span></header>
+<body class="page"><header class="header"><a class="header__link" href="index.html">pdui</a></header>
 <div class="layout"><nav class="nav"><input class="nav__filter" aria-label="Filter widgets" placeholder="Filter widgets..." oninput="filterNav(this.value)"><a class="nav__link" href="index.html">Overview</a>
 <a class="nav__link" href="pdui_align.html" data-name="pdui_align">pdui_align</a>
 <a class="nav__link" href="pdui_animated_box.html" data-name="pdui_animated_box">pdui_animated_box</a>
@@ -151,7 +149,7 @@ function filterNav(q) {
 <a class="nav__link" href="pdui_wifi.html" data-name="pdui_wifi">pdui_wifi</a>
 <a class="nav__link" href="pdui_wrap.html" data-name="pdui_wrap">pdui_wrap</a></nav>
 <main class="layout__main"><h1 class="title code">pdui_text_field</h1><p class="equivalent">Flutter: <b class="equivalent__name">TextField</b></p><img class="shot shot--large" src="img/pdui_text_field.png" alt="pdui_text_field on a Playdate" width="800" height="480" loading="lazy"><pre class="code listing">PduiWidget* pdui_text_field(PduiArena* arena, PduiTextFieldState* state, const char* placeholder,
-    int focused, LCDFont* font);</pre><p class="text">A Button showing the text, or <code class="code">placeholder</code> when empty. Pressing it opens the keyboard.</p><h2 class="subtitle">Sample</h2><pre class="code listing listing--sample">static PduiWidget* s_text_field(PduiArena* a) {
+    int focused, LCDFont* font);</pre><p class="text">A Button showing the text, or <code class="code">placeholder</code> when empty. Pressing the field opens the keyboard.</p><h2 class="subtitle">Sample</h2><pre class="code listing listing--sample">static PduiWidget* s_text_field(PduiArena* a) {
     static PduiTextFieldState empty;
     return pdui_padding_all(a, 30.0f,
         pdui_column(a,
@@ -160,4 +158,4 @@ function filterNav(q) {
                 .spacing = 12.0f },
             PDUI_CHILDREN(pdui_text_field(a, &amp;field, &quot;your name&quot;, 1, NULL),
                 pdui_text_field(a, &amp;empty, &quot;placeholder&quot;, 0, NULL))));
-}</pre><details class="helpers"><summary class="helpers__toggle">Shared helpers it uses</summary><pre class="code listing">static PduiTextFieldState field; // see pdui_text_field_init</pre></details></main></div><footer class="footer">Unofficial. Playdate is a registered trademark of Panic.</footer></body></html>
+}</pre><details class="helpers"><summary class="helpers__toggle">Shared helpers</summary><pre class="code listing">static PduiTextFieldState field; // see pdui_text_field_init</pre></details></main></div><footer class="footer">Unofficial. Playdate is a registered trademark of Panic.</footer></body></html>

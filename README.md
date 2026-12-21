@@ -2,7 +2,7 @@
 
 Flutter-style declarative UI for the Playdate, in C.
 
-Describe the screen as a tree of widgets and rebuild it every frame. As in
+Describe the screen as a tree of widgets, and rebuild the tree every frame. As in
 Flutter, constraints go down, sizes come up, then the tree is painted.
 
 ```c
@@ -16,12 +16,12 @@ PduiWidget* root =
 pdui_render_frame(root, pd);
 ```
 
-## Use it in your game
+## Use pdui in your game
 
-1. Copy `src/pdui/` into your project. It only needs the Playdate C API and
-   libm.
+1. Copy `src/pdui/` into your project. The library only requires the Playdate
+   C API and libm.
 
-2. Add it to your build:
+2. Add the files to your build:
 
    ```cmake
    include_directories(src/pdui) # above your add_executable and add_library
@@ -138,7 +138,7 @@ and pdui names.
 | `pdui_positioned_fill` | Positioned.fill | Stretches a child over its whole Stack. |
 | `pdui_indexed_stack` | IndexedStack | Shows one child at a time. |
 | `pdui_page_view` | PageView | Pages that slide sideways. |
-| `pdui_overlay` | showDialog | Shows `dialog` over `body`, where it takes all focus and presses. |
+| `pdui_overlay` | showDialog | Displays `dialog` over `body` and gives the dialog all focus and presses. |
 
 ### Text
 
@@ -149,8 +149,8 @@ and pdui names.
 | `pdui_text_ellipsis` | Text(overflow: ellipsis) | One line of text, cut with "..." when too long. |
 | `pdui_paragraph` | Text(softWrap: true) | Text wrapped to the available width. |
 | `pdui_paragraph_styled` | Text(textAlign:) | Wrapped text with alignment, letter and line spacing. |
-| `pdui_marquee` | – | One line that scrolls sideways when it is too long. |
-| `pdui_default_text_style` | DefaultTextStyle | Sets the font for text below it that has none. |
+| `pdui_marquee` | – | One line that scrolls sideways when too long to fit. |
+| `pdui_default_text_style` | DefaultTextStyle | Sets the font for text further down the tree that has none. |
 
 ### Images
 
@@ -178,7 +178,7 @@ and pdui names.
 | `pdui_stencil` | ShaderMask | Shows its child only where `stencil` is white. |
 | `pdui_visibility` | Visibility | Hides its child. |
 | `pdui_offset_box` | Transform.translate | Draws its child `dx`, `dy` px away. |
-| `pdui_transform` | Transform.rotate / .scale | Rotates its child clockwise in degrees and scales it, about its center. |
+| `pdui_transform` | Transform.rotate / .scale | Rotates its child clockwise in degrees and scales the child, around the center. |
 | `pdui_repaint_boundary` | RepaintBoundary | Paints its child once into `cache`, then reuses the bitmap. |
 
 ### Scrolling
@@ -231,7 +231,7 @@ and pdui names.
 - `example/`: the demo, with one file per page.
 - `scripts/test.sh`: tests that run on your computer.
 - `scripts/lint.sh`: clang-format and clang-tidy.
-- `docs/generate.py`: builds the widget site. Run it after changing a comment in `pdui.h`.
+- `docs/generate.py`: builds the widget site. Run after changing a comment in `pdui.h`.
 - `docs/capture.py`: takes the site's pictures on a connected Playdate. A new
   widget needs an entry in `example/catalog.c`, which is also the code sample on
   its page, then `docs/capture.py pdui_<name>`.

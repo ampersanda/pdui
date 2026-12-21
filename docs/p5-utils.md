@@ -13,7 +13,7 @@ static void face(PduiCanvas* c, void* userdata) {
     pdui_canvas_circle(c, 16, -10, 10);
 }
 
-pdui_canvas(arena, face, &angle); // a widget: put it anywhere in the tree
+pdui_canvas(arena, face, &angle); // a widget, for anywhere in the tree
 ```
 
 ## Drawing

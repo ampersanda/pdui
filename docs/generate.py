@@ -24,11 +24,9 @@ CSS = """
 }
 .page { box-sizing: border-box; margin: 0; color: var(--ink); background: var(--bg);
         font: 1rem/1.5 Allo, Helvetica, Arial, sans-serif; }
-.header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.75rem;
-          padding: 1rem 1.5rem; background: var(--yellow); color: var(--black); }
+.header { padding: 1rem 1.5rem; background: var(--yellow); color: var(--black); }
 .header__link { color: inherit; font-size: 1.75rem; font-weight: 800; line-height: 1.2;
                 letter-spacing: -0.03em; text-decoration: none; }
-.header__tagline { font-weight: 600; }
 .layout { display: flex; max-width: 75rem; margin: 0 auto; }
 .layout__main { flex: 1; min-width: 0; padding: 1.5rem 2rem; }
 .nav { box-sizing: border-box; position: sticky; top: 0; flex-shrink: 0;
@@ -153,7 +151,7 @@ def sample_html(sample, helpers):
     body = ('<h2 class="subtitle">Sample</h2>'
             f'<pre class="code listing listing--sample">{html.escape(sample)}</pre>')
     if helpers:
-        body += ('<details class="helpers"><summary class="helpers__toggle">Shared helpers it uses'
+        body += ('<details class="helpers"><summary class="helpers__toggle">Shared helpers'
                  f'</summary><pre class="code listing">{html.escape(helpers)}</pre></details>')
     return body
 
@@ -199,7 +197,7 @@ def page(title, nav_html, body):
     return f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{html.escape(title)} - pdui</title><style>{CSS}</style><script>{JS}</script></head>
-<body class="page"><header class="header"><a class="header__link" href="index.html">pdui</a><span class="header__tagline">Playdate UI toolkit</span></header>
+<body class="page"><header class="header"><a class="header__link" href="index.html">pdui</a></header>
 <div class="layout"><nav class="nav"><input class="nav__filter" aria-label="Filter widgets" placeholder="Filter widgets..." oninput="filterNav(this.value)">{nav_html}</nav>
 <main class="layout__main">{body}</main></div><footer class="footer">Unofficial. Playdate is a registered trademark of Panic.</footer></body></html>"""
 
@@ -224,8 +222,8 @@ def main():
         return "\n".join(links)
 
     body = ('<h1 class="title">pdui widgets</h1>'
-            '<p class="text">Flutter-style widgets in C for the Playdate. '
-            'Every picture was taken on a real console.</p>')
+            '<p class="text">Widgets in C for the Playdate, with the names of their Flutter equivalents. '
+            'The pictures were taken on a Playdate.</p>')
     for title, group in sections:
         cards = "".join(
             f'<a class="card" href="{w["name"]}.html">{shot(w["name"])}'
