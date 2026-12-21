@@ -169,7 +169,7 @@ def main():
 
     body = ('<h1 class="title">pdui widgets</h1>'
             '<p class="text">Flutter-style widgets in C for the Playdate. '
-            'Every picture was captured on a real console.</p>')
+            'Every picture was taken on a real console.</p>')
     for title, group in sections:
         cards = "".join(
             f'<a class="card" href="{w["name"]}.html">{shot(w["name"])}'

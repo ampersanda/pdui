@@ -227,7 +227,12 @@ and pdui names.
 - `example/`: the demo, with one file per page.
 - `scripts/test.sh`: tests that run on your computer.
 - `scripts/lint.sh`: clang-format and clang-tidy.
-- `docs/generate.py`: run it after changing a comment in `pdui.h`.
+- `docs/generate.py`: builds the widget site. Run it after changing a comment in `pdui.h`.
+- `docs/capture.py`: takes the site's pictures on a connected Playdate. A new
+  widget needs an entry in `example/catalog.c`, then `docs/capture.py pdui_<name>`.
+- `docs/wrangler.jsonc`: `npx wrangler@4 deploy -c docs/wrangler.jsonc` publishes
+  the site to pdui.ampersanda.dev.
+- `docs/p5-utils.md`: a proposal for p5.js-style helpers.
 
 To build the demo, install the [Playdate SDK](https://play.date/dev/) and set
 `PLAYDATE_SDK_PATH`:

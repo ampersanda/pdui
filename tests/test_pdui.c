@@ -88,6 +88,7 @@ static void fake_draw_bitmap(LCDBitmap* b, int x, int y, LCDBitmapFlip f) {
 }
 #define PATCH 16 // px per side
 static int misaligned; // nine-patch pieces whose unscaled edge is off the box's edge
+// NOLINTNEXTLINE(readability-non-const-parameter): the SDK sets the signature
 static void fake_bitmap_data(LCDBitmap* b, int* w, int* h, int* row, uint8_t** m, uint8_t** d) {
     (void)b, (void)row, (void)m, (void)d;
     *w = *h = PATCH;

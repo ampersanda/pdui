@@ -1,0 +1,6 @@
+{
+  "name": "pdui",
+  "compatibility_date": "2026-09-01",
+  "routes": [{ "pattern": "pdui.ampersanda.dev", "custom_domain": true }],
+  "assets": { "directory": "./site" }
+}
