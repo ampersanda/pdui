@@ -28,8 +28,10 @@
 .nav__link:hover { background: var(--panel); }
 .nav__link--current, .nav__link--current:hover { background: var(--yellow);
                                                  color: var(--black); font-weight: 700; }
-.nav__heading { margin: 1rem 0 0.25rem; padding: 0 0.875rem; font-size: 0.875rem;
-                font-weight: 800; }
+.nav__group { margin-top: 1rem; }
+.nav__heading { margin-bottom: 0.25rem; padding: 0.25rem 0.875rem; border-radius: 1rem;
+                font-size: 0.875rem; font-weight: 800; cursor: pointer; }
+.nav__heading:hover { background: var(--panel); }
 .nav__link--hidden { display: none; }
 .title { margin: 0 0 0.25rem; font-size: 2.25rem; font-weight: 800; line-height: 1.2;
          letter-spacing: -0.02em; overflow-wrap: anywhere; }
@@ -73,12 +75,24 @@ function filterNav(q) {
   document.querySelectorAll('.nav__link[data-name]').forEach(function (a) {
     a.classList.toggle('nav__link--hidden', !a.dataset.name.includes(q));
   });
+  q ? navGroups(function (g) { g.open = true; }) : restoreNav();
+}
+function navGroups(fn) { document.querySelectorAll('.nav__group').forEach(fn); }
+// Closed groups stay closed on the next page. Storage can be off in the browser.
+function restoreNav() {
+  navGroups(function (g) {
+    try { g.open = localStorage.getItem('nav-' + g.dataset.group) !== 'closed'; } catch (e) {}
+  });
+}
+function saveNav(heading) {
+  var g = heading.parentElement; // still in the state before the click
+  try { localStorage.setItem('nav-' + g.dataset.group, g.open ? 'closed' : 'open'); } catch (e) {}
 }
 </script></head>
 <body class="page"><header class="header"><a class="header__link" href="index.html">pdui</a> <span class="header__version">v0.1.0</span></header>
 <div class="layout"><nav class="nav"><input class="nav__filter" aria-label="Filter" placeholder="Filter..." oninput="filterNav(this.value)"><a class="nav__link" href="index.html">Overview</a>
 <a class="nav__link" href="index.html#sound">Sound</a>
-<p class="nav__heading">Widgets</p>
+<details class="nav__group" data-group="Widgets" open><summary class="nav__heading" onclick="saveNav(this)">Widgets</summary>
 <a class="nav__link" href="pdui_align.html" data-name="pdui_align">pdui_align</a>
 <a class="nav__link" href="pdui_animated_box.html" data-name="pdui_animated_box">pdui_animated_box</a>
 <a class="nav__link" href="pdui_animated_image.html" data-name="pdui_animated_image">pdui_animated_image</a>
@@ -160,13 +174,15 @@ function filterNav(q) {
 <a class="nav__link" href="pdui_visibility.html" data-name="pdui_visibility">pdui_visibility</a>
 <a class="nav__link" href="pdui_wifi.html" data-name="pdui_wifi">pdui_wifi</a>
 <a class="nav__link" href="pdui_wrap.html" data-name="pdui_wrap">pdui_wrap</a>
-<p class="nav__heading">Sound</p>
+</details>
+<details class="nav__group" data-group="Sound" open><summary class="nav__heading" onclick="saveNav(this)">Sound</summary>
 <a class="nav__link" href="pdui_chord_notes.html" data-name="pdui_chord_notes">pdui_chord_notes</a>
 <a class="nav__link" href="pdui_instrument.html" data-name="pdui_instrument">pdui_instrument</a>
 <a class="nav__link" href="pdui_metronome_next.html" data-name="pdui_metronome_next">pdui_metronome_next</a>
 <a class="nav__link" href="pdui_note.html" data-name="pdui_note">pdui_note</a>
 <a class="nav__link" href="pdui_play_chord.html" data-name="pdui_play_chord">pdui_play_chord</a>
-<a class="nav__link" href="pdui_scale_note.html" data-name="pdui_scale_note">pdui_scale_note</a></nav>
+<a class="nav__link" href="pdui_scale_note.html" data-name="pdui_scale_note">pdui_scale_note</a>
+</details><script>restoreNav()</script></nav>
 <main class="layout__main"><h1 class="title code">pdui_text</h1><p class="equivalent">Flutter: <b class="equivalent__name">Text</b></p><img class="shot shot--large" src="img/pdui_text.png" alt="pdui_text on a Playdate" width="800" height="480" loading="lazy"><pre class="code listing">PduiWidget* pdui_text(PduiArena* arena, const char* text, LCDFont* font);</pre><p class="text">One line of text.</p><h2 class="subtitle">Sample</h2><pre class="code listing listing--sample">static PduiWidget* s_text(PduiArena* a) {
     return pdui_center(a, pdui_text(a, &quot;Hello, Playdate!&quot;, NULL));
 }</pre></main></div><footer class="footer">Unofficial. Playdate is a registered trademark of Panic.</footer></body></html>

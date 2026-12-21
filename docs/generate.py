@@ -41,8 +41,10 @@ CSS = """
 .nav__link:hover { background: var(--panel); }
 .nav__link--current, .nav__link--current:hover { background: var(--yellow);
                                                  color: var(--black); font-weight: 700; }
-.nav__heading { margin: 1rem 0 0.25rem; padding: 0 0.875rem; font-size: 0.875rem;
-                font-weight: 800; }
+.nav__group { margin-top: 1rem; }
+.nav__heading { margin-bottom: 0.25rem; padding: 0.25rem 0.875rem; border-radius: 1rem;
+                font-size: 0.875rem; font-weight: 800; cursor: pointer; }
+.nav__heading:hover { background: var(--panel); }
 .nav__link--hidden { display: none; }
 .title { margin: 0 0 0.25rem; font-size: 2.25rem; font-weight: 800; line-height: 1.2;
          letter-spacing: -0.02em; overflow-wrap: anywhere; }
@@ -88,6 +90,18 @@ function filterNav(q) {
   document.querySelectorAll('.nav__link[data-name]').forEach(function (a) {
     a.classList.toggle('nav__link--hidden', !a.dataset.name.includes(q));
   });
+  q ? navGroups(function (g) { g.open = true; }) : restoreNav();
+}
+function navGroups(fn) { document.querySelectorAll('.nav__group').forEach(fn); }
+// Closed groups stay closed on the next page. Storage can be off in the browser.
+function restoreNav() {
+  navGroups(function (g) {
+    try { g.open = localStorage.getItem('nav-' + g.dataset.group) !== 'closed'; } catch (e) {}
+  });
+}
+function saveNav(heading) {
+  var g = heading.parentElement; // still in the state before the click
+  try { localStorage.setItem('nav-' + g.dataset.group, g.open ? 'closed' : 'open'); } catch (e) {}
 }
 """
 
@@ -248,7 +262,7 @@ def page(title, nav_html, body):
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{html.escape(title)} - pdui</title><style>{CSS}</style><script>{JS}</script></head>
 <body class="page"><header class="header"><a class="header__link" href="index.html">pdui</a> <span class="header__version">v{VERSION}</span></header>
-<div class="layout"><nav class="nav"><input class="nav__filter" aria-label="Filter" placeholder="Filter..." oninput="filterNav(this.value)">{nav_html}</nav>
+<div class="layout"><nav class="nav"><input class="nav__filter" aria-label="Filter" placeholder="Filter..." oninput="filterNav(this.value)">{nav_html}<script>restoreNav()</script></nav>
 <main class="layout__main">{body}</main></div><footer class="footer">Unofficial. Playdate is a registered trademark of Panic.</footer></body></html>"""
 
 
@@ -282,10 +296,12 @@ def main():
         links = ['<a class="nav__link" href="index.html">Overview</a>',
                  '<a class="nav__link" href="index.html#sound">Sound</a>']
         for heading, group in (("Widgets", widgets), ("Sound", sounds)):
-            links.append(f'<p class="nav__heading">{heading}</p>')
+            links.append(f'<details class="nav__group" data-group="{heading}" open>'
+                         f'<summary class="nav__heading" onclick="saveNav(this)">{heading}</summary>')
             for name in sorted(entry["name"] for entry in group):
                 mark = ' nav__link--current" aria-current="page' if name == current else ""
                 links.append(f'<a class="nav__link{mark}" href="{name}.html" data-name="{name}">{name}</a>')
+            links.append("</details>")
 
         return "\n".join(links)
 
