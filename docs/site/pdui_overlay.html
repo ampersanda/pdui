@@ -149,9 +149,17 @@ function filterNav(q) {
 <a class="nav__link" href="pdui_wifi.html" data-name="pdui_wifi">pdui_wifi</a>
 <a class="nav__link" href="pdui_wrap.html" data-name="pdui_wrap">pdui_wrap</a></nav>
 <main class="layout__main"><h1 class="title code">pdui_overlay</h1><p class="equivalent">Flutter: <b class="equivalent__name">showDialog</b></p><img class="shot shot--large" src="img/pdui_overlay.png" alt="pdui_overlay on a Playdate" width="800" height="480" loading="lazy"><pre class="code listing">PduiWidget* pdui_overlay(PduiArena* arena, PduiWidget* body, PduiWidget* dialog,
-    PduiAlignment alignment, LCDColor scrim, int has_scrim);</pre><p class="text">Displays <code class="code">dialog</code> over <code class="code">body</code> and gives the dialog all focus and presses. A NULL dialog shows only the body. Pass a dither pattern as the scrim to keep the body visible underneath.</p><h2 class="subtitle">Sample</h2><pre class="code listing listing--sample">static PduiWidget* s_overlay(PduiArena* a) {
-    static LCDPattern scrim = { 0xAA, 0x55, 0xAA, 0x55, 0xAA, 0x55, 0xAA, 0x55, 0xFF, 0xFF, 0xFF,
-        0xFF, 0xFF, 0xFF, 0xFF, 0xFF };
+    PduiAlignment alignment, LCDColor scrim, int has_scrim);</pre><p class="text">Displays <code class="code">dialog</code> over <code class="code">body</code> and gives the dialog all focus and presses. A NULL dialog shows only the body. A pattern with gaps in its mask, as the scrim, keeps the body visible underneath.</p><h2 class="subtitle">Sample</h2><pre class="code listing listing--sample">static PduiWidget* s_overlay(PduiArena* a) {
+    static LCDPattern scrim = {
+        [8] = 0x88,
+        0x22,
+        0x88,
+        0x22,
+        0x88,
+        0x22,
+        0x88,
+        0x22, // the mask: a quarter black, the rest clear
+    };
     PduiWidget* body = pdui_padding_all(a, 16.0f,
         pdui_paragraph(a,
             &quot;The page underneath. An overlay puts a dialog on top, with a scrim between, and only &quot;

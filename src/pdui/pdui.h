@@ -332,8 +332,8 @@ PduiWidget* pdui_page_view(
     PduiArena* arena, float position, PduiWidget* const* children, int count);
 
 // [showDialog] Displays `dialog` over `body` and gives the dialog all focus
-// and presses. A NULL dialog shows only the body. Pass a dither pattern as the
-// scrim to keep the body visible underneath.
+// and presses. A NULL dialog shows only the body. A pattern with gaps
+// in its mask, as the scrim, keeps the body visible underneath.
 PduiWidget* pdui_overlay(PduiArena* arena, PduiWidget* body, PduiWidget* dialog,
     PduiAlignment alignment, LCDColor scrim, int has_scrim);
 

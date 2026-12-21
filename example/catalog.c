@@ -332,8 +332,16 @@ static PduiWidget* s_page_view(PduiArena* a) {
 }
 
 static PduiWidget* s_overlay(PduiArena* a) {
-    static LCDPattern scrim = { 0xAA, 0x55, 0xAA, 0x55, 0xAA, 0x55, 0xAA, 0x55, 0xFF, 0xFF, 0xFF,
-        0xFF, 0xFF, 0xFF, 0xFF, 0xFF };
+    static LCDPattern scrim = {
+        [8] = 0x88,
+        0x22,
+        0x88,
+        0x22,
+        0x88,
+        0x22,
+        0x88,
+        0x22, // the mask: a quarter black, the rest clear
+    };
     PduiWidget* body = pdui_padding_all(a, 16.0f,
         pdui_paragraph(a,
             "The page underneath. An overlay puts a dialog on top, with a scrim between, and only "

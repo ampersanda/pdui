@@ -148,7 +148,7 @@ function filterNav(q) {
 <a class="nav__link" href="pdui_visibility.html" data-name="pdui_visibility">pdui_visibility</a>
 <a class="nav__link" href="pdui_wifi.html" data-name="pdui_wifi">pdui_wifi</a>
 <a class="nav__link" href="pdui_wrap.html" data-name="pdui_wrap">pdui_wrap</a></nav>
-<main class="layout__main"><h1 class="title code">pdui_offset_box</h1><p class="equivalent">Flutter: <b class="equivalent__name">Transform.translate</b></p><span class="shot shot--missing">no capture</span><pre class="code listing">PduiWidget* pdui_offset_box(PduiArena* arena, float dx, float dy, PduiWidget* child);</pre><p class="text">Draws its child <code class="code">dx</code>, <code class="code">dy</code> px away. Not clipped.</p><h2 class="subtitle">Sample</h2><pre class="code listing listing--sample">static PduiWidget* s_offset_box(PduiArena* a) {
+<main class="layout__main"><h1 class="title code">pdui_offset_box</h1><p class="equivalent">Flutter: <b class="equivalent__name">Transform.translate</b></p><img class="shot shot--large" src="img/pdui_offset_box.png" alt="pdui_offset_box on a Playdate" width="800" height="480" loading="lazy"><pre class="code listing">PduiWidget* pdui_offset_box(PduiArena* arena, float dx, float dy, PduiWidget* child);</pre><p class="text">Draws its child <code class="code">dx</code>, <code class="code">dy</code> px away. Not clipped.</p><h2 class="subtitle">Sample</h2><pre class="code listing listing--sample">static PduiWidget* s_offset_box(PduiArena* a) {
     return pdui_center(a,
         pdui_stack(a, PDUI_ALIGNMENT_TOP_LEFT,
             PDUI_CHILDREN(swatch(a, 0.25f, 120.0f, 80.0f),

@@ -126,23 +126,14 @@ static int update(void* userdata) {
     pdui_arena_reset(&d->arena);
     d->title = titles[page];
     static LCDPattern scrim = {
-        // a checkerboard, then its mask
-        0xAA,
-        0x55,
-        0xAA,
-        0x55,
-        0xAA,
-        0x55,
-        0xAA,
-        0x55,
-        0xFF,
-        0xFF,
-        0xFF,
-        0xFF,
-        0xFF,
-        0xFF,
-        0xFF,
-        0xFF,
+        [8] = 0x88,
+        0x22,
+        0x88,
+        0x22,
+        0x88,
+        0x22,
+        0x88,
+        0x22, // the mask: a quarter black, the rest clear
     };
     const DemoPage* shown = pages[page];
     PduiWidget* body = pdui_padding_all(&d->arena, 8.0f, shown->build(d));
