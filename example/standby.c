@@ -1,5 +1,5 @@
 // A standby screen: the logo bounces around like the one on a DVD player, and
-// changes style at every wall. Any button or the crank wakes the demo.
+// changes style at each wall. Any button or the crank wakes the demo.
 
 #include "demo.h"
 

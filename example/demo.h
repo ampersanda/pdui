@@ -12,7 +12,7 @@
 
 typedef struct {
     PlaydateAPI* pd;
-    PduiArena arena; // reset every frame
+    PduiArena arena; // reset each frame
     LCDFont* font;
     LCDBitmap* icon;
     LCDBitmap* panel; // nine-patch source, 5 px slices
@@ -28,12 +28,12 @@ typedef struct {
     float crank; // degrees since the last frame
 } Demo;
 
-// Every hook but `build` may be NULL.
+// All hooks but `build` may be NULL.
 typedef struct {
     const char* name; // shown in the title
     void (*init)(Demo* d);
     void (*input)(Demo* d); // only while the page is showing without a dialog
-    PduiWidget* (*build)(Demo* d); // every frame while showing
+    PduiWidget* (*build)(Demo* d); // each frame while showing
     void (*after_layout)(Demo* d, PduiWidget* root); // likewise
     const int* focus; // for pdui_focus_apply, when the page uses it
 } DemoPage;

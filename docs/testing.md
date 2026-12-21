@@ -79,7 +79,7 @@ sees `pdui_press` in the next frame.
 
 ## The fake Playdate
 
-`pdui_fake` stands in for the device, and starts from scratch in every test. Pass
+`pdui_fake` stands in for the device, and starts from scratch in each test. Pass
 `&pdui_fake.api` to code that needs a `PlaydateAPI*`. Set the fields to change
 what the device reports, such as `pdui_fake.battery = 5.0f`.
 
@@ -99,7 +99,7 @@ PDUI_TEST(the_title_is_translated) {
 
 ## Limits
 
-- Every character is 8 x 10 px. Test positions relative to each other, and check
+- Each character is 8 x 10 px. Test positions relative to each other, and check
   the real font on a Playdate.
 - The tests do not compare pictures, because drawing goes nowhere.
 - Time moves 20 ms per frame. The date is always 1 January 2000.

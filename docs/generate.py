@@ -310,7 +310,7 @@ def main():
             'The pictures were taken on a Playdate. There are also <a class="text__link" href="#sound">'
             'sound functions</a>.</p>'
             '<p class="text">The <code class="code">arena</code> argument goes where Flutter has '
-            '<code class="code">context</code>: pass the same one to every widget. The arena is the memory '
+            '<code class="code">context</code>: pass the same one to each widget. The arena is the memory '
             'for the widgets, not a place in the tree.</p>')
     for title, group in sections:
         cards = "".join(

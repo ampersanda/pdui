@@ -66,7 +66,7 @@ void pdui_canvas_no_stroke(PduiCanvas* c) {
     c->state.has_stroke = 0;
 }
 
-// Pushes past the end of the stack still count, so every pop matches its push.
+// Pushes past the end of the stack still count, so each pop matches its push.
 void pdui_canvas_push(PduiCanvas* c) {
     if (c->depth < PDUI_CANVAS_STACK)
         c->saved[c->depth] = c->state;

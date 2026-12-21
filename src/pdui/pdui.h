@@ -1,11 +1,11 @@
 // pdui: Flutter-style declarative UI in C for the Playdate.
 //
-// Describe the screen as a widget tree, rebuilt every frame from an arena
+// Describe the screen as a widget tree, rebuilt each frame from an arena
 // that is reset in O(1). Layout passes constraints down and sizes up, then
 // one paint pass draws the tree.
 //
 // Contracts shared by everything below:
-//   - `arena` goes where Flutter has `context`: pass the same one to every
+//   - `arena` goes where Flutter has `context`: pass the same one to each
 //     constructor. The arena is the memory for the widgets, not a place in
 //     the tree.
 //   - Constructors return NULL when the arena is full, and accept NULL
@@ -122,7 +122,7 @@ typedef struct {
 // `buffer` is yours, typically a static array.
 void pdui_arena_init(PduiArena* arena, void* buffer, size_t capacity);
 
-// Frees everything at once. Call at the top of every frame.
+// Frees everything at once. Call at the top of each frame.
 void pdui_arena_reset(PduiArena* arena);
 
 // Returns 8-byte-aligned memory, or NULL when the arena is full.
@@ -207,7 +207,7 @@ typedef struct {
 PduiWidget* pdui_animated_box(PduiArena* arena, PduiAnimatedBoxState* state, float width,
     float height, float dt, PduiWidget* child);
 
-// Runs during layout, every frame.
+// Runs during layout, each frame.
 typedef PduiWidget* (*PduiLayoutBuilderFn)(
     PduiArena* arena, PduiConstraints constraints, void* userdata);
 
@@ -422,7 +422,7 @@ typedef struct {
 } PduiQrCode;
 
 // Encodes up to PDUI_QR_MAX_TEXT bytes. Returns 0 when the text is longer. Too
-// slow to run every frame.
+// slow to run each frame.
 int pdui_qr_encode(PduiQrCode* qr, const char* text);
 
 // [qr_flutter package] The largest square QR code that fits, with the white
@@ -461,7 +461,7 @@ PduiWidget* pdui_draw_mode(PduiArena* arena, LCDBitmapDrawMode mode, PduiWidget*
 
 // [ShaderMask] Shows its child only where `stencil` is white. With `tile` the
 // stencil repeats, and its width must be a multiple of 32. Allocates a bitmap
-// the size of the child every frame.
+// the size of the child each frame.
 PduiWidget* pdui_stencil(PduiArena* arena, LCDBitmap* stencil, int tile, PduiWidget* child);
 
 // [Visibility] Hides its child. With `maintain_size` the child keeps its
@@ -473,7 +473,7 @@ PduiWidget* pdui_offset_box(PduiArena* arena, float dx, float dy, PduiWidget* ch
 
 // [Transform.rotate / .scale] Rotates its child clockwise in degrees and
 // scales the child, around the center. Not clipped. Allocates a bitmap the size of
-// the child every frame, except at (0, 1, 1).
+// the child each frame, except at (0, 1, 1).
 PduiWidget* pdui_transform(
     PduiArena* arena, float angle, float scale_x, float scale_y, PduiWidget* child);
 
@@ -496,7 +496,7 @@ void pdui_repaint_cache_free(PduiRepaintCache* cache, PlaydateAPI* pd);
 // ---------------------------------------------------------------------------
 // Scrolling
 //
-// Every scrollable takes the offset in px that you keep between frames. After
+// Each scrollable takes the offset in px that you keep between frames. After
 // pdui_render_frame, clamp it to its *_max_scroll, or use *_reveal_offset for
 // the smallest change that shows an item:
 //
@@ -535,7 +535,7 @@ PduiWidget* pdui_list_view(PduiArena* arena, PduiListViewStyle style, float offs
 float pdui_list_view_max_scroll(const PduiWidget* list_view);
 float pdui_list_view_reveal_offset(const PduiWidget* list_view, int index);
 
-// [ListView.builder] A scrolling list that only builds visible items. Every
+// [ListView.builder] A scrolling list that only builds visible items. Each
 // item is `item_extent` px long.
 PduiWidget* pdui_list_view_builder(PduiArena* arena, PduiListViewStyle style, float item_extent,
     int item_count, float offset, PduiItemBuilder builder, void* userdata);
@@ -691,7 +691,7 @@ typedef struct {
     float degrees;
 } PduiCrankTicks;
 
-// Turns crank motion into signed steps. Call it every frame with
+// Turns crank motion into signed steps. Call it each frame with
 // getCrankChange().
 int pdui_crank_ticks(PduiCrankTicks* state, float crank_change, int ticks_per_revolution);
 
@@ -737,7 +737,7 @@ typedef struct {
 
 void pdui_text_field_init(PduiTextFieldState* state, char* buffer, size_t capacity);
 
-// Call every frame before building the tree. While `editing`, and on the
+// Call each frame before building the tree. While `editing`, and on the
 // frame this returns SUBMIT, ignore the buttons yourself: the A that closes
 // the keyboard would reopen it.
 PduiKeyboardEvent pdui_text_field_handle(
@@ -804,7 +804,7 @@ PduiWidget* pdui_leaderboard(
 // ---------------------------------------------------------------------------
 // Async
 //
-// Data that arrives later. The tree is rebuilt every frame, so a new value
+// Data that arrives later. The tree is rebuilt each frame, so a new value
 // shows without any call to rebuild. docs/async.md has examples.
 // ---------------------------------------------------------------------------
 
@@ -843,7 +843,7 @@ typedef enum {
 
 // [permission_handler package] Asks the player for access to a server over
 // HTTPS, and keeps `permission` up to date. A parent domain covers all of its
-// subdomains, and NULL covers every server. The Playdate shows `purpose` in the
+// subdomains, and NULL covers all servers. The Playdate shows `purpose` in the
 // question and remembers the answer. `permission` must live until then.
 void pdui_request_network(PduiPermission* permission, const char* server, const char* purpose);
 
@@ -868,7 +868,7 @@ typedef struct {
 } PduiFetch;
 
 // [http package] Gets https://server/path into `fetch->snapshot`, asking for
-// permission first when needed. Call once, not every frame. Calling again
+// permission first when needed. Call once, not each frame. Calling again
 // starts over, and the old data stays until the new data arrives. Up to four
 // can load at once. `fetch`, `server` and `path` must live until the end.
 void pdui_fetch(PduiFetch* fetch, const char* server, const char* path);
@@ -1052,7 +1052,7 @@ typedef struct {
     int running;
 } PduiMetronome;
 
-// Hands out the beats of a metronome. Call in a loop every frame. Returns 1 for
+// Hands out the beats of a metronome. Call in a loop each frame. Returns 1 for
 // each beat that is due soon, with the time to play the beat in `when`:
 //   uint32_t when;
 //   while (pdui_metronome_next(&metronome, &when))

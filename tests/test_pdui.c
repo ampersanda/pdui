@@ -1,4 +1,4 @@
-// Tests pdui on the fake Playdate of pdui_test, where every character is
+// Tests pdui on the fake Playdate of pdui_test, where each character is
 // 8 x 10 px. Run: scripts/test.sh [part of a test's name]
 
 #include "pdui_test.h"

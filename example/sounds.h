@@ -4,6 +4,6 @@
 #include "pd_api.h"
 
 void sounds_init(PlaydateAPI* api);
-void sounds_update(void); // every frame
+void sounds_update(void); // each frame
 
 #endif

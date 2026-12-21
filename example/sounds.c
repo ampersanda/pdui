@@ -11,7 +11,7 @@
 static PlaydateAPI* pd; // from eventHandler
 static PDSynthInstrument* piano; // see pdui_instrument
 
-typedef void (*Sample)(void); // called every frame
+typedef void (*Sample)(void); // called each frame
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -87,7 +87,7 @@ static void s_play_chord(void) {
     }
 }
 
-static void s_metronome_next(void) { // a click on every beat, higher on the first of four
+static void s_metronome_next(void) { // a click on each beat, higher on the first of four
     static PduiMetronome metronome = { .bpm = 120.0f };
     static int beat;
     uint32_t when;

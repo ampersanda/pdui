@@ -4,7 +4,7 @@
 #include "pdui_internal.h"
 
 // ---------------------------------------------------------------------------
-// Shared by every scrollable
+// Shared by each scrollable
 // ---------------------------------------------------------------------------
 
 static const PduiScroll* pdui_scroll_of(const PduiWidget* w) {

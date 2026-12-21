@@ -1,7 +1,7 @@
 // pdui_test: widget tests that run on your computer, like flutter_test.
 //
 // Add src/pdui_test/*.c to a test program, not to the game. A fake Playdate
-// stands in for the device: every character is 8 x 10 px, and drawing goes
+// stands in for the device: each character is 8 x 10 px, and drawing goes
 // nowhere. docs/testing.md has examples. Needs clang or gcc.
 
 #ifndef PDUI_TEST_H
@@ -105,7 +105,7 @@ void pdui_turn_crank(float degrees); // for getCrankChange in the next frame
 // The fake Playdate
 // ---------------------------------------------------------------------------
 
-// The response to every request from now on. A request is answered one frame
+// The response to each request from now on. A request is answered one frame
 // after the frame that first shows the waiting state. Status 0 = no Wi-Fi.
 // Until this is called, the server answers with status 400.
 void pdui_fake_response(int status, const char* body);
@@ -123,7 +123,7 @@ typedef struct {
 
 // Replace any function in here to fake more, for example
 // `pdui_fake.system.getLanguage = my_language;`. A call to a function without a
-// fake ends the tests with a message. Every test starts from the defaults.
+// fake ends the tests with a message. Each test starts from the defaults.
 typedef struct {
     PlaydateAPI api;
     struct playdate_sys system;

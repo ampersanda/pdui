@@ -935,7 +935,7 @@ static PduiWidget* s_fetch(PduiArena* a) {
     static float refresh_at;
     int loading = hello.snapshot.state == PDUI_ASYNC_WAITING;
 
-    if (t == 0.0f || (t >= refresh_at && !loading)) { // every 8 seconds, not every frame
+    if (t == 0.0f || (t >= refresh_at && !loading)) { // 8 seconds apart, not each frame
         refresh_at = t + 8.0f;
         pdui_fetch(&hello, "pdui.ampersanda.dev", "/hello.txt");
     }

@@ -12,7 +12,7 @@ static int beat;
 piano = pdui_instrument((PduiInstrumentStyle){
     .waveform = kWaveformTriangle, .attack = 0.01f, .decay = 0.3f, .sustain = 0.3f, .release = 0.4f });
 
-// Every frame:
+// Each frame:
 static const char* const roots[] = { "C4", "G3", "A3", "F3" };
 static const PduiChord chords[] = {
     PDUI_CHORD_MAJOR, PDUI_CHORD_MAJOR, PDUI_CHORD_MINOR, PDUI_CHORD_MAJOR };

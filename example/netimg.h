@@ -4,7 +4,7 @@
 // scripts/gen_netimg.py: the magic "P1B\0", width and height as little-endian
 // uint16, then rows packed MSB first, 1 = white.
 //
-// Zero-initialize a NetImage, call netimg_fetch once and netimg_poll every
+// Zero-initialize a NetImage, call netimg_fetch once and netimg_poll each
 // frame, and build the tree from `state`.
 
 #ifndef NETIMG_H

@@ -59,7 +59,7 @@ static PduiWidget* build(Demo* d) {
                                   pdui_padding(a, (PduiEdgeInsets){ .left = 6.0f },
                                       pdui_text(a, d->title, NULL)))),
                 pdui_layout_builder(a, build_constraints_label, NULL),
-                // The label changes every frame but is only repainted once a second.
+                // The label changes each frame but is only repainted once a second.
                 pdui_repaint_boundary(a, &cache, d->frame / 50,
                     pdui_decorated_box(a,
                         (PduiDecoration){ .border_width = 1.0f, .border_color = kColorBlack },

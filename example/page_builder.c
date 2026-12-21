@@ -49,7 +49,7 @@ static PduiWidget* build(Demo* d) {
             pdui_radio(
                 a, radio == 1, 0, radio_selected, (void*)(uintptr_t)1, pdui_text(a, "r2", NULL))));
 
-    // The pager moves on every 1.5 seconds.
+    // The pager moves on after 1.5 seconds.
     pager_position += ((float)(d->frame / 75 % 3) - pager_position) * 0.15f;
     PduiWidget* cells[3];
     for (int i = 0; i < 3; i++)

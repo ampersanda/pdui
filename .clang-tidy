@@ -4,7 +4,7 @@
 #   math-missing-parentheses, nested-conditional-operator,
 #   braces-around-statements, isolate-declaration, else-after-return
 #                              layout math is constants, x/y/w/h and ternaries.
-#   function-cognitive-complexity   one switch covers every widget kind.
+#   function-cognitive-complexity   one switch covers each widget kind.
 #   misc-no-recursion          a widget tree is walked recursively.
 #   narrowing-conversions      float to int is how everything reaches a pixel.
 #   uppercase-literal-suffix   0.0f, never 0.0F.

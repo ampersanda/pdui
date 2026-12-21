@@ -184,7 +184,7 @@ PDUI_TEST(time_moves_20_ms_per_frame) {
     PDUI_CHECK(pdui_fake.sound_time == 2 * 44100);
 }
 
-// --- every widget -------------------------------------------------------------
+// --- each widget --------------------------------------------------------------
 
 PDUI_TEST(every_catalog_entry_runs_on_the_fake) {
     eventHandler(&pdui_fake.api, kEventInit, 0); // in example/catalog.c

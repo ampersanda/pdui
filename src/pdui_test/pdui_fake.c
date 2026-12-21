@@ -746,7 +746,7 @@ static void not_faked(void) {
     abort();
 }
 
-// Every SDK struct holds only pointers, so each slot can point to not_faked.
+// Each SDK struct holds only pointers, so any slot can point to not_faked.
 static void fill(void* table, size_t size) {
     void (*fn)(void) = not_faked;
     for (size_t i = 0; i + sizeof(fn) <= size; i += sizeof(fn))

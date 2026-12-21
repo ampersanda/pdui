@@ -1,6 +1,6 @@
 # Data that arrives later
 
-pdui rebuilds the tree every frame, so new data shows by itself. What Flutter
+pdui rebuilds the tree each frame, so new data shows by itself. What Flutter
 does with `FutureBuilder` and `StreamBuilder` takes one struct and one widget
 here.
 

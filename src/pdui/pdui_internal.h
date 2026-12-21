@@ -285,7 +285,7 @@ static inline void pdui_place_aligned(PduiWidget* w, PduiSize box, PduiAlignment
     w->rel_y = (box.height - w->size.height) * alignment.y;
 }
 
-// Every edge rounds down, so boxes that touch in layout touch on screen. A cast
+// Each edge rounds down, so boxes that touch in layout touch on screen. A cast
 // would round up off the top left of the screen. The margin is for shares that
 // add up to 399.9999.
 static inline int pdui_px(float position) {

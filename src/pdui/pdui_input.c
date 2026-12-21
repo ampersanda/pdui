@@ -31,14 +31,14 @@ int pdui_dispatch_press(const PduiWidget* root, PDButtons pushed) {
 typedef void (*PduiButtonVisit)(PduiWidget* button, PduiRect rect, int index, void* ctx);
 
 // Widgets built during layout do not exist yet when focus is applied, so
-// counting them afterwards would shift every index.
+// counting them afterwards would shift each index.
 static int pdui_builds_in_layout(const PduiWidget* w) {
     return w->kind == PDUI_WIDGET_LAYOUT_BUILDER
         || ((w->kind == PDUI_WIDGET_GRID_VIEW || w->kind == PDUI_WIDGET_SECTION_VIEW)
             && w->as.scroll.arena != NULL);
 }
 
-// Visits every Button in focus order. `rect` is valid after layout. Buttons
+// Visits each Button in focus order. `rect` is valid after layout. Buttons
 // covered by a dialog have no place in that order and get index -1.
 static void pdui_visit_buttons(
     PduiWidget* w, float x, float y, int* counter, PduiButtonVisit visit, void* ctx) {

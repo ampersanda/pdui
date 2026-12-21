@@ -1,9 +1,9 @@
 # pdui (formerly playdate-ui-toolkit)
 
-Flutter-style declarative UI for the Playdate, in C. Every widget has a picture
+Flutter-style declarative UI for the Playdate, in C. Each widget has a picture
 and a code sample at **[pdui.ampersanda.dev](https://pdui.ampersanda.dev)**.
 
-Describe the screen as a tree of widgets, and rebuild the tree every frame. As in
+Describe the screen as a tree of widgets, and rebuild the tree each frame. As in
 Flutter, constraints go down, sizes come up, then the tree is painted.
 
 ```c
@@ -29,7 +29,7 @@ pdui_render_frame(root, pd);
    file(GLOB PDUI_SOURCES src/pdui/*.c) # add ${PDUI_SOURCES} to both
    ```
 
-3. Build a tree every frame:
+3. Build a tree each frame:
 
    ```c
    #include "pd_api.h"
@@ -65,7 +65,7 @@ pdui_render_frame(root, pd);
 Good to know:
 
 - **The arena goes where Flutter has `context`.** Pass `&arena` as the first
-  argument of every widget, and on to your own build functions. The arena is
+  argument of each widget, and on to your own build functions. The arena is
   the memory for the widgets, though, not a place in the tree, so there is no
   `Theme.of(context)`.
 - **Widgets last one frame.** Resetting the arena frees them all, so keep

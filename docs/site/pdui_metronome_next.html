@@ -191,7 +191,7 @@ typedef struct {
     float bpm;
     uint32_t next;
     int running;
-} PduiMetronome;</pre><p class="text">Hands out the beats of a metronome. Call in a loop every frame. Returns 1 for each beat that is due soon, with the time to play the beat in <code class="code">when</code>.</p><h2 class="subtitle">Sample</h2><pre class="code listing listing--sample">static void s_metronome_next(void) { // a click on every beat, higher on the first of four
+} PduiMetronome;</pre><p class="text">Hands out the beats of a metronome. Call in a loop each frame. Returns 1 for each beat that is due soon, with the time to play the beat in <code class="code">when</code>.</p><h2 class="subtitle">Sample</h2><pre class="code listing listing--sample">static void s_metronome_next(void) { // a click on each beat, higher on the first of four
     static PduiMetronome metronome = { .bpm = 120.0f };
     static int beat;
     uint32_t when;
