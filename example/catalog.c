@@ -2,28 +2,29 @@
 // site. Left/right step through them; each prints its name when shown.
 // Built instead of the demo with -DPDUI_CATALOG=ON.
 
-#include "p3d.h"
 #include "pd_api.h"
 #include "pdui.h"
 
 #include <math.h>
 #include <string.h>
 
-static PlaydateAPI* pd;
+static PlaydateAPI* pd; // from eventHandler
 static LCDFont* font;
-static LCDBitmap* icon;
-static LCDBitmap* arrow;
-static LCDBitmap* brick;
-static LCDBitmap* panel;
-static LCDBitmap* mask;
-static LCDBitmapTable* pulse;
-static LCDTileMap* tilemap;
-static PduiQrCode qr;
+static LCDBitmap* icon; // 16 x 16
+static LCDBitmap* arrow; // 16 x 16
+static LCDBitmap* brick; // 16 x 16
+static LCDBitmap* panel; // 16 x 16, with a round border
+static LCDBitmap* mask; // 64 x 24; white shows, black hides
+static LCDBitmapTable* pulse; // loadBitmapTable("pulse")
+static LCDTileMap* tilemap; // from tilemap->newTilemap()
+static LCDVideoPlayer* movie; // from video->loadVideo("clip")
+static LCDStreamPlayer* stream; // from videostream->newPlayer(), then setHTTPConnection
+static PduiQrCode qr; // filled once by pdui_qr_encode
 static PduiAnimatedBoxState grow;
 static PduiRepaintCache cache;
 static char typed[16] = "pdui";
-static PduiKeyboardState keyboard;
-static PduiTextFieldState field;
+static PduiKeyboardState keyboard; // see pdui_keyboard_init
+static PduiTextFieldState field; // see pdui_text_field_init
 static float t; // seconds since this entry was shown
 
 typedef PduiWidget* (*Sample)(PduiArena* a);
@@ -52,10 +53,6 @@ static PduiWidget* chip(PduiArena* a, const char* text) {
 
 static PduiWidget* filled(PduiArena* a, PduiWidget* child) {
     return pdui_colored_box(a, kColorBlack, pdui_draw_mode(a, kDrawModeFillWhite, child));
-}
-
-static float wave(float period) { // 0 to 1 and back
-    return 0.5f - 0.5f * cosf(t * 6.2831853f / period);
 }
 
 static PduiWidget* row_of(PduiArena* a, PduiWidget* const* children, int count) {
@@ -137,8 +134,8 @@ static PduiWidget* fit_label(PduiArena* a, PduiConstraints c, void* userdata) {
 
 static PduiWidget* s_layout_builder(PduiArena* a) {
     return pdui_center(a,
-        pdui_sized_box(
-            a, 140.0f + 220.0f * wave(4.0f), 80.0f, pdui_layout_builder(a, fit_label, NULL)));
+        pdui_sized_box(a, 140.0f + 220.0f * pdui_wavef(t, 4.0f), 80.0f,
+            pdui_layout_builder(a, fit_label, NULL)));
 }
 
 static PduiWidget* s_colored_box(PduiArena* a) {
@@ -260,12 +257,12 @@ static PduiWidget* s_wrap(PduiArena* a) {
     for (int i = 0; i < 14; i++)
         chips[i] = chip(a, words[i]);
     return pdui_padding_all(a, 16.0f,
-        pdui_sized_box(
-            a, 150.0f + 210.0f * wave(5.0f), PDUI_UNSET, pdui_wrap(a, 6.0f, 6.0f, chips, 14)));
+        pdui_sized_box(a, 150.0f + 210.0f * pdui_wavef(t, 5.0f), PDUI_UNSET,
+            pdui_wrap(a, 6.0f, 6.0f, chips, 14)));
 }
 
 static PduiWidget* s_align(PduiArena* a) {
-    PduiAlignment where = { wave(3.0f), wave(4.4f) };
+    PduiAlignment where = { pdui_wavef(t, 3.0f), pdui_wavef(t, 4.4f) };
     return pdui_padding_all(a, 16.0f,
         outline(a,
             pdui_align(
@@ -395,7 +392,7 @@ static const char* const lorem
 
 static PduiWidget* s_paragraph(PduiArena* a) {
     return pdui_padding_all(a, 20.0f,
-        pdui_sized_box(a, 160.0f + 200.0f * wave(5.0f), PDUI_UNSET,
+        pdui_sized_box(a, 160.0f + 200.0f * pdui_wavef(t, 5.0f), PDUI_UNSET,
             outline(a, pdui_padding_all(a, 4.0f, pdui_paragraph(a, lorem, NULL)))));
 }
 
@@ -460,9 +457,9 @@ static PduiWidget* s_tiled_image(PduiArena* a) {
 }
 
 static PduiWidget* s_nine_patch(PduiArena* a) {
-    float w = 100.0f + 240.0f * wave(4.0f);
+    float w = 100.0f + 240.0f * pdui_wavef(t, 4.0f);
     return pdui_center(a,
-        pdui_sized_box(a, w, 60.0f + 80.0f * wave(4.0f),
+        pdui_sized_box(a, w, 60.0f + 80.0f * pdui_wavef(t, 4.0f),
             pdui_nine_patch(a, panel, pdui_edge_insets_all(5.0f), label(a, "9-patch"))));
 }
 
@@ -475,6 +472,15 @@ static PduiWidget* s_tilemap(PduiArena* a) {
     return pdui_padding_all(a, 16.0f, outline(a, pdui_tilemap(a, tilemap, t * 32.0f, t * 32.0f)));
 }
 
+static PduiWidget* s_video(PduiArena* a) {
+    return pdui_center(a, pdui_transform(a, 0.0f, 2.0f, 2.0f, pdui_video(a, movie, t, 1)));
+}
+
+static PduiWidget* s_video_stream(PduiArena* a) {
+    PduiWidget* frame = pdui_video_stream(a, stream);
+    return pdui_center(a, (frame != NULL) ? frame : pdui_text(a, "waiting for data", NULL));
+}
+
 static PduiWidget* s_qr_code(PduiArena* a) {
     return pdui_center(a, pdui_qr_code(a, &qr));
 }
@@ -483,39 +489,36 @@ static PduiWidget* s_qr_code(PduiArena* a) {
 // Painting effects
 // ---------------------------------------------------------------------------
 
-static const float cube_v[8][3] = {
-    { -1, -1, -1 },
-    { 1, -1, -1 },
-    { 1, 1, -1 },
-    { -1, 1, -1 },
-    { -1, -1, 1 },
-    { 1, -1, 1 },
-    { 1, 1, 1 },
-    { -1, 1, 1 },
-};
-static const int cube_f[6][4] = {
-    { 3, 2, 1, 0 },
-    { 6, 7, 4, 5 },
-    { 7, 3, 0, 4 },
-    { 2, 6, 5, 1 },
-    { 0, 1, 5, 4 },
-    { 7, 6, 2, 3 },
-};
-static const P3dGeometry cube = { cube_v, 8, cube_f, 6 };
-
-static void paint_cube(PlaydateAPI* api, PduiRect bounds, void* userdata) {
+static void paint_bars(PlaydateAPI* api, PduiRect bounds, void* userdata) {
     (void)userdata;
-    // One turn about x and two about y every 6 s, so the GIF loops.
-    P3dMesh mesh = { .geometry = &cube,
-        .material = P3D_SHADED,
-        .rotation = { t * 1.0471976f, t * 2.0943951f, 0.0f } };
-    P3dScene scene = { &mesh, 1, { 0.40f, -0.60f, -0.69f } };
-    P3dCamera camera = { .distance = 5.5f, .zoom = 2.0f };
-    p3d_render(&scene, &camera, api, bounds);
+    for (float x = 0.0f; x < bounds.width; x += 10.0f) {
+        float height = bounds.height * pdui_wavef(t - x * 0.01f, 3.0f);
+        api->graphics->fillRect((int)(bounds.x + x), (int)(bounds.y + bounds.height - height), 6,
+            (int)height, kColorBlack);
+    }
 }
 
 static PduiWidget* s_custom_paint(PduiArena* a) {
-    return pdui_custom_paint(a, paint_cube, NULL);
+    return pdui_custom_paint(a, paint_bars, NULL);
+}
+
+static void paint_flower(PduiCanvas* c, void* userdata) {
+    (void)userdata;
+    pdui_canvas_translate(c, c->width / 2.0f, c->height / 2.0f);
+    pdui_canvas_rotate(c, t * 60.0f);
+    for (int i = 0; i < 8; i++) {
+        pdui_canvas_push(c);
+        pdui_canvas_rotate(c, (float)i * 45.0f);
+        pdui_canvas_fill(c, (float)i / 8.0f);
+        pdui_canvas_ellipse(c, 64.0f, 0.0f, 76.0f, 36.0f);
+        pdui_canvas_pop(c);
+    }
+    pdui_canvas_fill(c, 1.0f);
+    pdui_canvas_circle(c, 0.0f, 0.0f, 40.0f);
+}
+
+static PduiWidget* s_canvas(PduiArena* a) {
+    return pdui_canvas(a, paint_flower, NULL);
 }
 
 static PduiWidget* s_clip_rect(PduiArena* a) {
@@ -597,7 +600,7 @@ static PduiWidget* s_offset_box(PduiArena* a) {
 }
 
 static PduiWidget* s_transform(PduiArena* a) {
-    float s = 1.0f + 0.5f * wave(3.0f);
+    float s = 1.0f + 0.5f * pdui_wavef(t, 3.0f);
     return pdui_center(a,
         pdui_transform(a, t * 60.0f, s, s,
             filled(a, pdui_padding_all(a, 8.0f, pdui_text(a, "rotate + scale", NULL)))));
@@ -632,7 +635,7 @@ static PduiWidget* list_row(PduiArena* a, int index, void* userdata) {
 }
 
 static float scroll_offset(float max) {
-    return max * wave(6.0f);
+    return max * pdui_wavef(t, 6.0f);
 }
 
 static PduiWidget* s_list_view(PduiArena* a) {
@@ -766,7 +769,7 @@ static PduiWidget* s_slider(PduiArena* a) {
             (PduiFlexStyle){ .main_axis_alignment = PDUI_MAIN_AXIS_ALIGNMENT_CENTER,
                 .cross_axis_alignment = PDUI_CROSS_AXIS_ALIGNMENT_STRETCH,
                 .spacing = 20.0f },
-            PDUI_CHILDREN(pdui_slider(a, wave(4.0f), 1), pdui_slider(a, 0.3f, 0))));
+            PDUI_CHILDREN(pdui_slider(a, pdui_wavef(t, 4.0f), 1), pdui_slider(a, 0.3f, 0))));
 }
 
 static PduiWidget* s_progress_bar(PduiArena* a) {
@@ -861,7 +864,7 @@ static PduiWidget* s_leaderboard(PduiArena* a) {
 // The catalog
 // ---------------------------------------------------------------------------
 
-// `seconds` > 0: animated, captured as a GIF of that length (one full loop).
+// `seconds` > 0: animated, captured as a GIF of that length (one full loop). < 0: not captured.
 static const struct {
     const char* name;
     Sample build;
@@ -909,8 +912,11 @@ static const struct {
     { "pdui_nine_patch", s_nine_patch, 4 },
     { "pdui_animated_image", s_animated_image, 2 },
     { "pdui_tilemap", s_tilemap, 2 },
+    { "pdui_video", s_video, 2 },
+    { "pdui_video_stream", s_video_stream, -1 },
     { "pdui_qr_code", s_qr_code, 0 },
-    { "pdui_custom_paint", s_custom_paint, 6 },
+    { "pdui_custom_paint", s_custom_paint, 3 },
+    { "pdui_canvas", s_canvas, 6 },
     { "pdui_clip_rect", s_clip_rect, 0 },
     { "pdui_invert_box", s_invert_box, 0 },
     { "pdui_draw_mode", s_draw_mode, 0 },
@@ -980,6 +986,8 @@ static void init(void) {
     const char* err = NULL;
     font = pd->graphics->loadFont("/System/Fonts/Asheville-Sans-14-Bold.pft", &err);
     pulse = pd->graphics->loadBitmapTable("pulse", &err);
+    movie = pd->graphics->video->loadVideo("clip");
+    stream = pd->graphics->videostream->newPlayer();
 
     icon = begin_bitmap(16, 16, kColorBlack);
     pd->graphics->fillEllipse(2, 2, 12, 12, 0.0f, 360.0f, kColorWhite);

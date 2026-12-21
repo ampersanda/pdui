@@ -96,7 +96,7 @@ static void init(Demo* d) {
 }
 
 static void input(Demo* d) {
-    yaw += 0.010f + d->crank * 0.0174533f; // degrees to radians
+    yaw += 0.010f + pdui_radians(d->crank);
     pitch += 0.006f;
     if (d->pushed & kButtonA)
         model = (model + 1) % MODELS;

@@ -33,7 +33,7 @@ static void input(Demo* d) {
     int previous = selected;
     int last = flat_row(SECTIONS, 0) - 1;
     selected += d->steps + pdui_crank_ticks(&crank, d->crank, DEMO_CRANK_TICKS);
-    selected = (selected < 0) ? 0 : (selected > last) ? last : selected;
+    selected = pdui_clampi(selected, 0, last);
     moved = (selected != previous);
 }
 

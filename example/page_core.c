@@ -17,7 +17,7 @@ static void input(Demo* d) {
     int step = d->steps + pdui_crank_ticks(&crank, d->crank, DEMO_CRANK_TICKS);
     int last = selected;
     selected += step;
-    selected = (selected < 0) ? 0 : (selected >= LIST_ITEMS) ? LIST_ITEMS - 1 : selected;
+    selected = pdui_clampi(selected, 0, LIST_ITEMS - 1);
     moved = (selected != last);
     if (step != 0)
         demo_bump(d);

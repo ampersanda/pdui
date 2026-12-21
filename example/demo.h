@@ -47,6 +47,7 @@ extern const DemoPage page_tabs;
 extern const DemoPage page_input;
 extern const DemoPage page_motion;
 extern const DemoPage page_media;
+extern const DemoPage page_synth;
 extern const DemoPage page_system;
 
 // Turns the page by left/right presses.

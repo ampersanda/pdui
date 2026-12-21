@@ -15,6 +15,7 @@ static const DemoPage* const pages[] = {
     &page_input,
     &page_motion,
     &page_media,
+    &page_synth,
     &page_system,
 };
 #define PAGES ((int)(sizeof(pages) / sizeof(pages[0])))
@@ -58,7 +59,7 @@ void demo_bump(Demo* d) {
 }
 
 float demo_clamp_scroll(Demo* d, float value, float max) {
-    float clamped = (value < 0.0f) ? 0.0f : (value > max) ? max : value;
+    float clamped = pdui_clampf(value, 0.0f, max);
     if ((value < clamped && d->crank < -0.5f) || (value > clamped && d->crank > 0.5f))
         demo_bump(d);
     return clamped;

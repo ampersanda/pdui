@@ -12,11 +12,6 @@
 
 static int idle; // frames since the last input
 
-// Folds an ever-growing distance into back-and-forth travel over [0, range].
-static float bounce(float distance, float range) {
-    return range - fabsf(fmodf(distance, 2.0f * range) - range);
-}
-
 static PduiWidget* build_logo(PduiArena* a, LCDFont* font, int outlined) {
     PduiWidget* name = pdui_center(a,
         pdui_draw_mode(
@@ -61,8 +56,9 @@ int demo_standby(Demo* d) {
     pdui_arena_reset(a);
     d->pd->graphics->clear(kColorBlack);
     pdui_render_frame(pdui_stack(a, PDUI_ALIGNMENT_TOP_LEFT,
-                          PDUI_CHILDREN(pdui_positioned(a, bounce(x, range_x), bounce(y, range_y),
-                              PDUI_UNSET, PDUI_UNSET, build_logo(a, font, walls % 2)))),
+                          PDUI_CHILDREN(pdui_positioned(a, pdui_ping_pongf(x, range_x),
+                              pdui_ping_pongf(y, range_y), PDUI_UNSET, PDUI_UNSET,
+                              build_logo(a, font, walls % 2)))),
         d->pd);
     return 1;
 }
