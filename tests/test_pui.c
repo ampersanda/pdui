@@ -547,6 +547,22 @@ static void keyboard_types_deletes_and_stops_at_capacity(void) {
     CHECK(strcmp(buffer, "qq") == 0);
 }
 
+static void keyboard_bottom_row_moves_one_key_at_a_time(void) {
+    char buffer[8] = "ab";
+    PuiKeyboardState kb;
+    pui_keyboard_init(&kb, buffer, sizeof(buffer));
+    for (int i = 0; i < 4; i++)
+        pui_keyboard_handle(&kb, kButtonDown); // shift, space, del, ok
+    pui_keyboard_handle(&kb, kButtonRight);
+    CHECK(pui_keyboard_handle(&kb, kButtonA) == PUI_KEYBOARD_CHANGED && strcmp(buffer, "ab ") == 0);
+    pui_keyboard_handle(&kb, kButtonRight);
+    CHECK(pui_keyboard_handle(&kb, kButtonA) == PUI_KEYBOARD_CHANGED && strcmp(buffer, "ab") == 0);
+    pui_keyboard_handle(&kb, kButtonRight);
+    CHECK(pui_keyboard_handle(&kb, kButtonA) == PUI_KEYBOARD_SUBMIT);
+    pui_keyboard_handle(&kb, kButtonLeft);
+    CHECK(pui_keyboard_handle(&kb, kButtonA) == PUI_KEYBOARD_CHANGED && strcmp(buffer, "a") == 0);
+}
+
 static void backspace_removes_a_whole_character(void) {
     char buffer[8] = "a\xC3\xA9";
     PuiKeyboardState kb;
@@ -686,6 +702,7 @@ int main(int argc, char** argv) {
     focus_moves_by_position();
     focus_index_is_the_same_before_and_after_layout();
     keyboard_types_deletes_and_stops_at_capacity();
+    keyboard_bottom_row_moves_one_key_at_a_time();
     backspace_removes_a_whole_character();
     text_field_shows_the_cursor_of_a_long_text();
     empty_text_field_keeps_its_height_when_opened();

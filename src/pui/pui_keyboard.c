@@ -98,10 +98,16 @@ PuiKeyboardEvent pui_keyboard_handle(PuiKeyboardState* state, PDButtons pushed) 
         return PUI_KEYBOARD_IDLE;
     state->row = (int)pui_clampf((float)state->row, 0.0f, (float)(PUI_KB_ROWS - 1));
     state->col = (int)pui_clampf((float)state->col, 0.0f, (float)(PUI_KB_COLS - 1));
-    if (pushed & kButtonLeft)
+    if (state->row == PUI_KB_ROWS - 1 && (pushed & (kButtonLeft | kButtonRight))) {
+        // The bottom row's keys are wider than one column: step a whole key.
+        int key = (int)pui_kb_special_at(state->col);
+        key += (pushed & kButtonRight) ? 1 : PUI_KB_SPECIAL_COUNT - 1;
+        state->col = pui_kb_specials[key % PUI_KB_SPECIAL_COUNT].start;
+    } else if (pushed & kButtonLeft) {
         state->col = (state->col + PUI_KB_COLS - 1) % PUI_KB_COLS;
-    if (pushed & kButtonRight)
+    } else if (pushed & kButtonRight) {
         state->col = (state->col + 1) % PUI_KB_COLS;
+    }
     if ((pushed & kButtonUp) && state->row > 0)
         state->row--;
     if ((pushed & kButtonDown) && state->row < PUI_KB_ROWS - 1)
