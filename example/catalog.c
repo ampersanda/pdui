@@ -965,6 +965,63 @@ static PduiWidget* s_request_microphone(PduiArena* a) {
 }
 
 // ---------------------------------------------------------------------------
+// The picture of a frame, for the README
+// ---------------------------------------------------------------------------
+
+static const struct {
+    float x, y;
+    const char* name;
+    const char* code;
+    const char* text;
+} steps[] = {
+    { 16.0f, 16.0f, "Build", "pdui_arena_reset, then your widgets",
+        "A new tree, made from your state." },
+    { 148.0f, 16.0f, "Layout", "pdui_render_frame", "Limits go down, sizes come up." },
+    { 280.0f, 16.0f, "Paint", "pdui_render_frame", "The tree is drawn on the screen." },
+    { 280.0f, 100.0f, "Input", "pdui_dispatch_press, pdui_focus_move",
+        "A presses, the d-pad moves the focus." },
+    { 16.0f, 100.0f, "Your state", "focus, scroll offsets, data",
+        "You keep it from frame to frame." },
+};
+
+static void draw_arrows(PduiCanvas* c, void* userdata) {
+    (void)userdata;
+    pdui_canvas_stroke(c, kColorBlack, 2.0f);
+    pdui_canvas_line(c, 120.0f, 36.0f, 138.0f, 36.0f);
+    pdui_canvas_line(c, 252.0f, 36.0f, 270.0f, 36.0f);
+    pdui_canvas_line(c, 332.0f, 56.0f, 332.0f, 90.0f);
+    pdui_canvas_line(c, 280.0f, 120.0f, 130.0f, 120.0f);
+    pdui_canvas_line(c, 68.0f, 100.0f, 68.0f, 66.0f);
+    pdui_canvas_no_stroke(c);
+    pdui_canvas_fill(c, 1.0f);
+    pdui_canvas_triangle(c, 136.0f, 30.0f, 136.0f, 42.0f, 146.0f, 36.0f);
+    pdui_canvas_triangle(c, 268.0f, 30.0f, 268.0f, 42.0f, 278.0f, 36.0f);
+    pdui_canvas_triangle(c, 326.0f, 88.0f, 338.0f, 88.0f, 332.0f, 98.0f);
+    pdui_canvas_triangle(c, 132.0f, 114.0f, 132.0f, 126.0f, 122.0f, 120.0f);
+    pdui_canvas_triangle(c, 62.0f, 68.0f, 74.0f, 68.0f, 68.0f, 58.0f);
+}
+
+static PduiWidget* step_box(PduiArena* a, int i, int active) {
+    PduiWidget* name = label(a, steps[i].name);
+
+    return pdui_positioned(a, steps[i].x, steps[i].y, PDUI_UNSET, PDUI_UNSET,
+        pdui_sized_box(a, 104.0f, 40.0f, active ? filled(a, name) : outline(a, name)));
+}
+
+static PduiWidget* s_render_frame(PduiArena* a) {
+    int active = (int)(t / 1.5f) % 5;
+
+    return pdui_stack(a, PDUI_ALIGNMENT_TOP_LEFT,
+        PDUI_CHILDREN(pdui_positioned_fill(a, pdui_canvas(a, draw_arrows, NULL)),
+            step_box(a, 0, active == 0), step_box(a, 1, active == 1), step_box(a, 2, active == 2),
+            step_box(a, 3, active == 3), step_box(a, 4, active == 4),
+            pdui_positioned(a, 16.0f, 168.0f, 16.0f, PDUI_UNSET,
+                pdui_column(a, (PduiFlexStyle){ .spacing = 6.0f },
+                    PDUI_CHILDREN(pdui_text(a, steps[active].text, NULL),
+                        pdui_text(a, steps[active].code, NULL))))));
+}
+
+// ---------------------------------------------------------------------------
 // The catalog
 // ---------------------------------------------------------------------------
 
@@ -1056,6 +1113,7 @@ static const struct {
     { "pdui_request_network", s_request_network, -1 },
     { "pdui_request_microphone", s_request_microphone, -1 },
     { "pdui_fetch", s_fetch, 8 },
+    { "pdui_render_frame", s_render_frame, 7.5f },
 };
 #define ENTRIES ((int)(sizeof(entries) / sizeof(entries[0])))
 

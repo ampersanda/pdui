@@ -17,6 +17,10 @@ PduiWidget* root =
 pdui_render_frame(root, pd);
 ```
 
+What happens in each frame, drawn with pdui on a Playdate:
+
+![A loop of five steps. Build makes a new tree from your state. Layout sends limits down and brings sizes up. Paint draws the tree. Input runs the focused button and moves the focus. That changes your state, and the next frame builds from it.](docs/site/img/pdui_render_frame.gif)
+
 ## Use pdui in your game
 
 1. Copy `src/pdui/` into your project. The library only requires the Playdate
