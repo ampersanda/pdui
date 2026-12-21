@@ -65,4 +65,8 @@ void demo_bump(Demo* d);
 // Clamps to [0, max], with a bump when the crank pushed past either end.
 float demo_clamp_scroll(Demo* d, float value, float max);
 
+// Draws the standby screen after 30 s without input. Returns 1 when it drew the
+// frame. Swallows the input that ends it.
+int demo_standby(Demo* d);
+
 #endif // DEMO_H

@@ -1,5 +1,5 @@
 // pdui demo: pages of widgets. Each page_*.c lists its own controls.
-// Left/right turn the page, B opens a dialog.
+// Left/right turn the page, B opens a dialog. 30 idle seconds start the standby.
 
 #include "demo.h"
 
@@ -112,6 +112,8 @@ static int update(void* userdata) {
         bump_cooldown--;
 
     read_input(d);
+    if (demo_standby(d))
+        return 1;
     if (!dialog_open && pages[page]->input != NULL)
         pages[page]->input(d);
     if (d->pushed & kButtonB)
