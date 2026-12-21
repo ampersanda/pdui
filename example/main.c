@@ -1,4 +1,4 @@
-// pui demo: pages of widgets. Each page_*.c lists its own controls.
+// pdui demo: pages of widgets. Each page_*.c lists its own controls.
 // Left/right turn the page, B opens a dialog.
 
 #include "demo.h"
@@ -43,8 +43,8 @@ PDButtons demo_take_dpad(Demo* d) {
     return dpad;
 }
 
-void demo_move_focus(PuiWidget* root, int* focus, PDButtons dir) {
-    int next = pui_focus_move(root, *focus, dir);
+void demo_move_focus(PduiWidget* root, int* focus, PDButtons dir) {
+    int next = pdui_focus_move(root, *focus, dir);
     if (next == *focus)
         demo_turn_page(dir);
     *focus = next;
@@ -73,34 +73,34 @@ static void dialog_ok(void* userdata) {
     dialog_open = 0;
 }
 
-static PuiWidget* build_dialog(Demo* d) {
-    PuiArena* a = &d->arena;
+static PduiWidget* build_dialog(Demo* d) {
+    PduiArena* a = &d->arena;
     if (!dialog_open)
         return NULL;
-    return pui_sized_box(a, 240.0f, PUI_UNSET,
-        pui_nine_patch(a, d->panel, pui_edge_insets_all(5.0f),
-            pui_padding_all(a, 6.0f,
-                pui_column(a,
-                    (PuiFlexStyle){
-                        .cross_axis_alignment = PUI_CROSS_AXIS_ALIGNMENT_START,
-                        .main_axis_size = PUI_MAIN_AXIS_SIZE_MIN,
+    return pdui_sized_box(a, 240.0f, PDUI_UNSET,
+        pdui_nine_patch(a, d->panel, pdui_edge_insets_all(5.0f),
+            pdui_padding_all(a, 6.0f,
+                pdui_column(a,
+                    (PduiFlexStyle){
+                        .cross_axis_alignment = PDUI_CROSS_AXIS_ALIGNMENT_START,
+                        .main_axis_size = PDUI_MAIN_AXIS_SIZE_MIN,
                         .spacing = 6.0f,
                     },
-                    PUI_CHILDREN(
-                        pui_paragraph(
+                    PDUI_CHILDREN(
+                        pdui_paragraph(
                             a, "Overlay dialog: captures focus and presses while open.", d->font),
-                        pui_button(a, 0, dialog_ok, NULL,
-                            pui_padding_all(a, 4.0f, pui_text(a, "OK", d->font))))))));
+                        pdui_button(a, 0, dialog_ok, NULL,
+                            pdui_padding_all(a, 4.0f, pdui_text(a, "OK", d->font))))))));
 }
 
 static void read_input(Demo* d) {
-    static PuiRepeat up;
-    static PuiRepeat down;
+    static PduiRepeat up;
+    static PduiRepeat down;
     d->pd->system->getButtonState(&d->current, &d->pushed, NULL);
     // A tap released between two polls only shows up in `pushed`.
     PDButtons held = d->current | d->pushed;
-    d->steps = pui_repeat_step(&down, (held & kButtonDown) != 0)
-        - pui_repeat_step(&up, (held & kButtonUp) != 0);
+    d->steps = pdui_repeat_step(&down, (held & kButtonDown) != 0)
+        - pdui_repeat_step(&up, (held & kButtonUp) != 0);
     d->crank = d->pd->system->getCrankChange();
 }
 
@@ -120,7 +120,7 @@ static int update(void* userdata) {
         demo_turn_page(d->pushed);
 
     d->pd->graphics->clear(kColorWhite);
-    pui_arena_reset(&d->arena);
+    pdui_arena_reset(&d->arena);
     d->title = titles[page];
     static LCDPattern scrim = {
         // a checkerboard, then its mask
@@ -142,17 +142,17 @@ static int update(void* userdata) {
         0xFF,
     };
     const DemoPage* shown = pages[page];
-    PuiWidget* body = pui_padding_all(&d->arena, 8.0f, shown->build(d));
-    PuiWidget* root = pui_overlay(
-        &d->arena, body, build_dialog(d), PUI_ALIGNMENT_CENTER, (LCDColor)(uintptr_t)scrim, 1);
+    PduiWidget* body = pdui_padding_all(&d->arena, 8.0f, shown->build(d));
+    PduiWidget* root = pdui_overlay(
+        &d->arena, body, build_dialog(d), PDUI_ALIGNMENT_CENTER, (LCDColor)(uintptr_t)scrim, 1);
 
     if (dialog_open)
-        pui_focus_apply(root, 0);
+        pdui_focus_apply(root, 0);
     else if (shown->focus != NULL)
-        pui_focus_apply(root, *shown->focus);
+        pdui_focus_apply(root, *shown->focus);
 
-    pui_render_frame(root, d->pd);
-    pui_dispatch_press(root, d->pushed);
+    pdui_render_frame(root, d->pd);
+    pdui_dispatch_press(root, d->pushed);
     if (shown->after_layout != NULL)
         shown->after_layout(d, root);
     d->pd->system->drawFPS(0, 0);
@@ -167,8 +167,8 @@ static void init(PlaydateAPI* pd) {
     static uint8_t arena_buffer[96 * 1024];
     Demo* d = &demo;
     d->pd = pd;
-    pui_init(pd);
-    pui_arena_init(&d->arena, arena_buffer, sizeof(arena_buffer));
+    pdui_init(pd);
+    pdui_arena_init(&d->arena, arena_buffer, sizeof(arena_buffer));
 
     const char* err = NULL;
     d->font = pd->graphics->loadFont("/System/Fonts/Asheville-Sans-14-Bold.pft", &err);
@@ -190,7 +190,7 @@ static void init(PlaydateAPI* pd) {
 
     for (int i = 0; i < PAGES; i++) {
         const char* name = pages[i]->name;
-        snprintf(titles[i], sizeof(titles[i]), "pui %d/%d%s%s", i + 1, PAGES, name ? " - " : "",
+        snprintf(titles[i], sizeof(titles[i]), "pdui %d/%d%s%s", i + 1, PAGES, name ? " - " : "",
             name ? name : "");
         if (pages[i]->init != NULL)
             pages[i]->init(d);

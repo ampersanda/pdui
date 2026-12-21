@@ -13,7 +13,7 @@
 #   implicit-widening-of-multiplication-result   small indices, 32-bit device.
 #   insecureAPI.rand           only used for repeatable test data.
 #   no-int-to-ptr              small ints are passed as callback userdata.
-#   misc-include-cleaner       modules include pui_internal.h, not each header.
+#   misc-include-cleaner       modules include pdui_internal.h, not each header.
 #   inconsistent-declaration-parameter-name
 #                              eventHandler is declared by the SDK.
 
@@ -45,5 +45,5 @@ Checks: >
   -clang-analyzer-security.FloatLoopCounter
 
 WarningsAsErrors: '*'
-HeaderFilterRegex: 'src/pui/.*\.h$'
+HeaderFilterRegex: 'src/pdui/.*\.h$'
 FormatStyle: file

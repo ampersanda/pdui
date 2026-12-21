@@ -5,20 +5,20 @@
 #define DEMO_H
 
 #include "pd_api.h"
-#include "pui.h"
+#include "pdui.h"
 
 #define DEMO_DT 0.02f // seconds per frame, at 50 fps
 #define DEMO_CRANK_TICKS 12 // selection steps per crank revolution
 
 typedef struct {
     PlaydateAPI* pd;
-    PuiArena arena; // reset every frame
+    PduiArena arena; // reset every frame
     LCDFont* font;
     LCDBitmap* icon;
     LCDBitmap* panel; // nine-patch source, 5 px slices
     int frame;
     float time; // seconds
-    const char* title; // "pui 1/10 - name", for the page being built
+    const char* title; // "pdui 1/10 - name", for the page being built
 
     // Input. A page clears the presses it uses; what is left over turns the
     // page (left/right) or toggles the dialog (B).
@@ -33,9 +33,9 @@ typedef struct {
     const char* name; // shown in the title
     void (*init)(Demo* d);
     void (*input)(Demo* d); // only while the page is showing without a dialog
-    PuiWidget* (*build)(Demo* d); // every frame while showing
-    void (*after_layout)(Demo* d, PuiWidget* root); // likewise
-    const int* focus; // for pui_focus_apply, when the page uses it
+    PduiWidget* (*build)(Demo* d); // every frame while showing
+    void (*after_layout)(Demo* d, PduiWidget* root); // likewise
+    const int* focus; // for pdui_focus_apply, when the page uses it
 } DemoPage;
 
 extern const DemoPage page_core;
@@ -57,7 +57,7 @@ PDButtons demo_take_dpad(Demo* d);
 
 // Moves `focus` by position on screen. Walking off the left or right edge
 // turns the page.
-void demo_move_focus(PuiWidget* root, int* focus, PDButtons dir);
+void demo_move_focus(PduiWidget* root, int* focus, PDButtons dir);
 
 // A short, rate-limited tick.
 void demo_bump(Demo* d);

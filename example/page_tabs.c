@@ -10,23 +10,23 @@ static int tab;
 static int focus;
 static PDButtons dpad;
 static float scroll;
-static PuiWidget* grid; // NULL on the other tabs
-static PuiAnim shake;
+static PduiWidget* grid; // NULL on the other tabs
+static PduiAnim shake;
 static NetImage image;
 static LCDBitmap* snap;
 
 static void init(Demo* d) {
-    PuiArena* a = &d->arena;
-    PuiWidget* card = pui_decorated_box(a,
-        (PuiDecoration){
+    PduiArena* a = &d->arena;
+    PduiWidget* card = pdui_decorated_box(a,
+        (PduiDecoration){
             .has_fill = 1,
             .fill = kColorWhite,
             .border_width = 2.0f,
             .border_color = kColorBlack,
             .corner_radius = 4.0f,
         },
-        pui_center(a, pui_text(a, "bitmap", d->font)));
-    snap = pui_render_to_bitmap(card, d->pd, 100, 36);
+        pdui_center(a, pdui_text(a, "bitmap", d->font)));
+    snap = pdui_render_to_bitmap(card, d->pd, 100, 36);
 }
 
 static void input(Demo* d) {
@@ -42,7 +42,7 @@ static void tab_selected(int index, void* userdata) {
 
 static void shake_pressed(void* userdata) {
     (void)userdata;
-    pui_anim_start(&shake, 0.4f);
+    pdui_anim_start(&shake, 0.4f);
 }
 
 static void fetch_pressed(void* userdata) {
@@ -50,17 +50,18 @@ static void fetch_pressed(void* userdata) {
     netimg_fetch(&image, d->pd, "localhost", 8383, "/netimg.p1b");
 }
 
-static PuiWidget* build_cell(PuiArena* a, int index, void* userdata) {
+static PduiWidget* build_cell(PduiArena* a, int index, void* userdata) {
     const Demo* d = (const Demo*)userdata;
-    return pui_decorated_box(a,
-        (PuiDecoration){ .border_width = 1.0f, .border_color = kColorBlack, .corner_radius = 2.0f },
-        pui_center(a, pui_text(a, pui_arena_printf(a, "%d", index + 1), d->font)));
+    return pdui_decorated_box(a,
+        (PduiDecoration){
+            .border_width = 1.0f, .border_color = kColorBlack, .corner_radius = 2.0f },
+        pdui_center(a, pdui_text(a, pdui_arena_printf(a, "%d", index + 1), d->font)));
 }
 
-static PuiWidget* build_grid(Demo* d) {
-    PuiArena* a = &d->arena;
-    grid = pui_grid_view_builder(a,
-        (PuiGridViewStyle){
+static PduiWidget* build_grid(Demo* d) {
+    PduiArena* a = &d->arena;
+    grid = pdui_grid_view_builder(a,
+        (PduiGridViewStyle){
             .cross_count = 4,
             .main_spacing = 4.0f,
             .cross_spacing = 4.0f,
@@ -70,101 +71,101 @@ static PuiWidget* build_grid(Demo* d) {
     return grid;
 }
 
-static PuiWidget* build_list(Demo* d) {
-    PuiArena* a = &d->arena;
+static PduiWidget* build_list(Demo* d) {
+    PduiArena* a = &d->arena;
     static const char* long_str = "The quick brown fox jumps over the lazy dog";
-    PuiWidget* boxed[3];
-    static const float widths[3] = { 130.0f, 200.0f, PUI_UNSET };
+    PduiWidget* boxed[3];
+    static const float widths[3] = { 130.0f, 200.0f, PDUI_UNSET };
     for (int i = 0; i < 3; i++)
-        boxed[i] = pui_decorated_box(a,
-            (PuiDecoration){ .border_width = 1.0f, .border_color = kColorBlack },
-            pui_sized_box(a, widths[i], PUI_UNSET,
-                pui_padding_all(a, 2.0f, pui_text_ellipsis(a, long_str, NULL))));
-    return pui_column(a,
-        (PuiFlexStyle){
-            .cross_axis_alignment = PUI_CROSS_AXIS_ALIGNMENT_START,
-            .main_axis_size = PUI_MAIN_AXIS_SIZE_MIN,
+        boxed[i] = pdui_decorated_box(a,
+            (PduiDecoration){ .border_width = 1.0f, .border_color = kColorBlack },
+            pdui_sized_box(a, widths[i], PDUI_UNSET,
+                pdui_padding_all(a, 2.0f, pdui_text_ellipsis(a, long_str, NULL))));
+    return pdui_column(a,
+        (PduiFlexStyle){
+            .cross_axis_alignment = PDUI_CROSS_AXIS_ALIGNMENT_START,
+            .main_axis_size = PDUI_MAIN_AXIS_SIZE_MIN,
             .spacing = 5.0f,
         },
-        PUI_CHILDREN(pui_text(a, "pui_text_ellipsis at 130 / 200 / full:", NULL), boxed[0],
+        PDUI_CHILDREN(pdui_text(a, "pdui_text_ellipsis at 130 / 200 / full:", NULL), boxed[0],
             boxed[1], boxed[2]));
 }
 
-static PuiWidget* build_network_image(PuiArena* a) {
+static PduiWidget* build_network_image(PduiArena* a) {
     switch (image.state) {
     case NETIMG_IDLE:
-        return pui_text(a, "(no image fetched)", NULL);
+        return pdui_text(a, "(no image fetched)", NULL);
     case NETIMG_ASKING:
-        return pui_text(a, "waiting for permission...", NULL);
+        return pdui_text(a, "waiting for permission...", NULL);
     case NETIMG_LOADING:
-        return pui_text(
-            a, pui_arena_printf(a, "loading %d/%d bytes", image.read, image.total), NULL);
+        return pdui_text(
+            a, pdui_arena_printf(a, "loading %d/%d bytes", image.read, image.total), NULL);
     case NETIMG_DONE:
-        return pui_image(a, image.bitmap);
+        return pdui_image(a, image.bitmap);
     case NETIMG_ERROR:
-        return pui_text(
-            a, pui_arena_printf(a, "error %d (http %d)", (int)image.err, image.http_status), NULL);
+        return pdui_text(
+            a, pdui_arena_printf(a, "error %d (http %d)", (int)image.err, image.http_status), NULL);
     }
     return NULL;
 }
 
-static PuiWidget* build_fx(Demo* d) {
-    PuiArena* a = &d->arena;
+static PduiWidget* build_fx(Demo* d) {
+    PduiArena* a = &d->arena;
     float shake_dx = 0.0f;
-    if (!pui_anim_done(&shake)) {
-        float t = pui_anim_tick(&shake, DEMO_DT);
+    if (!pdui_anim_done(&shake)) {
+        float t = pdui_anim_tick(&shake, DEMO_DT);
         shake_dx = sinf(t * 18.85f) * 8.0f * (1.0f - t); // three decaying swings
     }
-    PuiWidget* shaker = pui_offset_box(a, shake_dx, 0.0f,
-        pui_button(a, 0, shake_pressed, NULL,
-            pui_padding_all(a, 4.0f, pui_text(a, "shake (OffsetBox)", NULL))));
+    PduiWidget* shaker = pdui_offset_box(a, shake_dx, 0.0f,
+        pdui_button(a, 0, shake_pressed, NULL,
+            pdui_padding_all(a, 4.0f, pdui_text(a, "shake (OffsetBox)", NULL))));
 
-    PuiWidget* fetch = pui_row(a,
-        (PuiFlexStyle){
-            .cross_axis_alignment = PUI_CROSS_AXIS_ALIGNMENT_CENTER,
-            .main_axis_size = PUI_MAIN_AXIS_SIZE_MIN,
+    PduiWidget* fetch = pdui_row(a,
+        (PduiFlexStyle){
+            .cross_axis_alignment = PDUI_CROSS_AXIS_ALIGNMENT_CENTER,
+            .main_axis_size = PDUI_MAIN_AXIS_SIZE_MIN,
             .spacing = 6.0f,
         },
-        PUI_CHILDREN(pui_button(a, 0, fetch_pressed, d,
-                         pui_padding_all(a, 4.0f, pui_text(a, "fetch", NULL))),
-            pui_text(a, "netimg (Image.network):", NULL)));
+        PDUI_CHILDREN(pdui_button(a, 0, fetch_pressed, d,
+                          pdui_padding_all(a, 4.0f, pdui_text(a, "fetch", NULL))),
+            pdui_text(a, "netimg (Image.network):", NULL)));
 
-    return pui_column(a,
-        (PuiFlexStyle){
-            .cross_axis_alignment = PUI_CROSS_AXIS_ALIGNMENT_START,
-            .main_axis_size = PUI_MAIN_AXIS_SIZE_MIN,
+    return pdui_column(a,
+        (PduiFlexStyle){
+            .cross_axis_alignment = PDUI_CROSS_AXIS_ALIGNMENT_START,
+            .main_axis_size = PDUI_MAIN_AXIS_SIZE_MIN,
             .spacing = 5.0f,
         },
-        PUI_CHILDREN(shaker, pui_text(a, "pui_render_to_bitmap (made once at init):", NULL),
-            pui_image(a, snap), fetch, build_network_image(a)));
+        PDUI_CHILDREN(shaker, pdui_text(a, "pdui_render_to_bitmap (made once at init):", NULL),
+            pdui_image(a, snap), fetch, build_network_image(a)));
 }
 
-static PuiWidget* build(Demo* d) {
-    PuiArena* a = &d->arena;
+static PduiWidget* build(Demo* d) {
+    PduiArena* a = &d->arena;
     static const char* tab_labels[3] = { "grid", "list", "fx" };
     grid = NULL;
     netimg_poll(&image);
-    PuiWidget* content = (tab == 0) ? build_grid(d) : (tab == 1) ? build_list(d) : build_fx(d);
-    return pui_default_text_style(a, d->font,
-        pui_column(a,
-            (PuiFlexStyle){
-                .cross_axis_alignment = PUI_CROSS_AXIS_ALIGNMENT_STRETCH,
+    PduiWidget* content = (tab == 0) ? build_grid(d) : (tab == 1) ? build_list(d) : build_fx(d);
+    return pdui_default_text_style(a, d->font,
+        pdui_column(a,
+            (PduiFlexStyle){
+                .cross_axis_alignment = PDUI_CROSS_AXIS_ALIGNMENT_STRETCH,
                 .spacing = 5.0f,
             },
-            PUI_CHILDREN(pui_row(a,
-                             (PuiFlexStyle){
-                                 .cross_axis_alignment = PUI_CROSS_AXIS_ALIGNMENT_CENTER,
-                             },
-                             PUI_CHILDREN(pui_tab_bar(a, tab_labels, 3, tab, tab_selected, NULL),
-                                 pui_spacer(a, 1), pui_text(a, d->title, NULL))),
-                pui_expanded(a, 1, content))));
+            PDUI_CHILDREN(pdui_row(a,
+                              (PduiFlexStyle){
+                                  .cross_axis_alignment = PDUI_CROSS_AXIS_ALIGNMENT_CENTER,
+                              },
+                              PDUI_CHILDREN(pdui_tab_bar(a, tab_labels, 3, tab, tab_selected, NULL),
+                                  pdui_spacer(a, 1), pdui_text(a, d->title, NULL))),
+                pdui_expanded(a, 1, content))));
 }
 
-static void after_layout(Demo* d, PuiWidget* root) {
+static void after_layout(Demo* d, PduiWidget* root) {
     demo_move_focus(root, &focus, dpad);
     dpad = 0;
     if (grid != NULL)
-        scroll = demo_clamp_scroll(d, scroll, pui_grid_view_builder_max_scroll(grid));
+        scroll = demo_clamp_scroll(d, scroll, pdui_grid_view_builder_max_scroll(grid));
 }
 
 const DemoPage page_tabs = {

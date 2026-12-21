@@ -10,7 +10,7 @@ static float scroll;
 static int checked;
 static int radio;
 static float pager_position;
-static PuiWidget* list;
+static PduiWidget* list;
 
 static void input(Demo* d) {
     focus = (focus + TOGGLES + d->steps) % TOGGLES;
@@ -26,52 +26,52 @@ static void radio_selected(void* userdata) {
     radio = (int)(uintptr_t)userdata;
 }
 
-static PuiWidget* build_list_item(PuiArena* a, int index, void* userdata) {
+static PduiWidget* build_list_item(PduiArena* a, int index, void* userdata) {
     const Demo* d = (const Demo*)userdata;
-    return pui_padding(a, (PuiEdgeInsets){ .left = 4.0f, .top = 1.0f },
-        pui_text(a, pui_arena_printf(a, "row %03d", index + 1), d->font));
+    return pdui_padding(a, (PduiEdgeInsets){ .left = 4.0f, .top = 1.0f },
+        pdui_text(a, pdui_arena_printf(a, "row %03d", index + 1), d->font));
 }
 
-static PuiWidget* build(Demo* d) {
-    PuiArena* a = &d->arena;
-    PuiWidget* np = pui_nine_patch(a, d->panel, pui_edge_insets_all(5.0f),
-        pui_paragraph(a, "Paragraph wraps greedily across lines inside a NinePatch panel.", NULL));
+static PduiWidget* build(Demo* d) {
+    PduiArena* a = &d->arena;
+    PduiWidget* np = pdui_nine_patch(a, d->panel, pdui_edge_insets_all(5.0f),
+        pdui_paragraph(a, "Paragraph wraps greedily across lines inside a NinePatch panel.", NULL));
 
-    PuiWidget* controls = pui_row(a,
-        (PuiFlexStyle){
-            .cross_axis_alignment = PUI_CROSS_AXIS_ALIGNMENT_CENTER,
+    PduiWidget* controls = pdui_row(a,
+        (PduiFlexStyle){
+            .cross_axis_alignment = PDUI_CROSS_AXIS_ALIGNMENT_CENTER,
             .spacing = 8.0f,
         },
-        PUI_CHILDREN(pui_checkbox(a, checked, 0, toggled, NULL, pui_text(a, "chk", NULL)),
-            pui_radio(
-                a, radio == 0, 0, radio_selected, (void*)(uintptr_t)0, pui_text(a, "r1", NULL)),
-            pui_radio(
-                a, radio == 1, 0, radio_selected, (void*)(uintptr_t)1, pui_text(a, "r2", NULL))));
+        PDUI_CHILDREN(pdui_checkbox(a, checked, 0, toggled, NULL, pdui_text(a, "chk", NULL)),
+            pdui_radio(
+                a, radio == 0, 0, radio_selected, (void*)(uintptr_t)0, pdui_text(a, "r1", NULL)),
+            pdui_radio(
+                a, radio == 1, 0, radio_selected, (void*)(uintptr_t)1, pdui_text(a, "r2", NULL))));
 
     // The pager moves on every 1.5 seconds.
     pager_position += ((float)(d->frame / 75 % 3) - pager_position) * 0.15f;
-    PuiWidget* cells[3];
+    PduiWidget* cells[3];
     for (int i = 0; i < 3; i++)
-        cells[i] = pui_dither_box(a, 0.25f * (float)(i + 1), NULL);
-    PuiWidget* pager
-        = pui_sized_box(a, PUI_UNSET, 18.0f, pui_page_view(a, pager_position, cells, 3));
+        cells[i] = pdui_dither_box(a, 0.25f * (float)(i + 1), NULL);
+    PduiWidget* pager
+        = pdui_sized_box(a, PDUI_UNSET, 18.0f, pdui_page_view(a, pager_position, cells, 3));
 
-    list = pui_list_view_builder(
-        a, (PuiListViewStyle){ .spacing = 2.0f }, 16.0f, 200, scroll, build_list_item, d);
+    list = pdui_list_view_builder(
+        a, (PduiListViewStyle){ .spacing = 2.0f }, 16.0f, 200, scroll, build_list_item, d);
 
-    return pui_default_text_style(a, d->font,
-        pui_column(a,
-            (PuiFlexStyle){
-                .cross_axis_alignment = PUI_CROSS_AXIS_ALIGNMENT_STRETCH,
+    return pdui_default_text_style(a, d->font,
+        pdui_column(a,
+            (PduiFlexStyle){
+                .cross_axis_alignment = PDUI_CROSS_AXIS_ALIGNMENT_STRETCH,
                 .spacing = 5.0f,
             },
-            PUI_CHILDREN(pui_marquee(a, d->title, NULL, (float)d->frame * 1.2f), np, controls,
-                pager, pui_expanded(a, 1, list))));
+            PDUI_CHILDREN(pdui_marquee(a, d->title, NULL, (float)d->frame * 1.2f), np, controls,
+                pager, pdui_expanded(a, 1, list))));
 }
 
-static void after_layout(Demo* d, PuiWidget* root) {
+static void after_layout(Demo* d, PduiWidget* root) {
     (void)root;
-    scroll = demo_clamp_scroll(d, scroll, pui_list_view_builder_max_scroll(list));
+    scroll = demo_clamp_scroll(d, scroll, pdui_list_view_builder_max_scroll(list));
 }
 
 const DemoPage page_builder

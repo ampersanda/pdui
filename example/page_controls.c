@@ -23,84 +23,86 @@ static void visibility_toggled(void* userdata) {
     visible = !visible;
 }
 
-static PuiWidget* target(PuiArena* a, const char* label) {
-    return pui_button(a, 0, target_pressed, (void*)(uintptr_t)label,
-        pui_padding_all(a, 4.0f, pui_text(a, label, NULL)));
+static PduiWidget* target(PduiArena* a, const char* label) {
+    return pdui_button(a, 0, target_pressed, (void*)(uintptr_t)label,
+        pdui_padding_all(a, 4.0f, pdui_text(a, label, NULL)));
 }
 
-static PuiWidget* build(Demo* d) {
-    PuiArena* a = &d->arena;
-    static PuiAnim anim;
-    if (pui_anim_done(&anim))
-        pui_anim_start(&anim, 3.0f);
-    float progress = pui_ease_in_out_quad(pui_anim_tick(&anim, DEMO_DT));
+static PduiWidget* build(Demo* d) {
+    PduiArena* a = &d->arena;
+    static PduiAnim anim;
+    if (pdui_anim_done(&anim))
+        pdui_anim_start(&anim, 3.0f);
+    float progress = pdui_ease_in_out_quad(pdui_anim_tick(&anim, DEMO_DT));
 
-    PuiWidget* slider_row = pui_row(a,
-        (PuiFlexStyle){
-            .cross_axis_alignment = PUI_CROSS_AXIS_ALIGNMENT_CENTER,
+    PduiWidget* slider_row = pdui_row(a,
+        (PduiFlexStyle){
+            .cross_axis_alignment = PDUI_CROSS_AXIS_ALIGNMENT_CENTER,
             .spacing = 6.0f,
         },
-        PUI_CHILDREN(pui_text(a, "crank", NULL), pui_expanded(a, 1, pui_slider(a, value, 1)),
-            pui_text(a, pui_arena_printf(a, "%d%%", (int)(value * 100.0f + 0.5f)), NULL)));
+        PDUI_CHILDREN(pdui_text(a, "crank", NULL), pdui_expanded(a, 1, pdui_slider(a, value, 1)),
+            pdui_text(a, pdui_arena_printf(a, "%d%%", (int)(value * 100.0f + 0.5f)), NULL)));
 
-    PuiWidget* progress_row = pui_row(a,
-        (PuiFlexStyle){
-            .cross_axis_alignment = PUI_CROSS_AXIS_ALIGNMENT_CENTER,
+    PduiWidget* progress_row = pdui_row(a,
+        (PduiFlexStyle){
+            .cross_axis_alignment = PDUI_CROSS_AXIS_ALIGNMENT_CENTER,
             .spacing = 6.0f,
         },
-        PUI_CHILDREN(pui_text(a, "anim", NULL), pui_expanded(a, 1, pui_progress_bar(a, progress))));
+        PDUI_CHILDREN(
+            pdui_text(a, "anim", NULL), pdui_expanded(a, 1, pdui_progress_bar(a, progress))));
 
-    static const PuiBoxFit fit_modes[3] = { PUI_FIT_CONTAIN, PUI_FIT_COVER, PUI_FIT_FILL };
-    PuiWidget* fits[3];
+    static const PduiBoxFit fit_modes[3] = { PDUI_FIT_CONTAIN, PDUI_FIT_COVER, PDUI_FIT_FILL };
+    PduiWidget* fits[3];
     for (int i = 0; i < 3; i++)
-        fits[i] = pui_decorated_box(a,
-            (PuiDecoration){ .border_width = 1.0f, .border_color = kColorBlack },
-            pui_sized_box(a, 44.0f, 18.0f, pui_fitted_box(a, fit_modes[i], pui_image(a, d->icon))));
-    PuiWidget* fit_row = pui_sized_box(a, PUI_UNSET, 20.0f,
-        pui_row(a,
-            (PuiFlexStyle){
-                .cross_axis_alignment = PUI_CROSS_AXIS_ALIGNMENT_CENTER,
+        fits[i] = pdui_decorated_box(a,
+            (PduiDecoration){ .border_width = 1.0f, .border_color = kColorBlack },
+            pdui_sized_box(
+                a, 44.0f, 18.0f, pdui_fitted_box(a, fit_modes[i], pdui_image(a, d->icon))));
+    PduiWidget* fit_row = pdui_sized_box(a, PDUI_UNSET, 20.0f,
+        pdui_row(a,
+            (PduiFlexStyle){
+                .cross_axis_alignment = PDUI_CROSS_AXIS_ALIGNMENT_CENTER,
                 .spacing = 6.0f,
             },
-            PUI_CHILDREN(pui_text(a, "fit", NULL), pui_vertical_divider(a, 1.0f), fits[0], fits[1],
-                fits[2])));
+            PDUI_CHILDREN(pdui_text(a, "fit", NULL), pdui_vertical_divider(a, 1.0f), fits[0],
+                fits[1], fits[2])));
 
     int hot = (d->frame / 40) % 3;
     static const char* cell[3] = { "inv a", "inv b", "inv c" };
-    PuiWidget* invs[3];
+    PduiWidget* invs[3];
     for (int i = 0; i < 3; i++) {
-        PuiWidget* c = pui_padding_all(a, 3.0f, pui_text(a, cell[i], NULL));
-        invs[i] = (i == hot) ? pui_invert_box(a, c) : c;
+        PduiWidget* c = pdui_padding_all(a, 3.0f, pdui_text(a, cell[i], NULL));
+        invs[i] = (i == hot) ? pdui_invert_box(a, c) : c;
     }
-    PuiWidget* invert_row
-        = pui_row(a, (PuiFlexStyle){ .spacing = 4.0f }, PUI_CHILDREN(invs[0], invs[1], invs[2]));
+    PduiWidget* invert_row
+        = pdui_row(a, (PduiFlexStyle){ .spacing = 4.0f }, PDUI_CHILDREN(invs[0], invs[1], invs[2]));
 
-    PuiWidget* row1 = pui_row(a, (PuiFlexStyle){ .spacing = 8.0f },
-        PUI_CHILDREN(target(a, "alpha"), target(a, "beta"), target(a, "gamma")));
-    PuiWidget* row2 = pui_row(a, (PuiFlexStyle){ .spacing = 8.0f },
-        PUI_CHILDREN(pui_button(a, 0, visibility_toggled, NULL,
-                         pui_padding_all(a, 4.0f, pui_text(a, visible ? "hide" : "show", NULL))),
+    PduiWidget* row1 = pdui_row(a, (PduiFlexStyle){ .spacing = 8.0f },
+        PDUI_CHILDREN(target(a, "alpha"), target(a, "beta"), target(a, "gamma")));
+    PduiWidget* row2 = pdui_row(a, (PduiFlexStyle){ .spacing = 8.0f },
+        PDUI_CHILDREN(pdui_button(a, 0, visibility_toggled, NULL,
+                          pdui_padding_all(a, 4.0f, pdui_text(a, visible ? "hide" : "show", NULL))),
             target(a, "delta")));
 
-    return pui_default_text_style(a, d->font,
-        pui_column(a,
-            (PuiFlexStyle){
-                .cross_axis_alignment = PUI_CROSS_AXIS_ALIGNMENT_STRETCH,
+    return pdui_default_text_style(a, d->font,
+        pdui_column(a,
+            (PduiFlexStyle){
+                .cross_axis_alignment = PDUI_CROSS_AXIS_ALIGNMENT_STRETCH,
                 .spacing = 3.0f,
             },
-            PUI_CHILDREN(pui_text(a, d->title, NULL), slider_row, progress_row,
-                pui_divider(a, 1.0f), fit_row, invert_row,
-                pui_visibility(
-                    a, visible, 1, pui_text(a, "Visibility: hidden keeps this gap", NULL)),
-                pui_divider(a, 1.0f), row1, row2,
-                pui_center(a,
-                    pui_text(a,
+            PDUI_CHILDREN(pdui_text(a, d->title, NULL), slider_row, progress_row,
+                pdui_divider(a, 1.0f), fit_row, invert_row,
+                pdui_visibility(
+                    a, visible, 1, pdui_text(a, "Visibility: hidden keeps this gap", NULL)),
+                pdui_divider(a, 1.0f), row1, row2,
+                pdui_center(a,
+                    pdui_text(a,
                         (pressed == NULL) ? "d-pad moves focus"
-                                          : pui_arena_printf(a, "pressed %s", pressed),
+                                          : pdui_arena_printf(a, "pressed %s", pressed),
                         NULL)))));
 }
 
-static void after_layout(Demo* d, PuiWidget* root) {
+static void after_layout(Demo* d, PduiWidget* root) {
     (void)d;
     demo_move_focus(root, &focus, dpad);
     dpad = 0;

@@ -12,7 +12,7 @@ static LCDBitmap* brick;
 static LCDBitmap* fade_mask;
 static LCDBitmapTable* pulse_table;
 static LCDTileMap* tilemap;
-static PuiWidget* grid;
+static PduiWidget* grid;
 static float scroll; // for the tilemap and the grid
 
 static LCDBitmap* begin_bitmap(PlaydateAPI* pd, int width, int height, LCDColor background) {
@@ -59,65 +59,65 @@ static void input(Demo* d) {
     scroll += d->crank;
 }
 
-static PuiWidget* build_cell(PuiArena* a, int index, void* userdata) {
+static PduiWidget* build_cell(PduiArena* a, int index, void* userdata) {
     (void)userdata;
-    return pui_dither_box(a, (float)(index % 8) / 7.0f, NULL);
+    return pdui_dither_box(a, (float)(index % 8) / 7.0f, NULL);
 }
 
-static PuiWidget* build(Demo* d) {
-    PuiArena* a = &d->arena;
-    PuiWidget* centered
-        = pui_paragraph_styled(a, "Centered, with two extra pixels between letters and lines.",
-            NULL, (PuiTextStyle){ .align = kAlignTextCenter, .tracking = 2, .leading = 2 });
+static PduiWidget* build(Demo* d) {
+    PduiArena* a = &d->arena;
+    PduiWidget* centered
+        = pdui_paragraph_styled(a, "Centered, with two extra pixels between letters and lines.",
+            NULL, (PduiTextStyle){ .align = kAlignTextCenter, .tracking = 2, .leading = 2 });
 
-    PuiWidget* flips = pui_row(a,
-        (PuiFlexStyle){
-            .cross_axis_alignment = PUI_CROSS_AXIS_ALIGNMENT_CENTER,
+    PduiWidget* flips = pdui_row(a,
+        (PduiFlexStyle){
+            .cross_axis_alignment = PDUI_CROSS_AXIS_ALIGNMENT_CENTER,
             .spacing = 8.0f,
         },
-        PUI_CHILDREN(pui_image(a, arrow), pui_image_flipped(a, arrow, kBitmapFlippedX),
-            pui_sized_box(a, 32.0f, 32.0f, pui_image_flipped(a, arrow, kBitmapFlippedXY)),
-            pui_animated_image(a, pulse_table, d->time, 8.0f), pui_spinner(a, d->time),
-            pui_visibility(a, pui_blink_on(d->time, 0.5f, 0.5f), 1, pui_text(a, "blink", NULL)),
-            pui_stencil(a, fade_mask, 0,
-                pui_colored_box(a, kColorBlack, pui_sized_box(a, 64.0f, 24.0f, NULL)))));
+        PDUI_CHILDREN(pdui_image(a, arrow), pdui_image_flipped(a, arrow, kBitmapFlippedX),
+            pdui_sized_box(a, 32.0f, 32.0f, pdui_image_flipped(a, arrow, kBitmapFlippedXY)),
+            pdui_animated_image(a, pulse_table, d->time, 8.0f), pdui_spinner(a, d->time),
+            pdui_visibility(a, pdui_blink_on(d->time, 0.5f, 0.5f), 1, pdui_text(a, "blink", NULL)),
+            pdui_stencil(a, fade_mask, 0,
+                pdui_colored_box(a, kColorBlack, pdui_sized_box(a, 64.0f, 24.0f, NULL)))));
 
-    PuiWidget* tiled = pui_tiled_image(a, brick,
-        pui_center(a,
-            pui_colored_box(a, kColorBlack,
-                pui_padding_all(a, 4.0f,
-                    pui_draw_mode(a, kDrawModeFillWhite, pui_text(a, "draw mode", NULL))))));
-    PuiWidget* boxes = pui_row(a,
-        (PuiFlexStyle){
-            .cross_axis_alignment = PUI_CROSS_AXIS_ALIGNMENT_STRETCH,
+    PduiWidget* tiled = pdui_tiled_image(a, brick,
+        pdui_center(a,
+            pdui_colored_box(a, kColorBlack,
+                pdui_padding_all(a, 4.0f,
+                    pdui_draw_mode(a, kDrawModeFillWhite, pdui_text(a, "draw mode", NULL))))));
+    PduiWidget* boxes = pdui_row(a,
+        (PduiFlexStyle){
+            .cross_axis_alignment = PDUI_CROSS_AXIS_ALIGNMENT_STRETCH,
             .spacing = 8.0f,
         },
-        PUI_CHILDREN(
-            pui_expanded(a, 1, tiled), pui_expanded(a, 1, pui_tilemap(a, tilemap, scroll, 0.0f))));
+        PDUI_CHILDREN(pdui_expanded(a, 1, tiled),
+            pdui_expanded(a, 1, pdui_tilemap(a, tilemap, scroll, 0.0f))));
 
-    grid = pui_grid_view_builder(a,
-        (PuiGridViewStyle){
-            .axis = PUI_AXIS_HORIZONTAL,
+    grid = pdui_grid_view_builder(a,
+        (PduiGridViewStyle){
+            .axis = PDUI_AXIS_HORIZONTAL,
             .cross_count = 2,
             .main_spacing = 3.0f,
             .cross_spacing = 3.0f,
         },
         CELLS, scroll, build_cell, NULL);
 
-    return pui_default_text_style(a, d->font,
-        pui_column(a,
-            (PuiFlexStyle){
-                .cross_axis_alignment = PUI_CROSS_AXIS_ALIGNMENT_STRETCH,
+    return pdui_default_text_style(a, d->font,
+        pdui_column(a,
+            (PduiFlexStyle){
+                .cross_axis_alignment = PDUI_CROSS_AXIS_ALIGNMENT_STRETCH,
                 .spacing = 5.0f,
             },
-            PUI_CHILDREN(pui_text(a, d->title, NULL), centered, flips,
-                pui_sized_box(a, PUI_UNSET, 48.0f, boxes),
-                pui_sized_box(a, PUI_UNSET, 46.0f, grid))));
+            PDUI_CHILDREN(pdui_text(a, d->title, NULL), centered, flips,
+                pdui_sized_box(a, PDUI_UNSET, 48.0f, boxes),
+                pdui_sized_box(a, PDUI_UNSET, 46.0f, grid))));
 }
 
-static void after_layout(Demo* d, PuiWidget* root) {
+static void after_layout(Demo* d, PduiWidget* root) {
     (void)root;
-    scroll = demo_clamp_scroll(d, scroll, pui_grid_view_builder_max_scroll(grid));
+    scroll = demo_clamp_scroll(d, scroll, pdui_grid_view_builder_max_scroll(grid));
 }
 
 const DemoPage page_media = { .name = "text styles & media",

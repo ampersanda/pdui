@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate docs/site/ and the README widget table from src/pui/pui.h.
+"""Generate docs/site/ and the README widget table from src/pdui/pdui.h.
 
 Usage: python3 docs/generate.py
 """
@@ -59,18 +59,18 @@ function filterNav(q) {
 
 
 def parse_header():
-    """Returns [(section title, [widget])] from pui.h, in file order.
+    """Returns [(section title, [widget])] from pdui.h, in file order.
 
     A widget is a constructor whose comment starts with its Flutter name in
     [brackets].
     """
-    text = (ROOT / "src" / "pui" / "pui.h").read_text()
+    text = (ROOT / "src" / "pdui" / "pdui.h").read_text()
     rule = r"// -{70,}\n"
     sections = []
     parts = re.split(rule + r"// (.+)\n(?://.*\n)*?" + rule, text)
     for title, body in zip(parts[1::2], parts[2::2]):
         widgets = []
-        for m in re.finditer(r"((?://.*\n)+)(PuiWidget\* (pui_\w+)\([^;]*\);)", body):
+        for m in re.finditer(r"((?://.*\n)+)(PduiWidget\* (pdui_\w+)\([^;]*\);)", body):
             doc = " ".join(line[2:].strip() for line in m.group(1).splitlines())
             tag = re.match(r"\[(.+?)\] (.+)", doc)
             if tag is None:
@@ -113,8 +113,8 @@ def md_inline(s):
 def page(title, nav_html, body):
     return f"""<!DOCTYPE html>
 <html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{html.escape(title)} - pui API</title><style>{CSS}</style><script>{JS}</script></head>
-<body><header><a href="index.html">pui</a> &nbsp;&middot;&nbsp; Playdate UI toolkit API reference</header>
+<title>{html.escape(title)} - pdui API</title><style>{CSS}</style><script>{JS}</script></head>
+<body><header><a href="index.html">pdui</a> &nbsp;&middot;&nbsp; Playdate UI toolkit API reference</header>
 <div class="wrap"><nav><input placeholder="Filter widgets..." oninput="filterNav(this.value)">{nav_html}</nav>
 <main>{body}</main></div></body></html>"""
 
@@ -134,7 +134,7 @@ def main():
             links.append(f'<a href="{name}.html" data-name="{name}"{cls}>{name}</a>')
         return "\n".join(links)
 
-    body = "<h1>pui widgets</h1>"
+    body = "<h1>pdui widgets</h1>"
     for title, group in sections:
         rows = "".join(
             f'<tr><td><a href="{w["name"]}.html"><code>{w["name"]}</code></a></td>'

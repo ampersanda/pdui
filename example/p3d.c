@@ -63,7 +63,8 @@ static int p3d_depth_cmp(const void* a, const void* b) {
     return (da < db) - (da > db); // farthest (largest z) first
 }
 
-void p3d_render(const P3dScene* scene, const P3dCamera* camera, PlaydateAPI* pd, PuiRect viewport) {
+void p3d_render(
+    const P3dScene* scene, const P3dCamera* camera, PlaydateAPI* pd, PduiRect viewport) {
     float cx = viewport.x + viewport.width * 0.5f;
     float cyc = viewport.y + viewport.height * 0.5f;
     float half = (viewport.width < viewport.height ? viewport.width : viewport.height) * 0.5f;

@@ -24,18 +24,18 @@ endif()
 set(CMAKE_CONFIGURATION_TYPES "Debug;Release")
 set(CMAKE_XCODE_GENERATE_SCHEME TRUE)
 
-set(PLAYDATE_GAME_NAME pui_demo)
-set(PLAYDATE_GAME_DEVICE pui_demo_DEVICE)
+set(PLAYDATE_GAME_NAME pdui_demo)
+set(PLAYDATE_GAME_DEVICE pdui_demo_DEVICE)
 
 project(${PLAYDATE_GAME_NAME} C ASM)
 
-include_directories(src/pui)
-file(GLOB PUI_SOURCES CONFIGURE_DEPENDS src/pui/*.c example/*.c)
+include_directories(src/pdui)
+file(GLOB PDUI_SOURCES CONFIGURE_DEPENDS src/pdui/*.c example/*.c)
 
 if (TOOLCHAIN STREQUAL "armgcc")
-	add_executable(${PLAYDATE_GAME_DEVICE} ${PUI_SOURCES})
+	add_executable(${PLAYDATE_GAME_DEVICE} ${PDUI_SOURCES})
 else()
-	add_library(${PLAYDATE_GAME_NAME} SHARED ${PUI_SOURCES})
+	add_library(${PLAYDATE_GAME_NAME} SHARED ${PDUI_SOURCES})
 endif()
 
 include(${SDK}/C_API/buildsupport/playdate_game.cmake)

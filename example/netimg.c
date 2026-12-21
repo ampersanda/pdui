@@ -86,7 +86,7 @@ void netimg_fetch(NetImage* img, PlaydateAPI* pd, const char* server, int port, 
     img->total = 0;
 
     enum accessReply reply = pd->network->http->requestAccess(
-        server, port, false, "Load a demo image for the pui toolkit.", netimg_access_cb, img);
+        server, port, false, "Load a demo image for the pdui toolkit.", netimg_access_cb, img);
     if (reply == kAccessAllow)
         netimg_start(img);
     else if (reply == kAccessDeny)

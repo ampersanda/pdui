@@ -6,7 +6,7 @@
 #define P3D_H
 
 #include "pd_api.h"
-#include "pui.h"
+#include "pdui.h"
 
 // Anything beyond these limits is not drawn.
 #define P3D_SCENE_MESHES 16
@@ -51,7 +51,7 @@ typedef struct {
 // radius `r`.
 void p3d_make_torus(float (*verts)[3], int (*faces)[4], int maj, int min, float R, float r);
 
-// Does not clip to `viewport`; a pui_custom_paint already does.
-void p3d_render(const P3dScene* scene, const P3dCamera* camera, PlaydateAPI* pd, PuiRect viewport);
+// Does not clip to `viewport`; a pdui_custom_paint already does.
+void p3d_render(const P3dScene* scene, const P3dCamera* camera, PlaydateAPI* pd, PduiRect viewport);
 
 #endif // P3D_H

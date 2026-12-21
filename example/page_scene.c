@@ -104,7 +104,7 @@ static void input(Demo* d) {
         wireframe = !wireframe;
 }
 
-static void scene_paint(PlaydateAPI* pd, PuiRect b, void* userdata) {
+static void scene_paint(PlaydateAPI* pd, PduiRect b, void* userdata) {
     float t = *(const float*)userdata;
     P3dMesh meshes[3] = {
         {
@@ -133,19 +133,19 @@ static void scene_paint(PlaydateAPI* pd, PuiRect b, void* userdata) {
     p3d_render(&scene, &camera, pd, b);
 }
 
-static PuiWidget* build(Demo* d) {
-    PuiArena* a = &d->arena;
-    return pui_default_text_style(a, d->font,
-        pui_column(a,
-            (PuiFlexStyle){
-                .cross_axis_alignment = PUI_CROSS_AXIS_ALIGNMENT_STRETCH,
+static PduiWidget* build(Demo* d) {
+    PduiArena* a = &d->arena;
+    return pdui_default_text_style(a, d->font,
+        pdui_column(a,
+            (PduiFlexStyle){
+                .cross_axis_alignment = PDUI_CROSS_AXIS_ALIGNMENT_STRETCH,
                 .spacing = 4.0f,
             },
-            PUI_CHILDREN(pui_text(a, d->title, NULL),
-                pui_expanded(a, 1, pui_custom_paint(a, scene_paint, &d->time)),
-                pui_center(a,
-                    pui_text(a,
-                        pui_arena_printf(a, "%s%s - A model, up wire", models[model].name,
+            PDUI_CHILDREN(pdui_text(a, d->title, NULL),
+                pdui_expanded(a, 1, pdui_custom_paint(a, scene_paint, &d->time)),
+                pdui_center(a,
+                    pdui_text(a,
+                        pdui_arena_printf(a, "%s%s - A model, up wire", models[model].name,
                             wireframe ? " (wire)" : ""),
                         NULL)))));
 }

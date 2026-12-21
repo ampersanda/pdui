@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>pdui_nine_patch - pdui API</title><style>
+:root { --blue: #0553b1; --ink: #202124; --line: #e0e0e0; --bg: #fff; }
+@media (prefers-color-scheme: dark) {
+  :root { --blue: #7cacf8; --ink: #e8eaed; --line: #3c4043; --bg: #1f1f1f; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; font: 15px/1.6 -apple-system, "Segoe UI", Roboto, sans-serif;
+       color: var(--ink); background: var(--bg); }
+header { background: var(--blue); color: #fff; padding: 14px 24px;
+         font-size: 18px; font-weight: 600; }
+header a { color: #fff; text-decoration: none; }
+.wrap { display: flex; max-width: 1100px; margin: 0 auto; }
+nav { width: 240px; flex-shrink: 0; border-right: 1px solid var(--line);
+      padding: 16px; height: calc(100vh - 52px); overflow-y: auto;
+      position: sticky; top: 0; }
+nav input { width: 100%; padding: 6px 8px; margin-bottom: 12px;
+            border: 1px solid var(--line); border-radius: 4px;
+            background: var(--bg); color: var(--ink); }
+nav a { display: block; padding: 4px 8px; color: var(--ink);
+        text-decoration: none; border-radius: 4px; font-size: 14px; }
+nav a:hover { background: rgba(5, 83, 177, .08); }
+nav a.current { color: var(--blue); font-weight: 600; }
+main { padding: 24px 32px; min-width: 0; flex: 1; }
+h1 { font-size: 28px; font-weight: 500; margin: 0 0 4px; }
+.equiv { color: #5f6368; margin-bottom: 20px; }
+.equiv b { color: var(--blue); }
+pre { background: rgba(5, 83, 177, .06); border: 1px solid var(--line);
+      border-radius: 8px; padding: 14px; overflow-x: auto; font-size: 13px; }
+code { font-family: "SF Mono", Menlo, Consolas, monospace; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+td, th { border-bottom: 1px solid var(--line); padding: 8px 10px;
+         text-align: left; vertical-align: top; }
+th { color: #5f6368; font-weight: 600; }
+main a { color: var(--blue); }
+.desc { max-width: 72ch; }
+</style><script>
+function filterNav(q) {
+  q = q.toLowerCase();
+  document.querySelectorAll('nav a[data-name]').forEach(function (a) {
+    a.style.display = a.dataset.name.includes(q) ? '' : 'none';
+  });
+}
+</script></head>
+<body><header><a href="index.html">pdui</a> &nbsp;&middot;&nbsp; Playdate UI toolkit API reference</header>
+<div class="wrap"><nav><input placeholder="Filter widgets..." oninput="filterNav(this.value)"><a href="index.html">Overview</a>
+<a href="pdui_align.html" data-name="pdui_align">pdui_align</a>
+<a href="pdui_animated_box.html" data-name="pdui_animated_box">pdui_animated_box</a>
+<a href="pdui_animated_image.html" data-name="pdui_animated_image">pdui_animated_image</a>
+<a href="pdui_aspect_ratio.html" data-name="pdui_aspect_ratio">pdui_aspect_ratio</a>
+<a href="pdui_battery.html" data-name="pdui_battery">pdui_battery</a>
+<a href="pdui_button.html" data-name="pdui_button">pdui_button</a>
+<a href="pdui_center.html" data-name="pdui_center">pdui_center</a>
+<a href="pdui_checkbox.html" data-name="pdui_checkbox">pdui_checkbox</a>
+<a href="pdui_clip_rect.html" data-name="pdui_clip_rect">pdui_clip_rect</a>
+<a href="pdui_clock.html" data-name="pdui_clock">pdui_clock</a>
+<a href="pdui_colored_box.html" data-name="pdui_colored_box">pdui_colored_box</a>
+<a href="pdui_column.html" data-name="pdui_column">pdui_column</a>
+<a href="pdui_constrained_box.html" data-name="pdui_constrained_box">pdui_constrained_box</a>
+<a href="pdui_crank_indicator.html" data-name="pdui_crank_indicator">pdui_crank_indicator</a>
+<a href="pdui_custom_paint.html" data-name="pdui_custom_paint">pdui_custom_paint</a>
+<a href="pdui_decorated_box.html" data-name="pdui_decorated_box">pdui_decorated_box</a>
+<a href="pdui_default_text_style.html" data-name="pdui_default_text_style">pdui_default_text_style</a>
+<a href="pdui_dither_box.html" data-name="pdui_dither_box">pdui_dither_box</a>
+<a href="pdui_divider.html" data-name="pdui_divider">pdui_divider</a>
+<a href="pdui_draw_mode.html" data-name="pdui_draw_mode">pdui_draw_mode</a>
+<a href="pdui_expanded.html" data-name="pdui_expanded">pdui_expanded</a>
+<a href="pdui_fitted_box.html" data-name="pdui_fitted_box">pdui_fitted_box</a>
+<a href="pdui_flex.html" data-name="pdui_flex">pdui_flex</a>
+<a href="pdui_flexible.html" data-name="pdui_flexible">pdui_flexible</a>
+<a href="pdui_fractionally_sized_box.html" data-name="pdui_fractionally_sized_box">pdui_fractionally_sized_box</a>
+<a href="pdui_grid_view.html" data-name="pdui_grid_view">pdui_grid_view</a>
+<a href="pdui_grid_view_builder.html" data-name="pdui_grid_view_builder">pdui_grid_view_builder</a>
+<a href="pdui_image.html" data-name="pdui_image">pdui_image</a>
+<a href="pdui_image_flipped.html" data-name="pdui_image_flipped">pdui_image_flipped</a>
+<a href="pdui_indexed_stack.html" data-name="pdui_indexed_stack">pdui_indexed_stack</a>
+<a href="pdui_invert_box.html" data-name="pdui_invert_box">pdui_invert_box</a>
+<a href="pdui_keyboard.html" data-name="pdui_keyboard">pdui_keyboard</a>
+<a href="pdui_layout_builder.html" data-name="pdui_layout_builder">pdui_layout_builder</a>
+<a href="pdui_leaderboard.html" data-name="pdui_leaderboard">pdui_leaderboard</a>
+<a href="pdui_list_view.html" data-name="pdui_list_view">pdui_list_view</a>
+<a href="pdui_list_view_builder.html" data-name="pdui_list_view_builder">pdui_list_view_builder</a>
+<a href="pdui_marquee.html" data-name="pdui_marquee">pdui_marquee</a>
+<a href="pdui_nine_patch.html" data-name="pdui_nine_patch" class="current">pdui_nine_patch</a>
+<a href="pdui_offset_box.html" data-name="pdui_offset_box">pdui_offset_box</a>
+<a href="pdui_option_selector.html" data-name="pdui_option_selector">pdui_option_selector</a>
+<a href="pdui_overlay.html" data-name="pdui_overlay">pdui_overlay</a>
+<a href="pdui_padding.html" data-name="pdui_padding">pdui_padding</a>
+<a href="pdui_padding_all.html" data-name="pdui_padding_all">pdui_padding_all</a>
+<a href="pdui_page_view.html" data-name="pdui_page_view">pdui_page_view</a>
+<a href="pdui_paragraph.html" data-name="pdui_paragraph">pdui_paragraph</a>
+<a href="pdui_paragraph_styled.html" data-name="pdui_paragraph_styled">pdui_paragraph_styled</a>
+<a href="pdui_positioned.html" data-name="pdui_positioned">pdui_positioned</a>
+<a href="pdui_positioned_fill.html" data-name="pdui_positioned_fill">pdui_positioned_fill</a>
+<a href="pdui_progress_bar.html" data-name="pdui_progress_bar">pdui_progress_bar</a>
+<a href="pdui_qr_code.html" data-name="pdui_qr_code">pdui_qr_code</a>
+<a href="pdui_radio.html" data-name="pdui_radio">pdui_radio</a>
+<a href="pdui_repaint_boundary.html" data-name="pdui_repaint_boundary">pdui_repaint_boundary</a>
+<a href="pdui_row.html" data-name="pdui_row">pdui_row</a>
+<a href="pdui_section_view.html" data-name="pdui_section_view">pdui_section_view</a>
+<a href="pdui_single_child_scroll_view.html" data-name="pdui_single_child_scroll_view">pdui_single_child_scroll_view</a>
+<a href="pdui_sized_box.html" data-name="pdui_sized_box">pdui_sized_box</a>
+<a href="pdui_slider.html" data-name="pdui_slider">pdui_slider</a>
+<a href="pdui_spacer.html" data-name="pdui_spacer">pdui_spacer</a>
+<a href="pdui_spinner.html" data-name="pdui_spinner">pdui_spinner</a>
+<a href="pdui_stack.html" data-name="pdui_stack">pdui_stack</a>
+<a href="pdui_stencil.html" data-name="pdui_stencil">pdui_stencil</a>
+<a href="pdui_tab_bar.html" data-name="pdui_tab_bar">pdui_tab_bar</a>
+<a href="pdui_text.html" data-name="pdui_text">pdui_text</a>
+<a href="pdui_text_ellipsis.html" data-name="pdui_text_ellipsis">pdui_text_ellipsis</a>
+<a href="pdui_text_field.html" data-name="pdui_text_field">pdui_text_field</a>
+<a href="pdui_text_field_keyboard.html" data-name="pdui_text_field_keyboard">pdui_text_field_keyboard</a>
+<a href="pdui_text_styled.html" data-name="pdui_text_styled">pdui_text_styled</a>
+<a href="pdui_tiled_image.html" data-name="pdui_tiled_image">pdui_tiled_image</a>
+<a href="pdui_tilemap.html" data-name="pdui_tilemap">pdui_tilemap</a>
+<a href="pdui_transform.html" data-name="pdui_transform">pdui_transform</a>
+<a href="pdui_vertical_divider.html" data-name="pdui_vertical_divider">pdui_vertical_divider</a>
+<a href="pdui_video.html" data-name="pdui_video">pdui_video</a>
+<a href="pdui_video_stream.html" data-name="pdui_video_stream">pdui_video_stream</a>
+<a href="pdui_visibility.html" data-name="pdui_visibility">pdui_visibility</a>
+<a href="pdui_wifi.html" data-name="pdui_wifi">pdui_wifi</a>
+<a href="pdui_wrap.html" data-name="pdui_wrap">pdui_wrap</a></nav>
+<main><h1><code>pdui_nine_patch</code></h1><p class="equiv">Flutter: <b>DecorationImage(centerSlice:)</b></p><pre><code>PduiWidget* pdui_nine_patch(
+    PduiArena* arena, LCDBitmap* bitmap, PduiEdgeInsets slice, PduiWidget* child);</code></pre><p class="desc">Stretches a bitmap behind its child while keeping the corners intact. <code>slice</code> is the border in bitmap px, and also insets the child.</p></main></div></body></html>

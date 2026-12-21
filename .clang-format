@@ -1,4 +1,4 @@
-# Matches the style already used across src/pui — WebKit is the closest base
+# Matches the style already used across src/pdui — WebKit is the closest base
 # (4-space indent, attached braces, pointer binds to the type).
 BasedOnStyle: WebKit
 Language: Cpp
@@ -7,7 +7,7 @@ IndentWidth: 4
 TabWidth: 4
 UseTab: Never
 ColumnLimit: 100
-PointerAlignment: Left      # PuiWidget* w, not PuiWidget *w
+PointerAlignment: Left      # PduiWidget* w, not PduiWidget *w
 AlignAfterOpenBracket: DontAlign
 AllowShortFunctionsOnASingleLine: None
 AllowShortIfStatementsOnASingleLine: Never
@@ -21,7 +21,7 @@ BraceWrapping:
   AfterUnion: false
   BeforeElse: false
 SpaceAfterCStyleCast: false
-SpaceBeforeCpp11BracedList: false   # (PuiSize){ w, h }, not (PuiSize) { w, h }
+SpaceBeforeCpp11BracedList: false   # (PduiSize){ w, h }, not (PduiSize) { w, h }
 Cpp11BracedListStyle: false         # keep the spaces inside { ... }
 KeepEmptyLinesAtTheStartOfBlocks: false
 IndentCaseLabels: false

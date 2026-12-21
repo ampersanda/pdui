@@ -1,0 +1,911 @@
+// pdui: Flutter-style declarative UI in C for the Playdate.
+//
+// Describe the screen as a widget tree, rebuilt every frame from an arena
+// that is reset in O(1). Layout passes constraints down and sizes up, then
+// one paint pass draws the tree.
+//
+// Contracts shared by everything below:
+//   - Constructors return NULL when the arena is full, and accept NULL
+//     children, so running out of memory leaves widgets out, or skips the
+//     whole frame, instead of crashing.
+//   - Strings, fonts and bitmaps are borrowed, never copied or freed. They
+//     must live until the frame is painted.
+//   - A NULL font means the nearest pdui_default_text_style.
+//   - State (scroll offsets, selection, focus) is yours; pass it in each frame.
+//   - Zero-initialized style structs are valid defaults.
+//
+// Everything is single-precision: the Playdate emulates doubles in software,
+// so keep the `f` suffix on literals.
+//
+// docs/generate.py builds the README table and docs/site from the comments on
+// the constructors. The name in [brackets] is the Flutter equivalent, and the
+// first sentence is the summary.
+
+#ifndef PDUI_H
+#define PDUI_H
+
+#include <math.h>
+#include <stddef.h>
+#include <stdint.h>
+
+#include "pd_api.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+// ---------------------------------------------------------------------------
+// Geometry
+// ---------------------------------------------------------------------------
+
+// Leaves a dimension, edge or factor unspecified.
+#define PDUI_UNSET (-1.0f)
+
+#define PDUI_INFINITY ((float)INFINITY)
+
+typedef struct {
+    float width;
+    float height;
+} PduiSize;
+
+typedef struct {
+    float x;
+    float y;
+    float width;
+    float height;
+} PduiRect;
+
+// A widget must pick a size within these bounds.
+typedef struct {
+    float min_width;
+    float max_width;
+    float min_height;
+    float max_height;
+} PduiConstraints;
+
+PduiConstraints pdui_constraints_tight(float width, float height);
+PduiConstraints pdui_constraints_loose(float max_width, float max_height);
+PduiSize pdui_constraints_constrain(PduiConstraints c, PduiSize size);
+
+static inline PduiConstraints pdui_constraints(
+    float min_width, float max_width, float min_height, float max_height) {
+    return (PduiConstraints){ min_width, max_width, min_height, max_height };
+}
+
+typedef struct {
+    float left;
+    float top;
+    float right;
+    float bottom;
+} PduiEdgeInsets;
+
+static inline PduiEdgeInsets pdui_edge_insets_all(float value) {
+    return (PduiEdgeInsets){ value, value, value, value };
+}
+
+static inline PduiEdgeInsets pdui_edge_insets_symmetric(float horizontal, float vertical) {
+    return (PduiEdgeInsets){ horizontal, vertical, horizontal, vertical };
+}
+
+// Position within spare space: 0 = left/top, 1 = right/bottom. Flutter's
+// Alignment runs from -1 to 1 instead.
+typedef struct {
+    float x;
+    float y;
+} PduiAlignment;
+
+#define PDUI_ALIGNMENT_TOP_LEFT ((PduiAlignment){ 0.0f, 0.0f })
+#define PDUI_ALIGNMENT_TOP_CENTER ((PduiAlignment){ 0.5f, 0.0f })
+#define PDUI_ALIGNMENT_TOP_RIGHT ((PduiAlignment){ 1.0f, 0.0f })
+#define PDUI_ALIGNMENT_CENTER_LEFT ((PduiAlignment){ 0.0f, 0.5f })
+#define PDUI_ALIGNMENT_CENTER ((PduiAlignment){ 0.5f, 0.5f })
+#define PDUI_ALIGNMENT_CENTER_RIGHT ((PduiAlignment){ 1.0f, 0.5f })
+#define PDUI_ALIGNMENT_BOTTOM_LEFT ((PduiAlignment){ 0.0f, 1.0f })
+#define PDUI_ALIGNMENT_BOTTOM_CENTER ((PduiAlignment){ 0.5f, 1.0f })
+#define PDUI_ALIGNMENT_BOTTOM_RIGHT ((PduiAlignment){ 1.0f, 1.0f })
+
+// ---------------------------------------------------------------------------
+// Arena
+// ---------------------------------------------------------------------------
+
+typedef struct {
+    uint8_t* base;
+    size_t capacity;
+    size_t used;
+} PduiArena;
+
+// `buffer` is yours, typically a static array.
+void pdui_arena_init(PduiArena* arena, void* buffer, size_t capacity);
+
+// Frees everything at once. Call at the top of every frame.
+void pdui_arena_reset(PduiArena* arena);
+
+// Returns 8-byte-aligned memory, or NULL when the arena is full.
+void* pdui_arena_alloc(PduiArena* arena, size_t size);
+
+// Formats text that lives until the next reset. Returns "" when full.
+const char* pdui_arena_printf(PduiArena* arena, const char* fmt, ...)
+    __attribute__((format(printf, 2, 3)));
+
+// ---------------------------------------------------------------------------
+// Frame
+// ---------------------------------------------------------------------------
+
+typedef struct PduiWidget PduiWidget;
+
+// Call once at kEventInit, before building any widget.
+void pdui_init(PlaydateAPI* pd);
+
+// Lays `root` out against the screen and paints it. NULL draws nothing.
+void pdui_render_frame(PduiWidget* root, PlaydateAPI* pd);
+
+// Renders a tree into a new bitmap with a transparent background, for sprites
+// and transitions. You free the bitmap. Returns NULL when out of memory.
+LCDBitmap* pdui_render_to_bitmap(PduiWidget* root, PlaydateAPI* pd, int width, int height);
+
+// The two halves of pdui_render_frame, for custom placement.
+PduiSize pdui_layout(PduiWidget* widget, PduiConstraints constraints);
+void pdui_paint(const PduiWidget* widget, PlaydateAPI* pd, float x, float y);
+
+// Expands to the (children, count) pair that multi-child constructors take.
+// NULL entries are dropped, so `flag ? widget : NULL` works, but the ones after
+// it move up an index.
+#define PDUI_CHILDREN(...)                                                                         \
+    ((PduiWidget* const[]){ __VA_ARGS__ }),                                                        \
+        (int)(sizeof((PduiWidget* const[]){ __VA_ARGS__ }) / sizeof(PduiWidget*))
+
+// ---------------------------------------------------------------------------
+// Boxes
+// ---------------------------------------------------------------------------
+
+// [SizedBox] Forces its child to a width and height, within what the parent
+// allows. PDUI_UNSET leaves an axis alone.
+PduiWidget* pdui_sized_box(PduiArena* arena, float width, float height, PduiWidget* child);
+
+// [Padding] Insets its child.
+PduiWidget* pdui_padding(PduiArena* arena, PduiEdgeInsets insets, PduiWidget* child);
+
+// [Padding] Insets its child equally on all sides.
+PduiWidget* pdui_padding_all(PduiArena* arena, float inset, PduiWidget* child);
+
+// [FractionallySizedBox] Sizes its child to a fraction of the available
+// space. The child sits at the top left.
+PduiWidget* pdui_fractionally_sized_box(
+    PduiArena* arena, float width_factor, float height_factor, PduiWidget* child);
+
+// [ConstrainedBox] Adds constraints to the parent's. The parent wins
+// conflicts.
+PduiWidget* pdui_constrained_box(PduiArena* arena, PduiConstraints extra, PduiWidget* child);
+
+// [AspectRatio] Takes the largest size with the given width / height.
+PduiWidget* pdui_aspect_ratio(PduiArena* arena, float ratio, PduiWidget* child);
+
+typedef enum {
+    PDUI_FIT_CONTAIN, // fits entirely
+    PDUI_FIT_COVER, // covers the box; the overflow is clipped
+    PDUI_FIT_FILL, // stretches both axes
+} PduiBoxFit;
+
+// [FittedBox] Resizes its child to fit the available space, centered. Bitmaps
+// scale, but text reflows. Lays the child out twice.
+PduiWidget* pdui_fitted_box(PduiArena* arena, PduiBoxFit fit, PduiWidget* child);
+
+// Zero-initialize.
+typedef struct {
+    float width; // current size
+    float height;
+    int init;
+} PduiAnimatedBoxState;
+
+// [AnimatedContainer] A SizedBox that eases toward the size you pass. `dt` is
+// seconds since the last frame.
+PduiWidget* pdui_animated_box(PduiArena* arena, PduiAnimatedBoxState* state, float width,
+    float height, float dt, PduiWidget* child);
+
+// Runs during layout, every frame.
+typedef PduiWidget* (*PduiLayoutBuilderFn)(
+    PduiArena* arena, PduiConstraints constraints, void* userdata);
+
+// [LayoutBuilder] Builds its child once the constraints are known. Buttons
+// inside take presses, but pdui_focus_apply and pdui_focus_move skip them.
+PduiWidget* pdui_layout_builder(PduiArena* arena, PduiLayoutBuilderFn fn, void* userdata);
+
+// [ColoredBox] Fills its bounds behind its child. Sizes to the child, or as
+// small as possible without one.
+PduiWidget* pdui_colored_box(PduiArena* arena, LCDColor color, PduiWidget* child);
+
+// [Opacity] Fills with a dither pattern, from 0 (white) to 1 (black) in 17
+// steps.
+PduiWidget* pdui_dither_box(PduiArena* arena, float level, PduiWidget* child);
+
+typedef struct {
+    int has_fill; // needed because kColorBlack is 0
+    LCDColor fill;
+    float border_width; // 0 = no border
+    LCDColor border_color;
+    float corner_radius;
+} PduiDecoration;
+
+// [DecoratedBox] Draws a fill, a border and rounded corners behind its child.
+// Sizes like pdui_colored_box.
+PduiWidget* pdui_decorated_box(PduiArena* arena, PduiDecoration decoration, PduiWidget* child);
+
+// [Divider] A horizontal line across the available width. A thickness of 0
+// means 1 px.
+PduiWidget* pdui_divider(PduiArena* arena, float thickness);
+
+// [VerticalDivider] A vertical line down the available height.
+PduiWidget* pdui_vertical_divider(PduiArena* arena, float thickness);
+
+// ---------------------------------------------------------------------------
+// Rows, columns and stacks
+// ---------------------------------------------------------------------------
+
+typedef enum {
+    PDUI_AXIS_VERTICAL,
+    PDUI_AXIS_HORIZONTAL,
+} PduiAxis;
+
+typedef enum {
+    PDUI_MAIN_AXIS_ALIGNMENT_START,
+    PDUI_MAIN_AXIS_ALIGNMENT_CENTER,
+    PDUI_MAIN_AXIS_ALIGNMENT_END,
+    PDUI_MAIN_AXIS_ALIGNMENT_SPACE_BETWEEN,
+    PDUI_MAIN_AXIS_ALIGNMENT_SPACE_AROUND,
+    PDUI_MAIN_AXIS_ALIGNMENT_SPACE_EVENLY,
+} PduiMainAxisAlignment;
+
+// The default is START. Flutter's is CENTER.
+typedef enum {
+    PDUI_CROSS_AXIS_ALIGNMENT_START,
+    PDUI_CROSS_AXIS_ALIGNMENT_CENTER,
+    PDUI_CROSS_AXIS_ALIGNMENT_END,
+    PDUI_CROSS_AXIS_ALIGNMENT_STRETCH,
+} PduiCrossAxisAlignment;
+
+typedef enum {
+    PDUI_MAIN_AXIS_SIZE_MAX,
+    PDUI_MAIN_AXIS_SIZE_MIN,
+} PduiMainAxisSize;
+
+typedef struct {
+    PduiMainAxisAlignment main_axis_alignment;
+    PduiCrossAxisAlignment cross_axis_alignment;
+    PduiMainAxisSize main_axis_size;
+    float spacing; // gap between children
+} PduiFlexStyle;
+
+// [Row] Lays children out left to right.
+PduiWidget* pdui_row(PduiArena* arena, PduiFlexStyle style, PduiWidget* const* children, int count);
+
+// [Column] Lays children out top to bottom.
+PduiWidget* pdui_column(
+    PduiArena* arena, PduiFlexStyle style, PduiWidget* const* children, int count);
+
+// [Flex] A Row or Column, chosen by `axis`.
+PduiWidget* pdui_flex(
+    PduiArena* arena, PduiAxis axis, PduiFlexStyle style, PduiWidget* const* children, int count);
+
+// [Expanded] Fills `flex` shares of the space left in a Row or Column. Where
+// the main axis is unbounded, it acts like its child.
+PduiWidget* pdui_expanded(PduiArena* arena, int flex, PduiWidget* child);
+
+// [Flexible] Like pdui_expanded, but the child may be smaller than its share.
+PduiWidget* pdui_flexible(PduiArena* arena, int flex, PduiWidget* child);
+
+// [Spacer] Takes `flex` shares of empty space in a Row or Column.
+PduiWidget* pdui_spacer(PduiArena* arena, int flex);
+
+// [Wrap] Lays children out left to right, starting a new line when one does
+// not fit. `spacing` is the gap within a line, `run_spacing` between lines.
+PduiWidget* pdui_wrap(
+    PduiArena* arena, float spacing, float run_spacing, PduiWidget* const* children, int count);
+
+// [Align] Fills the available space and positions its child inside. Shrinks
+// to the child on an unbounded axis.
+PduiWidget* pdui_align(PduiArena* arena, PduiAlignment alignment, PduiWidget* child);
+
+// [Center] Centers its child in the available space.
+PduiWidget* pdui_center(PduiArena* arena, PduiWidget* child);
+
+// [Stack] Layers children, first at the bottom. Sizes to the largest child
+// that is not Positioned, or fills the space when all are.
+PduiWidget* pdui_stack(
+    PduiArena* arena, PduiAlignment alignment, PduiWidget* const* children, int count);
+
+// [Positioned] Pins a Stack child by its distance from the edges. Setting
+// both sides of an axis stretches it; PDUI_UNSET leaves a side free.
+PduiWidget* pdui_positioned(
+    PduiArena* arena, float left, float top, float right, float bottom, PduiWidget* child);
+
+// [Positioned.fill] Stretches a child over its whole Stack.
+PduiWidget* pdui_positioned_fill(PduiArena* arena, PduiWidget* child);
+
+// [IndexedStack] Shows one child at a time. All children are laid out, and
+// only the visible one takes focus and presses.
+PduiWidget* pdui_indexed_stack(
+    PduiArena* arena, int index, PduiAlignment alignment, PduiWidget* const* children, int count);
+
+// [PageView] Pages that slide sideways. `position` is in pages, so 1.5 is
+// halfway between pages 1 and 2. The nearest page takes focus and presses.
+PduiWidget* pdui_page_view(
+    PduiArena* arena, float position, PduiWidget* const* children, int count);
+
+// [showDialog] Shows `dialog` over `body`, where it takes all focus and
+// presses. A NULL dialog shows only the body. Pass a dither pattern as the
+// scrim to keep the body visible underneath.
+PduiWidget* pdui_overlay(PduiArena* arena, PduiWidget* body, PduiWidget* dialog,
+    PduiAlignment alignment, LCDColor scrim, int has_scrim);
+
+// ---------------------------------------------------------------------------
+// Text
+// ---------------------------------------------------------------------------
+
+typedef struct {
+    PDTextAlignment align; // center and right fill the available width
+    int tracking; // extra px between letters
+    int leading; // extra px between lines
+} PduiTextStyle;
+
+// [Text] One line of text.
+PduiWidget* pdui_text(PduiArena* arena, const char* text, LCDFont* font);
+
+// [Text + TextStyle] One line of text with alignment and letter spacing.
+PduiWidget* pdui_text_styled(
+    PduiArena* arena, const char* text, LCDFont* font, PduiTextStyle style);
+
+// [Text(overflow: ellipsis)] One line of text, cut with "..." when too long.
+PduiWidget* pdui_text_ellipsis(PduiArena* arena, const char* text, LCDFont* font);
+
+// [Text(softWrap: true)] Text wrapped to the available width. Keeps '\n', and
+// breaks words wider than a line.
+PduiWidget* pdui_paragraph(PduiArena* arena, const char* text, LCDFont* font);
+
+// [Text(textAlign:)] Wrapped text with alignment, letter and line spacing.
+PduiWidget* pdui_paragraph_styled(
+    PduiArena* arena, const char* text, LCDFont* font, PduiTextStyle style);
+
+// [none] One line that scrolls sideways when it is too long. Increase `shift`
+// each frame to move it.
+PduiWidget* pdui_marquee(PduiArena* arena, const char* text, LCDFont* font, float shift);
+
+// [DefaultTextStyle] Sets the font for text below it that has none.
+PduiWidget* pdui_default_text_style(PduiArena* arena, LCDFont* font, PduiWidget* child);
+
+// ---------------------------------------------------------------------------
+// Images
+// ---------------------------------------------------------------------------
+
+// [Image] A bitmap at its own size, or scaled when the parent forces another.
+PduiWidget* pdui_image(PduiArena* arena, LCDBitmap* bitmap);
+
+// [Transform.flip] A bitmap mirrored on either axis.
+PduiWidget* pdui_image_flipped(PduiArena* arena, LCDBitmap* bitmap, LCDBitmapFlip flip);
+
+// [DecorationImage(repeat:)] Repeats a bitmap behind its child. Sizes like
+// pdui_colored_box.
+PduiWidget* pdui_tiled_image(PduiArena* arena, LCDBitmap* bitmap, PduiWidget* child);
+
+// [DecorationImage(centerSlice:)] Stretches a bitmap behind its child while
+// keeping the corners intact. `slice` is the border in bitmap px, and also
+// insets the child.
+PduiWidget* pdui_nine_patch(
+    PduiArena* arena, LCDBitmap* bitmap, PduiEdgeInsets slice, PduiWidget* child);
+
+// [Image (animated GIF)] Loops through the frames of a bitmap table. `time`
+// is in seconds on a clock you choose.
+PduiWidget* pdui_animated_image(PduiArena* arena, LCDBitmapTable* table, float time, float fps);
+
+// [flame_tiled package] A tilemap, scrolled and clipped. Sizes to the whole
+// map where there is room.
+PduiWidget* pdui_tilemap(PduiArena* arena, LCDTileMap* map, float scroll_x, float scroll_y);
+
+// [video_player package] The frame of a .pdv video at `time` seconds. Decodes
+// while building, so leave it out when hidden. Returns NULL if decoding fails.
+PduiWidget* pdui_video(PduiArena* arena, LCDVideoPlayer* player, float time, int loop);
+
+// [video_player package] Advances and shows a video stream. Build it once per
+// frame. Returns NULL until data arrives.
+PduiWidget* pdui_video_stream(PduiArena* arena, LCDStreamPlayer* stream);
+
+#define PDUI_QR_MAX_SIZE 57
+#define PDUI_QR_MAX_TEXT 271
+
+typedef struct {
+    int size; // modules per side; 0 = empty
+    uint8_t modules[(PDUI_QR_MAX_SIZE * PDUI_QR_MAX_SIZE + 7) / 8]; // 1 = black, row-major
+} PduiQrCode;
+
+// Encodes up to PDUI_QR_MAX_TEXT bytes. Returns 0 when the text is longer. Too
+// slow to run every frame.
+int pdui_qr_encode(PduiQrCode* qr, const char* text);
+
+// [qr_flutter package] The largest square QR code that fits, with the white
+// border scanners need. Blank when the box is too small.
+PduiWidget* pdui_qr_code(PduiArena* arena, const PduiQrCode* qr);
+
+// ---------------------------------------------------------------------------
+// Painting effects
+// ---------------------------------------------------------------------------
+
+// `bounds` is in px of the drawing target, usually the screen. Drawing is
+// clipped to it.
+typedef void (*PduiCustomPaintFn)(PlaydateAPI* pd, PduiRect bounds, void* userdata);
+
+// [CustomPaint] Calls your function to draw anything. Fills the available
+// space, and takes the minimum on an unbounded axis.
+PduiWidget* pdui_custom_paint(PduiArena* arena, PduiCustomPaintFn fn, void* userdata);
+
+// [ClipRect] Clips its child to its bounds.
+PduiWidget* pdui_clip_rect(PduiArena* arena, PduiWidget* child);
+
+// [none] Inverts its child's pixels, to highlight a selection.
+PduiWidget* pdui_invert_box(PduiArena* arena, PduiWidget* child);
+
+// [ColorFiltered] Paints text and bitmaps with a draw mode, such as
+// kDrawModeFillWhite for white text. Filled shapes are unaffected.
+PduiWidget* pdui_draw_mode(PduiArena* arena, LCDBitmapDrawMode mode, PduiWidget* child);
+
+// [ShaderMask] Shows its child only where `stencil` is white. With `tile` the
+// stencil repeats, and its width must be a multiple of 32. Allocates a bitmap
+// the size of the child every frame.
+PduiWidget* pdui_stencil(PduiArena* arena, LCDBitmap* stencil, int tile, PduiWidget* child);
+
+// [Visibility] Hides its child. With `maintain_size` the child keeps its
+// space but takes no focus or presses.
+PduiWidget* pdui_visibility(PduiArena* arena, int visible, int maintain_size, PduiWidget* child);
+
+// [Transform.translate] Draws its child `dx`, `dy` px away. Not clipped.
+PduiWidget* pdui_offset_box(PduiArena* arena, float dx, float dy, PduiWidget* child);
+
+// [Transform.rotate / .scale] Rotates its child clockwise in degrees and
+// scales it, about its center. Not clipped. Allocates a bitmap the size of
+// the child every frame, except at (0, 1, 1).
+PduiWidget* pdui_transform(
+    PduiArena* arena, float angle, float scale_x, float scale_y, PduiWidget* child);
+
+// Zero-initialize.
+typedef struct {
+    LCDBitmap* bitmap;
+    int version;
+    int width;
+    int height;
+} PduiRepaintCache;
+
+// [RepaintBoundary] Paints its child once into `cache`, then reuses the
+// bitmap. Repaints when `version` or the size changes.
+PduiWidget* pdui_repaint_boundary(
+    PduiArena* arena, PduiRepaintCache* cache, int version, PduiWidget* child);
+
+// Frees the bitmap. The cache can be used again.
+void pdui_repaint_cache_free(PduiRepaintCache* cache, PlaydateAPI* pd);
+
+// ---------------------------------------------------------------------------
+// Scrolling
+//
+// Every scrollable takes the offset in px that you keep between frames. After
+// pdui_render_frame, clamp it to its *_max_scroll, or use *_reveal_offset for
+// the smallest change that shows an item:
+//
+//     offset += pd->system->getCrankChange();
+//     PduiWidget* list = pdui_list_view(&arena, style, offset, items, count);
+//     pdui_render_frame(list, pd);
+//     offset = fminf(fmaxf(offset, 0.0f), pdui_list_view_max_scroll(list));
+//
+// The *_builder widgets and pdui_section_view only build visible items, so
+// they handle thousands. Their items take presses, but pdui_focus_apply and
+// pdui_focus_move skip them: set `focused` in the builder.
+// ---------------------------------------------------------------------------
+
+typedef enum {
+    PDUI_SCROLLBAR_AUTO, // shown when the content overflows
+    PDUI_SCROLLBAR_HIDDEN,
+} PduiScrollbarMode;
+
+// Replaces the built-in scrollbar.
+typedef void (*PduiScrollbarDraw)(PlaydateAPI* pd, PduiRect track, PduiRect thumb, void* userdata);
+
+// Returns NULL to leave an item out.
+typedef PduiWidget* (*PduiItemBuilder)(PduiArena* arena, int index, void* userdata);
+
+typedef struct {
+    PduiAxis axis;
+    float spacing;
+    PduiScrollbarMode scrollbar;
+    PduiScrollbarDraw scrollbar_draw;
+    void* scrollbar_userdata;
+} PduiListViewStyle;
+
+// [ListView] A scrolling list of items of any size.
+PduiWidget* pdui_list_view(PduiArena* arena, PduiListViewStyle style, float offset,
+    PduiWidget* const* children, int count);
+float pdui_list_view_max_scroll(const PduiWidget* list_view);
+float pdui_list_view_reveal_offset(const PduiWidget* list_view, int index);
+
+// [ListView.builder] A scrolling list that only builds visible items. Every
+// item is `item_extent` px long.
+PduiWidget* pdui_list_view_builder(PduiArena* arena, PduiListViewStyle style, float item_extent,
+    int item_count, float offset, PduiItemBuilder builder, void* userdata);
+float pdui_list_view_builder_max_scroll(const PduiWidget* lvb);
+float pdui_list_view_builder_reveal_offset(const PduiWidget* lvb, int index);
+
+typedef struct {
+    int cross_count; // columns, or rows when horizontal; 0 = 1
+    float main_spacing; // gap along the scroll direction
+    float cross_spacing;
+    float aspect_ratio; // cell width / height; 0 = 1
+    PduiScrollbarMode scrollbar;
+    PduiScrollbarDraw scrollbar_draw;
+    void* scrollbar_userdata;
+    PduiAxis axis; // horizontal fills top to bottom, then right
+} PduiGridViewStyle;
+
+// [GridView.count] A scrolling grid.
+PduiWidget* pdui_grid_view(PduiArena* arena, PduiGridViewStyle style, float offset,
+    PduiWidget* const* children, int count);
+float pdui_grid_view_max_scroll(const PduiWidget* grid_view);
+float pdui_grid_view_reveal_offset(const PduiWidget* grid_view, int index);
+
+// [GridView.builder] A scrolling grid that only builds visible items.
+PduiWidget* pdui_grid_view_builder(PduiArena* arena, PduiGridViewStyle style, int item_count,
+    float offset, PduiItemBuilder builder, void* userdata);
+float pdui_grid_view_builder_max_scroll(const PduiWidget* gvb);
+float pdui_grid_view_builder_reveal_offset(const PduiWidget* gvb, int index);
+
+typedef struct {
+    int cross_count; // columns; 0 = 1
+    float item_extent; // row height, required
+    float header_extent; // 0 = no headers
+    float main_spacing; // gap after each row and header
+    float cross_spacing;
+    int pin_headers; // keep the current header at the top
+    PduiScrollbarMode scrollbar;
+    PduiScrollbarDraw scrollbar_draw;
+    void* scrollbar_userdata;
+} PduiSectionViewStyle;
+
+typedef PduiWidget* (*PduiSectionItemBuilder)(
+    PduiArena* arena, int section, int index, void* userdata);
+
+// [SliverMainAxisGroup + PinnedHeaderSliver] A vertical list or grid split
+// into sections with headers, which only builds what is visible. `counts`
+// holds the items per section, and `header` receives the section number. Give
+// pinned headers an opaque background, since rows scroll under them.
+PduiWidget* pdui_section_view(PduiArena* arena, PduiSectionViewStyle style, const int* counts,
+    int section_count, float offset, PduiItemBuilder header, PduiSectionItemBuilder item,
+    void* userdata);
+float pdui_section_view_max_scroll(const PduiWidget* section_view);
+
+// Keeps the item clear of a pinned header. The first row also reveals its
+// header.
+float pdui_section_view_reveal_offset(const PduiWidget* section_view, int section, int index);
+
+// [SingleChildScrollView] Scrolls one child, such as a Column.
+PduiWidget* pdui_single_child_scroll_view(
+    PduiArena* arena, PduiAxis axis, float offset, PduiWidget* child);
+float pdui_scroll_view_max_scroll(const PduiWidget* scroll_view);
+
+// Optional momentum and easing for an offset. Zero-initialize, call
+// pdui_scroll_tick once per frame, and pass `offset` to the widget.
+typedef struct {
+    float offset;
+    float velocity; // px per second
+    float target;
+    int has_target;
+} PduiScrollSim;
+
+void pdui_scroll_by(PduiScrollSim* sim, float delta); // stops any motion
+void pdui_scroll_fling(PduiScrollSim* sim, float velocity);
+void pdui_scroll_to(PduiScrollSim* sim, float target);
+int pdui_scroll_settled(const PduiScrollSim* sim);
+float pdui_scroll_tick(PduiScrollSim* sim, float dt, float max_scroll);
+
+// ---------------------------------------------------------------------------
+// Controls
+// ---------------------------------------------------------------------------
+
+typedef void (*PduiOnPress)(void* userdata);
+
+// [GestureDetector] Reacts to A while focused, and draws a focus ring behind
+// its child, so pad an opaque child by 2 px. See pdui_focus_apply and
+// pdui_dispatch_press.
+PduiWidget* pdui_button(
+    PduiArena* arena, int focused, PduiOnPress on_press, void* userdata, PduiWidget* child);
+
+// [Checkbox] A Button with a checkbox and a label. Flip `checked` in
+// `on_toggle`.
+PduiWidget* pdui_checkbox(PduiArena* arena, int checked, int focused, PduiOnPress on_toggle,
+    void* userdata, PduiWidget* label);
+
+// [Radio] A Button with a radio mark and a label.
+PduiWidget* pdui_radio(PduiArena* arena, int selected, int focused, PduiOnPress on_select,
+    void* userdata, PduiWidget* label);
+
+typedef void (*PduiOnSelect)(int index, void* userdata);
+
+// [TabBar] A row of Buttons with the active one underlined. Show the matching
+// page with pdui_indexed_stack. Takes its font from pdui_default_text_style.
+PduiWidget* pdui_tab_bar(PduiArena* arena, const char* const* labels, int count, int active,
+    PduiOnSelect on_select, void* userdata);
+
+// [Slider] A bar with a round thumb at `value`, from 0 to 1. You move the
+// value and manage its focus; pdui_focus_apply only visits Buttons.
+PduiWidget* pdui_slider(PduiArena* arena, float value, int focused);
+
+// [LinearProgressIndicator] A bar filled to `value`, from 0 to 1.
+PduiWidget* pdui_progress_bar(PduiArena* arena, float value);
+
+// [CircularProgressIndicator] A rotating ring, 20 px wide. `time` is in
+// seconds.
+PduiWidget* pdui_spinner(PduiArena* arena, float time);
+
+// [DropdownButton] A settings row showing the current option between arrows.
+// You manage its focus, as with pdui_slider.
+PduiWidget* pdui_option_selector(PduiArena* arena, const char* label, int focused, LCDFont* font);
+
+// Moves an option index by left/right presses, wrapping around.
+int pdui_option_selector_step(int index, int count, PDButtons pushed);
+
+// ---------------------------------------------------------------------------
+// Focus and buttons
+// ---------------------------------------------------------------------------
+
+// Focuses the index-th reachable Button and no other. Returns how many
+// are reachable: hidden pages and the body behind a dialog are not. Call it
+// after building the tree and before pdui_render_frame.
+int pdui_focus_apply(PduiWidget* root, int index);
+
+// Returns the index of the nearest Button in the direction pressed, or `index`
+// when there is none. Call it after pdui_render_frame, and pass the result to
+// pdui_focus_apply on the next frame.
+int pdui_focus_move(PduiWidget* root, int index, PDButtons dir);
+
+// Runs the focused Button's callback when `pushed` contains A. Returns 1 if
+// one ran. Call it after pdui_render_frame.
+int pdui_dispatch_press(const PduiWidget* root, PDButtons pushed);
+
+// Zero-initialize one per button.
+typedef struct {
+    int frames;
+} PduiRepeat;
+
+// Key repeat for a held button: returns 1 on the frames that count as a press.
+// Timed for 50 fps.
+int pdui_repeat_step(PduiRepeat* r, int held);
+
+// Zero-initialize one per control.
+typedef struct {
+    float degrees;
+} PduiCrankTicks;
+
+// Turns crank motion into signed steps. Call it every frame with
+// getCrankChange().
+int pdui_crank_ticks(PduiCrankTicks* state, float crank_change, int ticks_per_revolution);
+
+// ---------------------------------------------------------------------------
+// Text entry
+//
+// The C API has no system keyboard, so pdui draws one.
+// ---------------------------------------------------------------------------
+
+typedef struct {
+    char* text; // your buffer, always NUL-terminated
+    size_t capacity; // bytes, including the NUL
+    size_t len;
+    int row; // highlighted key
+    int col;
+    int shift;
+} PduiKeyboardState;
+
+typedef enum {
+    PDUI_KEYBOARD_IDLE,
+    PDUI_KEYBOARD_CHANGED, // the text was edited
+    PDUI_KEYBOARD_SUBMIT, // ok was pressed
+} PduiKeyboardEvent;
+
+// Text already in `buffer` can be edited.
+void pdui_keyboard_init(PduiKeyboardState* state, char* buffer, size_t capacity);
+
+// Applies one frame of presses: the d-pad moves, A types, B deletes. Give the
+// keyboard all input while it is open.
+PduiKeyboardEvent pdui_keyboard_handle(PduiKeyboardState* state, PDButtons pushed);
+
+// [none] An on-screen keyboard with letters, digits and symbols, 119 px tall.
+PduiWidget* pdui_keyboard(PduiArena* arena, const PduiKeyboardState* state, LCDFont* font);
+
+typedef struct {
+    PduiKeyboardState kb;
+    int editing; // the keyboard is open
+    PduiRepeat rep_left;
+    PduiRepeat rep_right;
+    PduiRepeat rep_up;
+    PduiRepeat rep_down;
+} PduiTextFieldState;
+
+void pdui_text_field_init(PduiTextFieldState* state, char* buffer, size_t capacity);
+
+// Call every frame before building the tree. While `editing`, and on the
+// frame this returns SUBMIT, ignore the buttons yourself: the A that closes
+// the keyboard would reopen it.
+PduiKeyboardEvent pdui_text_field_handle(
+    PduiTextFieldState* state, PDButtons current, PDButtons pushed);
+
+// [TextField] A Button showing the text, or `placeholder` when empty. Pressing
+// it opens the keyboard.
+PduiWidget* pdui_text_field(PduiArena* arena, PduiTextFieldState* state, const char* placeholder,
+    int focused, LCDFont* font);
+
+// [none] The keyboard for a TextField. Returns NULL while closed, so it can
+// stay the last child of a Stack.
+PduiWidget* pdui_text_field_keyboard(
+    PduiArena* arena, const PduiTextFieldState* state, LCDFont* font);
+
+// ---------------------------------------------------------------------------
+// System
+// ---------------------------------------------------------------------------
+
+// 1 when the player has turned on Reduce Flashing.
+int pdui_reduce_flashing(void);
+
+// Whether something blinking is visible now. Always 1 with Reduce Flashing on.
+int pdui_blink_on(float time, float on_seconds, float off_seconds);
+
+// Must outlive the menu item.
+typedef struct {
+    PDMenuItem* item;
+    int* value;
+} PduiMenuBinding;
+
+// Add a system menu item that keeps *value up to date. Return 0 when the menu
+// is full (three items).
+int pdui_menu_bind_checkmark(PduiMenuBinding* binding, const char* title, int* value);
+int pdui_menu_bind_options(
+    PduiMenuBinding* binding, const char* title, const char** options, int count, int* value);
+
+// Shows a tree beside the system menu. Call it on kEventPause. The menu
+// covers the right half, and unpainted areas are transparent.
+void pdui_set_menu_image(PduiWidget* root, int x_offset);
+
+// Looks `key` up in the game's .strings file. Returns `key` when missing.
+const char* pdui_tr(PduiArena* arena, const char* key);
+
+// [none] A "use the crank" bubble for the right edge of the screen. Show it
+// while isCrankDocked(). A NULL label shows only the crank. Takes its font from
+// pdui_default_text_style.
+PduiWidget* pdui_crank_indicator(PduiArena* arena, const char* label, float time);
+
+// [none] The local time, in 12- or 24-hour format as set on the device.
+PduiWidget* pdui_clock(PduiArena* arena, LCDFont* font);
+
+// [battery_plus package] A battery icon with the charge level.
+PduiWidget* pdui_battery(PduiArena* arena);
+
+// [connectivity_plus package] A Wi-Fi icon, struck through when offline.
+PduiWidget* pdui_wifi(PduiArena* arena);
+
+// [games_services package] Rows of rank, name and score, with `player`
+// highlighted. NULL scores show a spinner.
+PduiWidget* pdui_leaderboard(
+    PduiArena* arena, const PDScoresList* scores, const char* player, float time, LCDFont* font);
+
+// ---------------------------------------------------------------------------
+// Animation helpers
+// ---------------------------------------------------------------------------
+
+// A fixed-duration timer. Tick it once per frame:
+//   pdui_anim_start(&a, 0.25f);
+//   float t = pdui_ease_out_cubic(pdui_anim_tick(&a, dt));
+//   position = pdui_lerpf(from, to, t);
+typedef struct {
+    float elapsed;
+    float duration;
+} PduiAnim;
+
+static inline void pdui_anim_start(PduiAnim* a, float duration) {
+    a->elapsed = 0.0f;
+    a->duration = duration;
+}
+
+static inline int pdui_anim_done(const PduiAnim* a) {
+    return a->elapsed >= a->duration;
+}
+
+// Returns progress from 0 to 1.
+static inline float pdui_anim_tick(PduiAnim* a, float dt) {
+    a->elapsed += dt;
+    if (a->duration <= 0.0f || a->elapsed >= a->duration) {
+        a->elapsed = a->duration;
+        return 1.0f;
+    }
+    return a->elapsed / a->duration;
+}
+
+static inline float pdui_lerpf(float from, float to, float t) {
+    return from + (to - from) * t;
+}
+
+// Easing curves, from 0 to 1.
+static inline float pdui_ease_in_quad(float t) {
+    return t * t;
+}
+static inline float pdui_ease_out_quad(float t) {
+    return t * (2.0f - t);
+}
+static inline float pdui_ease_in_out_quad(float t) {
+    return (t < 0.5f) ? 2.0f * t * t : 1.0f - 2.0f * (1.0f - t) * (1.0f - t);
+}
+static inline float pdui_ease_out_cubic(float t) {
+    float u = 1.0f - t;
+    return 1.0f - u * u * u;
+}
+static inline float pdui_ease_out_back(float t) { // overshoots
+    float u = t - 1.0f;
+    return 1.0f + u * u * (2.70158f * u + 1.70158f);
+}
+
+static inline float pdui_ease_in_cubic(float t) {
+    return t * t * t;
+}
+static inline float pdui_ease_in_quart(float t) {
+    return t * t * t * t;
+}
+static inline float pdui_ease_in_quint(float t) {
+    return t * t * t * t * t;
+}
+static inline float pdui_ease_in_sine(float t) {
+    return 1.0f - cosf(t * 1.5707963f);
+}
+static inline float pdui_ease_in_expo(float t) {
+    return (t <= 0.0f) ? 0.0f : exp2f(10.0f * (t - 1.0f));
+}
+static inline float pdui_ease_in_circ(float t) {
+    return 1.0f - sqrtf((t < 1.0f) ? 1.0f - t * t : 0.0f);
+}
+static inline float pdui_ease_in_back(float t) { // dips below 0
+    return t * t * (2.70158f * t - 1.70158f);
+}
+static inline float pdui_ease_in_elastic(float t) {
+    if (t <= 0.0f || t >= 1.0f)
+        return (t <= 0.0f) ? 0.0f : 1.0f;
+    return -exp2f(10.0f * (t - 1.0f)) * sinf((t - 1.075f) * 20.943951f);
+}
+static inline float pdui_ease_out_bounce(float t) {
+    if (t < 1.0f / 2.75f)
+        return 7.5625f * t * t;
+    if (t < 2.0f / 2.75f) {
+        t -= 1.5f / 2.75f;
+        return 7.5625f * t * t + 0.75f;
+    }
+    if (t < 2.5f / 2.75f) {
+        t -= 2.25f / 2.75f;
+        return 7.5625f * t * t + 0.9375f;
+    }
+    t -= 2.625f / 2.75f;
+    return 7.5625f * t * t + 0.984375f;
+}
+
+// Derive the other forms of any pdui_ease_in_* curve:
+//   pdui_ease_out(pdui_ease_in_expo, t)      fast start, slow end
+//   pdui_ease_in_out(pdui_ease_in_expo, t)   slow at both ends
+//   pdui_ease_out_in(pdui_ease_in_expo, t)   slow in the middle
+typedef float (*PduiEaseFn)(float t);
+
+static inline float pdui_ease_out(PduiEaseFn ease_in, float t) {
+    return 1.0f - ease_in(1.0f - t);
+}
+static inline float pdui_ease_in_out(PduiEaseFn ease_in, float t) {
+    return (t < 0.5f) ? 0.5f * ease_in(2.0f * t) : 1.0f - 0.5f * ease_in(2.0f - 2.0f * t);
+}
+static inline float pdui_ease_out_in(PduiEaseFn ease_in, float t) {
+    return (t < 0.5f) ? 0.5f * pdui_ease_out(ease_in, 2.0f * t)
+                      : 0.5f + 0.5f * ease_in(2.0f * t - 1.0f);
+}
+static inline float pdui_ease_in_bounce(float t) {
+    return 1.0f - pdui_ease_out_bounce(1.0f - t);
+}
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif // PDUI_H
