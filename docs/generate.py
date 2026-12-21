@@ -11,48 +11,67 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "docs" / "site"
 
+# BEM names; lengths in rem on the browser's 16 px base.
 CSS = """
-:root { --blue: #0553b1; --ink: #202124; --line: #e0e0e0; --bg: #fff; }
+:root { --blue: #0553b1; --ink: #202124; --muted: #5f6368; --line: #e0e0e0;
+        --bg: #fff; --code-bg: rgba(5, 83, 177, .06); }
 @media (prefers-color-scheme: dark) {
-  :root { --blue: #7cacf8; --ink: #e8eaed; --line: #3c4043; --bg: #1f1f1f; }
+  :root { --blue: #7cacf8; --ink: #e8eaed; --muted: #9aa0a6; --line: #3c4043; --bg: #1f1f1f; }
 }
-* { box-sizing: border-box; }
-body { margin: 0; font: 15px/1.6 -apple-system, "Segoe UI", Roboto, sans-serif;
-       color: var(--ink); background: var(--bg); }
-header { background: var(--blue); color: #fff; padding: 14px 24px;
-         font-size: 18px; font-weight: 600; }
-header a { color: #fff; text-decoration: none; }
-.wrap { display: flex; max-width: 1100px; margin: 0 auto; }
-nav { width: 240px; flex-shrink: 0; border-right: 1px solid var(--line);
-      padding: 16px; height: calc(100vh - 52px); overflow-y: auto;
-      position: sticky; top: 0; }
-nav input { width: 100%; padding: 6px 8px; margin-bottom: 12px;
-            border: 1px solid var(--line); border-radius: 4px;
-            background: var(--bg); color: var(--ink); }
-nav a { display: block; padding: 4px 8px; color: var(--ink);
-        text-decoration: none; border-radius: 4px; font-size: 14px; }
-nav a:hover { background: rgba(5, 83, 177, .08); }
-nav a.current { color: var(--blue); font-weight: 600; }
-main { padding: 24px 32px; min-width: 0; flex: 1; }
-h1 { font-size: 28px; font-weight: 500; margin: 0 0 4px; }
-.equiv { color: #5f6368; margin-bottom: 20px; }
-.equiv b { color: var(--blue); }
-pre { background: rgba(5, 83, 177, .06); border: 1px solid var(--line);
-      border-radius: 8px; padding: 14px; overflow-x: auto; font-size: 13px; }
-code { font-family: "SF Mono", Menlo, Consolas, monospace; }
-table { border-collapse: collapse; width: 100%; font-size: 14px; }
-td, th { border-bottom: 1px solid var(--line); padding: 8px 10px;
-         text-align: left; vertical-align: top; }
-th { color: #5f6368; font-weight: 600; }
-main a { color: var(--blue); }
-.desc { max-width: 72ch; }
+.page { box-sizing: border-box; margin: 0; color: var(--ink); background: var(--bg);
+        font: 1rem/1.5 -apple-system, "Segoe UI", Roboto, sans-serif; }
+.header { padding: 1rem 1.5rem; background: #0553b1; color: #fff;
+          font-size: 1.125rem; font-weight: 600; }
+.header__link { color: inherit; text-decoration: none; }
+.layout { display: flex; max-width: 74rem; margin: 0 auto; }
+.layout__main { flex: 1; min-width: 0; padding: 1.5rem 2rem; }
+.nav { box-sizing: border-box; position: sticky; top: 0; flex-shrink: 0;
+       width: 15rem; height: 100vh; padding: 1rem; overflow-y: auto;
+       border-right: 0.0625rem solid var(--line); }
+.nav__filter { box-sizing: border-box; width: 100%; margin-bottom: 0.75rem;
+               padding: 0.375rem 0.5rem; border: 0.0625rem solid var(--line);
+               border-radius: 0.25rem; background: var(--bg); color: var(--ink);
+               font: inherit; font-size: 0.875rem; }
+.nav__link { display: block; padding: 0.25rem 0.5rem; border-radius: 0.25rem;
+             color: var(--ink); font-size: 0.875rem; text-decoration: none; }
+.nav__link:hover { background: var(--code-bg); }
+.nav__link--current { color: var(--blue); font-weight: 600; }
+.nav__link--hidden { display: none; }
+.title { margin: 0 0 0.25rem; font-size: 1.75rem; font-weight: 500; overflow-wrap: anywhere; }
+.subtitle { margin: 2rem 0 0.75rem; font-size: 1.375rem; }
+.text { max-width: 72ch; }
+.equivalent { margin: 0 0 1.25rem; color: var(--muted); }
+.equivalent__name { color: var(--blue); }
+.code { font-family: "SF Mono", Menlo, Consolas, monospace; }
+.signature { margin: 1.25rem 0; padding: 0.875rem; overflow-x: auto;
+             border: 0.0625rem solid var(--line); border-radius: 0.5rem;
+             background: var(--code-bg); font-size: 0.8125rem; }
+.catalog { display: grid; gap: 1.25rem;
+           grid-template-columns: repeat(auto-fill, minmax(min(100%, 25.125rem), 1fr)); }
+.card { color: var(--ink); text-decoration: none; }
+.card__name { display: block; margin-top: 0.5rem; color: var(--blue); overflow-wrap: anywhere; }
+.card__equivalent { color: var(--muted); font-size: 0.875rem; }
+/* The size comes from the img attributes, a whole multiple of the capture's
+   400 x 240: any other scale drops lines from 1-bit art. */
+.shot { display: block; max-width: calc(100% - 0.125rem); height: auto;
+        border: 0.0625rem solid var(--line); border-radius: 0.375rem;
+        background: #fff; image-rendering: pixelated; }
+.shot--missing { display: grid; place-items: center; max-width: 25rem;
+                 aspect-ratio: 5 / 3; background: none; color: var(--muted); }
+.card:hover .shot, .card:focus-visible .shot { border-color: var(--blue); }
+@media (max-width: 74rem) { .shot--large { image-rendering: auto; } }
+@media (max-width: 47.5rem) {
+  .nav { display: none; }
+  .layout__main { padding: 1.25rem 1rem; }
+}
+@media (max-width: 28rem) { .shot { image-rendering: auto; } }
 """
 
 JS = """
 function filterNav(q) {
   q = q.toLowerCase();
-  document.querySelectorAll('nav a[data-name]').forEach(function (a) {
-    a.style.display = a.dataset.name.includes(q) ? '' : 'none';
+  document.querySelectorAll('.nav__link[data-name]').forEach(function (a) {
+    a.classList.toggle('nav__link--hidden', !a.dataset.name.includes(q));
   });
 }
 """
@@ -106,17 +125,31 @@ def write_readme(sections):
 
 def md_inline(s):
     s = html.escape(s)
-    s = re.sub(r"`([^`]+)`", r"<code>\1</code>", s)
+    s = re.sub(r"`([^`]+)`", r'<code class="code">\1</code>', s)
     return s
+
+
+def shot(name, scale=1):
+    """The capture from docs/capture.py: a GIF with a still for reduced motion."""
+    png, gif = (OUT / "img" / f"{name}{ext}" for ext in (".png", ".gif"))
+    if not png.exists():
+        return '<span class="shot shot--missing">no capture</span>'
+    img = (f'<img class="shot{" shot--large" if scale > 1 else ""}" '
+           f'src="img/{(gif if gif.exists() else png).name}" alt="{name} on a Playdate" '
+           f'width="{400 * scale}" height="{240 * scale}" loading="lazy">')
+    if not gif.exists():
+        return img
+    return ('<picture><source media="(prefers-reduced-motion: reduce)" '
+            f'srcset="img/{png.name}">{img}</picture>')
 
 
 def page(title, nav_html, body):
     return f"""<!DOCTYPE html>
-<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{html.escape(title)} - pdui API</title><style>{CSS}</style><script>{JS}</script></head>
-<body><header><a href="index.html">pdui</a> &nbsp;&middot;&nbsp; Playdate UI toolkit API reference</header>
-<div class="wrap"><nav><input placeholder="Filter widgets..." oninput="filterNav(this.value)">{nav_html}</nav>
-<main>{body}</main></div></body></html>"""
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{html.escape(title)} - pdui</title><style>{CSS}</style><script>{JS}</script></head>
+<body class="page"><header class="header"><a class="header__link" href="index.html">pdui</a> &middot; Playdate UI toolkit</header>
+<div class="layout"><nav class="nav"><input class="nav__filter" aria-label="Filter widgets" placeholder="Filter widgets..." oninput="filterNav(this.value)">{nav_html}</nav>
+<main class="layout__main">{body}</main></div></body></html>"""
 
 
 def main():
@@ -128,28 +161,31 @@ def main():
         old.unlink()
 
     def nav(current=None):
-        links = ['<a href="index.html">Overview</a>']
+        links = ['<a class="nav__link" href="index.html">Overview</a>']
         for name in sorted(w["name"] for w in widgets):
-            cls = ' class="current"' if name == current else ""
-            links.append(f'<a href="{name}.html" data-name="{name}"{cls}>{name}</a>')
+            mark = ' nav__link--current" aria-current="page' if name == current else ""
+            links.append(f'<a class="nav__link{mark}" href="{name}.html" data-name="{name}">{name}</a>')
         return "\n".join(links)
 
-    body = "<h1>pdui widgets</h1>"
+    body = ('<h1 class="title">pdui widgets</h1>'
+            '<p class="text">Flutter-style widgets in C for the Playdate. '
+            'Every picture was captured on a real console.</p>')
     for title, group in sections:
-        rows = "".join(
-            f'<tr><td><a href="{w["name"]}.html"><code>{w["name"]}</code></a></td>'
-            f'<td>{html.escape(w["flutter"]) or "&ndash;"}</td>'
-            f'<td class="desc">{md_inline(w["summary"])}</td></tr>'
+        cards = "".join(
+            f'<a class="card" href="{w["name"]}.html">{shot(w["name"])}'
+            f'<code class="code card__name">{w["name"]}</code>'
+            f'<span class="card__equivalent">{html.escape(w["flutter"])}</span></a>'
             for w in group)
-        body += (f"<h3>{html.escape(title)}</h3>"
-                 f"<table><tr><th>Widget</th><th>Flutter</th><th></th></tr>{rows}</table>")
+        body += (f'<h2 class="subtitle">{html.escape(title)}</h2>'
+                 f'<div class="catalog">{cards}</div>')
     (OUT / "index.html").write_text(page("Widgets", nav(), body))
 
     for w in widgets:
-        equiv = f'<p class="equiv">Flutter: <b>{html.escape(w["flutter"])}</b></p>' if w["flutter"] else ""
-        body = (f"<h1><code>{w['name']}</code></h1>{equiv}"
-                f"<pre><code>{html.escape(w['sig'])}</code></pre>"
-                f'<p class="desc">{md_inline(w["doc"])}</p>')
+        equiv = (f'<p class="equivalent">Flutter: <b class="equivalent__name">'
+                 f'{html.escape(w["flutter"])}</b></p>') if w["flutter"] else ""
+        body = (f'<h1 class="title code">{w["name"]}</h1>{equiv}{shot(w["name"], scale=2)}'
+                f'<pre class="code signature">{html.escape(w["sig"])}</pre>'
+                f'<p class="text">{md_inline(w["doc"])}</p>')
         (OUT / f"{w['name']}.html").write_text(page(w["name"], nav(w["name"]), body))
 
     print(f"generated {len(widgets) + 1} pages in {OUT}, and the README table")

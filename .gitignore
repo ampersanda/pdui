@@ -4,3 +4,4 @@ build-device/
 Source/pdex.*
 .DS_Store
 netimg.p1b
+__pycache__/

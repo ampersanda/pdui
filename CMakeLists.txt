@@ -24,13 +24,24 @@ endif()
 set(CMAKE_CONFIGURATION_TYPES "Debug;Release")
 set(CMAKE_XCODE_GENERATE_SCHEME TRUE)
 
-set(PLAYDATE_GAME_NAME pdui_demo)
-set(PLAYDATE_GAME_DEVICE pdui_demo_DEVICE)
+# ON builds the widget catalog (example/catalog.c), for the docs screenshots.
+option(PDUI_CATALOG "Build the widget catalog instead of the demo" OFF)
+if (PDUI_CATALOG)
+	set(PLAYDATE_GAME_NAME pdui_catalog)
+else()
+	set(PLAYDATE_GAME_NAME pdui_demo)
+endif()
+set(PLAYDATE_GAME_DEVICE ${PLAYDATE_GAME_NAME}_DEVICE)
 
 project(${PLAYDATE_GAME_NAME} C ASM)
 
 include_directories(src/pdui)
 file(GLOB PDUI_SOURCES CONFIGURE_DEPENDS src/pdui/*.c example/*.c)
+if (PDUI_CATALOG)
+	list(FILTER PDUI_SOURCES EXCLUDE REGEX "example/(main|page_.*)\\.c$")
+else()
+	list(FILTER PDUI_SOURCES EXCLUDE REGEX "example/catalog\\.c$")
+endif()
 
 if (TOOLCHAIN STREQUAL "armgcc")
 	add_executable(${PLAYDATE_GAME_DEVICE} ${PDUI_SOURCES})
