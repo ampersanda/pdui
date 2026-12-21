@@ -42,8 +42,8 @@ static int during(float start, float stop) {
 }
 
 // Part of an ellipse as a line, `drawn` from 0 to 1.
-static void curve(PduiCanvas* c, float x, float y, float width, float height, float from, float to,
-    float drawn) {
+static void curve(
+    PduiCanvas* c, float x, float y, float width, float height, float from, float to, float drawn) {
     enum { POINTS = 49 };
     float xy[2 * POINTS];
     for (int i = 0; i < POINTS; i++) {
@@ -167,8 +167,8 @@ static const struct {
 
 // A child in the middle of a box around `x`.
 static PduiWidget* place(PduiArena* a, float x, float top, float height, PduiWidget* child) {
-    return pdui_positioned(a, x - 200.0f, top, 200.0f - x, 240.0f - top - height,
-        pdui_center(a, child));
+    return pdui_positioned(
+        a, x - 200.0f, top, 200.0f - x, 240.0f - top - height, pdui_center(a, child));
 }
 
 static PduiWidget* film(PduiArena* a) {
@@ -189,8 +189,8 @@ static PduiWidget* film(PduiArena* a) {
     for (int i = 0; i < FORMULAS; i++) {
         if (during(formulas[i].start, formulas[i].stop))
             layers[count++] = place(a, formulas[i].x, 178.0f, 60.0f,
-                pdui_math(a, formulas[i].tex, big, small,
-                    pdui_progress(t, formulas[i].start, 1.0f)));
+                pdui_math(
+                    a, formulas[i].tex, big, small, pdui_progress(t, formulas[i].start, 1.0f)));
     }
 
     return pdui_stack(a, PDUI_ALIGNMENT_TOP_LEFT, layers, count);

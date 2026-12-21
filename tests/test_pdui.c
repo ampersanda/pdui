@@ -791,12 +791,11 @@ PDUI_TEST(a_canvas_takes_a_formula) {
     PDUI_CHECK(NEAR(line_length, 10.0f)); // the bar of the fraction
 }
 PDUI_TEST(broken_formulas_do_no_harm) {
-    static const char* const broken[] = { "", "}", "{", "^", "a^", "_^_", "\\", "\\frac",
-        "\\frac{", "\\frac{a}", "\\sqrt", "{{{{{{{{{{a}}}}}}}}}}",
-        "\\frac\\frac\\frac\\frac\\frac\\frac\\frac\\frac\\frac\\frac\\frac\\frac", "a}b",
-        "\\left", "\\left(",
-        "\\left(a", "\\right)", "a\\right)b", "\\left(\\frac{\\right)}", "\\bar", "\\sum^",
-        "\\notacommand" };
+    static const char* const broken[] = { "", "}", "{", "^", "a^", "_^_", "\\", "\\frac", "\\frac{",
+        "\\frac{a}", "\\sqrt", "{{{{{{{{{{a}}}}}}}}}}",
+        "\\frac\\frac\\frac\\frac\\frac\\frac\\frac\\frac\\frac\\frac\\frac\\frac", "a}b", "\\left",
+        "\\left(", "\\left(a", "\\right)", "a\\right)b", "\\left(\\frac{\\right)}", "\\bar",
+        "\\sum^", "\\notacommand" };
     for (size_t i = 0; i < sizeof(broken) / sizeof(broken[0]); i++)
         PDUI_CHECK(formula_size(broken[i]).height >= 0.0f);
     PDUI_CHECK(pdui_math(&arena, NULL, NULL, NULL, 1.0f) == NULL);

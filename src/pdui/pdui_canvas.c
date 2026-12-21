@@ -207,8 +207,7 @@ void pdui_canvas_path(PduiCanvas* c, const float* xy, int count, float drawn) {
         const float* a = xy + 2 * (size_t)i - 2;
         float length = pdui_distf(a[0], a[1], a[2], a[3]);
         float part = (length > left) ? left / length : 1.0f;
-        pdui_canvas_line(
-            c, a[0], a[1], pdui_lerpf(a[0], a[2], part), pdui_lerpf(a[1], a[3], part));
+        pdui_canvas_line(c, a[0], a[1], pdui_lerpf(a[0], a[2], part), pdui_lerpf(a[1], a[3], part));
         left -= length;
     }
 }

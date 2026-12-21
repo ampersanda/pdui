@@ -946,8 +946,8 @@ void pdui_canvas_path(PduiCanvas* c, const float* xy, int count, float drawn);
 
 // Draws a formula with its middle at x, y, to label a drawing. See pdui_math.
 // The transform moves the formula, but does not turn or scale it.
-void pdui_canvas_math(PduiCanvas* c, const char* tex, float x, float y, LCDFont* font,
-    LCDFont* small, float written);
+void pdui_canvas_math(
+    PduiCanvas* c, const char* tex, float x, float y, LCDFont* font, LCDFont* small, float written);
 
 // ---------------------------------------------------------------------------
 // Numbers

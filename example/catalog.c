@@ -424,9 +424,9 @@ static PduiWidget* s_math(PduiArena* a) {
 static PduiWidget* s_math_symbols(PduiArena* a) { // for docs/latex.md
     static const char* const rows[] = {
         ("\\alpha  \\beta  \\gamma  \\delta  \\epsilon  \\theta  \\lambda  \\mu  \\pi  "
-            "\\rho  \\sigma"),
+         "\\rho  \\sigma"),
         ("\\tau  \\phi  \\omega  \\Gamma  \\Delta  \\Sigma  \\Omega  \\partial  \\nabla  "
-            "\\infty  90^\\circ"),
+         "\\infty  90^\\circ"),
         "\\times \\div \\cdot \\pm \\le \\ge \\ne \\approx \\in \\to \\Rightarrow",
         "\\sum_{i=1}^n i = \\frac{n(n+1)}{2}   \\int_0^1 x^2 dx   \\left(\\frac{a}{b}\\right)^2",
         "\\lim_{x \\to 0} \\sqrt{x}   \\vec{v}  \\hat{x}  \\bar{y}",
@@ -1062,7 +1062,7 @@ static PduiWidget* step_box(PduiArena* a, int i, int active) {
 }
 
 static PduiWidget* s_render_frame(PduiArena* a) {
-    int active = (int)(t / 1.5f) % 5;
+    int active = (int)(t / 1.5f) % 5; // 0 to 4
 
     return pdui_stack(a, PDUI_ALIGNMENT_TOP_LEFT,
         PDUI_CHILDREN(pdui_positioned_fill(a, pdui_canvas(a, draw_arrows, NULL)),
@@ -1070,6 +1070,7 @@ static PduiWidget* s_render_frame(PduiArena* a) {
             step_box(a, 3, active == 3), step_box(a, 4, active == 4),
             pdui_positioned(a, 16.0f, 168.0f, 16.0f, PDUI_UNSET,
                 pdui_column(a, (PduiFlexStyle){ .spacing = 6.0f },
+                    // NOLINTNEXTLINE(clang-analyzer-security.ArrayBound): active is 0 to 4
                     PDUI_CHILDREN(pdui_text(a, steps[active].text, NULL),
                         pdui_text(a, steps[active].code, NULL))))));
 }
