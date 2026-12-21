@@ -10,6 +10,7 @@ PlaydateAPI* pdui_pd;
 
 void pdui_init(PlaydateAPI* pd) {
     pdui_pd = pd;
+    pdui_text_init(pd);
 }
 
 // ---------------------------------------------------------------------------

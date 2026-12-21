@@ -86,6 +86,20 @@ static void fake_free_bitmap(LCDBitmap* b) {
 static void fake_draw_bitmap(LCDBitmap* b, int x, int y, LCDBitmapFlip f) {
     (void)b, (void)x, (void)y, (void)f;
 }
+#define PATCH 16 // px per side
+static int misaligned; // nine-patch pieces whose unscaled edge is off the box's edge
+static void fake_bitmap_data(LCDBitmap* b, int* w, int* h, int* row, uint8_t** m, uint8_t** d) {
+    (void)b, (void)row, (void)m, (void)d;
+    *w = *h = PATCH;
+}
+static int off_edge(float at, float start, float extent) {
+    return at != start && at + PATCH != start + extent;
+}
+static void fake_draw_scaled(LCDBitmap* b, int x, int y, float sx, float sy) {
+    (void)b;
+    misaligned += (sx == 1.0f && off_edge((float)x, clip.x, clip.width))
+        || (sy == 1.0f && off_edge((float)y, clip.y, clip.height));
+}
 static void fake_push(LCDBitmap* b) { // one level is enough here
     (void)b;
     clip_outside = clip;
@@ -376,6 +390,19 @@ static void a_full_arena_never_crashes(void) {
     }
 }
 
+static uint8_t system_font_bytes;
+static LCDFont* fake_load_font(const char* path, const char** err) {
+    (void)err;
+    return strstr(path, "Asheville-Sans-14-Light") ? (LCDFont*)&system_font_bytes : NULL;
+}
+
+// The device measures a NULL font as 0 px tall, so pdui never passes one.
+static void text_without_a_font_uses_the_system_font(void) {
+    reset();
+    render(pdui_text(&arena, "a", NULL), 50.0f, 20.0f);
+    CHECK(font == (LCDFont*)&system_font_bytes);
+}
+
 static void null_text_style_keeps_the_outer_font(void) {
     reset();
     LCDFont* outer = (LCDFont*)memory;
@@ -383,6 +410,18 @@ static void null_text_style_keeps_the_outer_font(void) {
                &arena, outer, pdui_default_text_style(&arena, NULL, pdui_text(&arena, "a", NULL))),
         50.0f, 20.0f);
     CHECK(font == outer);
+}
+
+// The strips between the corners once sat 1 px off, which clipped the border.
+static void nine_patch_edges_line_up_at_fractional_positions(void) {
+    misaligned = 0;
+    for (int i = 0; i < 40; i++) {
+        reset();
+        PduiWidget* patch = pdui_nine_patch(&arena, (LCDBitmap*)memory, pdui_edge_insets_all(5.0f),
+            pdui_sized_box(&arena, 50.0f + (float)i * 0.3f, 40.0f + (float)i * 0.7f, NULL));
+        render(pdui_padding_all(&arena, 10.0f + (float)i * 0.37f, patch), 300.0f, 200.0f);
+    }
+    CHECK(misaligned == 0);
 }
 
 // --- rounding, sizing and memory ---------------------------------------------
@@ -665,6 +704,7 @@ int main(int argc, char** argv) {
     gfx.getFontHeight = fake_height;
     gfx.drawText = fake_draw;
     gfx.setFont = fake_font;
+    gfx.loadFont = fake_load_font;
     gfx.setTextTracking = fake_set_tracking;
     gfx.getTextTracking = fake_get_tracking;
     gfx.setClipRect = fake_clip;
@@ -675,6 +715,8 @@ int main(int argc, char** argv) {
     gfx.newBitmap = fake_new_bitmap;
     gfx.freeBitmap = fake_free_bitmap;
     gfx.drawBitmap = fake_draw_bitmap;
+    gfx.drawScaledBitmap = fake_draw_scaled;
+    gfx.getBitmapData = fake_bitmap_data;
     gfx.pushContext = fake_push;
     gfx.popContext = fake_pop;
     sys.getReduceFlashing = fake_reduce;
@@ -697,6 +739,8 @@ int main(int argc, char** argv) {
     flex_shares_out_what_fixed_children_leave();
     a_full_arena_never_crashes();
     null_text_style_keeps_the_outer_font();
+    text_without_a_font_uses_the_system_font();
+    nine_patch_edges_line_up_at_fractional_positions();
     rows_keep_their_distance_while_scrolling();
     text_stays_put_inside_a_scrolling_row();
     flex_shares_leave_no_gaps_or_overlaps();

@@ -111,16 +111,18 @@ void pdui_paint_nine_patch(const PduiWidget* w, PlaydateAPI* pd, float x, float 
     PduiEdgeInsets in = w->as.nine_patch.slice;
     PduiSpan columns[3];
     PduiSpan rows[3];
-    pdui_nine_patch_spans(columns, in.left, in.right, src.width, w->size.width);
-    pdui_nine_patch_spans(rows, in.top, in.bottom, src.height, w->size.height);
+    // Whole pixels, so the corners and the strips between them round alike.
+    PduiPixels box = pdui_pixels(x, y, w->size);
+    pdui_nine_patch_spans(columns, in.left, in.right, src.width, (float)box.width);
+    pdui_nine_patch_spans(rows, in.top, in.bottom, src.height, (float)box.height);
     for (int i = 0; i < 9; i++) {
         PduiSpan h = columns[i % 3];
         PduiSpan v = rows[i / 3];
         if (h.src_extent <= 0.0f || v.src_extent <= 0.0f || h.dst_extent <= 0.0f
             || v.dst_extent <= 0.0f)
             continue;
-        float left = x + h.dst;
-        float top = y + v.dst;
+        float left = (float)box.x + h.dst;
+        float top = (float)box.y + v.dst;
         float sx = h.dst_extent / h.src_extent;
         float sy = v.dst_extent / v.src_extent;
         // Draw the whole bitmap, scaled for this region and clipped to it.

@@ -88,9 +88,18 @@ static float pdui_align_x(PDTextAlignment align, float x, float box_w, float lin
 
 static LCDFont* pdui_ambient_font; // during layout
 
+// drawText's own default. The device measures a NULL font as 0 px tall.
+static LCDFont* pdui_system_font;
+
+void pdui_text_init(PlaydateAPI* pd) {
+    if (pd->graphics->loadFont != NULL)
+        pdui_system_font
+            = pd->graphics->loadFont("/System/Fonts/Asheville-Sans-14-Light.pft", NULL);
+}
+
 void pdui_label_resolve_font(LCDFont** font) {
     if (*font == NULL)
-        *font = pdui_ambient_font;
+        *font = (pdui_ambient_font != NULL) ? pdui_ambient_font : pdui_system_font;
 }
 
 PduiWidget* pdui_default_text_style(PduiArena* arena, LCDFont* font, PduiWidget* child) {

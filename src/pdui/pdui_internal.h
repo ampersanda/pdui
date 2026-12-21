@@ -360,6 +360,7 @@ static inline int pdui_is_continuation(char byte) { // of a UTF-8 sequence
     return ((unsigned char)byte & 0xC0) == 0x80;
 }
 
+void pdui_text_init(PlaydateAPI* pd); // from pdui_init
 void pdui_label_resolve_font(LCDFont** font); // NULL becomes the DefaultTextStyle
 float pdui_label_width(PlaydateAPI* pd, const PduiLabel* label);
 void pdui_draw_label_centered(PlaydateAPI* pd, const PduiLabel* label, PduiRect box);
