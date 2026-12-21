@@ -68,10 +68,11 @@ class Playdate:
 
 
 def catalog_entries():
-    """[(widget, seconds)] from the table in example/catalog.c; 0 = a still."""
+    """[(widget, seconds)] from the table in example/catalog.c. 0 is a still, and
+    negative has nothing to show without a server."""
     text = (ROOT / "example" / "catalog.c").read_text()
     return [(name, float(seconds))
-            for name, seconds in re.findall(r'\{ "(pdui_\w+)", \w+, ([\d.]+)f? \}', text)]
+            for name, seconds in re.findall(r'\{ "(pdui_\w+)", \w+, (-?[\d.]+)f? \}', text)]
 
 
 def to_gif(recording, seconds, path):
@@ -115,7 +116,7 @@ def main():
             said = playdate.call("press_buttons", buttons=["right"], hold_ms=60, gap_ms=0)
             if f" {name} " not in said:
                 raise SystemExit(f"expected {name}, but the catalog shows: {said}")
-        if name not in wanted:
+        if name not in wanted or seconds < 0:
             continue
         time.sleep(1.0)
         if seconds == 0:

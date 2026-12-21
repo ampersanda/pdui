@@ -11,60 +11,71 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "docs" / "site"
 
-# BEM names; lengths in rem on the browser's 16 px base.
+# BEM names; lengths in rem on the browser's 16 px base. The colors are the ones
+# in play.date's stylesheet. The font is Allo 1.2.5, https://allo.joshpuckett.me.
 CSS = """
-:root { --blue: #0553b1; --ink: #202124; --muted: #5f6368; --line: #e0e0e0;
-        --bg: #fff; --code-bg: rgba(5, 83, 177, .06); }
+@font-face { font-family: Allo; src: url(font/AlloVariableFriendly.woff2) format("woff2");
+             font-weight: 100 900; font-display: swap; }
+:root { --yellow: #ffc833; --device: #fbc651; --black: #1d1c18; --accent: #6c00ff;
+        --ink: #1d1c18; --muted: #57554e; --line: #bbb; --bg: #fff; --panel: #efefef; }
 @media (prefers-color-scheme: dark) {
-  :root { --blue: #7cacf8; --ink: #e8eaed; --muted: #9aa0a6; --line: #3c4043; --bg: #1f1f1f; }
+  :root { --accent: #ffc833; --ink: #f5f5f5; --muted: #b1afa8; --line: #57554e;
+          --bg: #1d1c18; --panel: #312f28; }
 }
 .page { box-sizing: border-box; margin: 0; color: var(--ink); background: var(--bg);
-        font: 1rem/1.5 -apple-system, "Segoe UI", Roboto, sans-serif; }
-.header { padding: 1rem 1.5rem; background: #0553b1; color: #fff;
-          font-size: 1.125rem; font-weight: 600; }
-.header__link { color: inherit; text-decoration: none; }
-.layout { display: flex; max-width: 74rem; margin: 0 auto; }
+        font: 1rem/1.5 Allo, Helvetica, Arial, sans-serif; }
+.header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.75rem;
+          padding: 1rem 1.5rem; background: var(--yellow); color: var(--black); }
+.header__link { color: inherit; font-size: 1.75rem; font-weight: 800; line-height: 1.2;
+                letter-spacing: -0.03em; text-decoration: none; }
+.header__tagline { font-weight: 600; }
+.layout { display: flex; max-width: 75rem; margin: 0 auto; }
 .layout__main { flex: 1; min-width: 0; padding: 1.5rem 2rem; }
 .nav { box-sizing: border-box; position: sticky; top: 0; flex-shrink: 0;
-       width: 15rem; height: 100vh; padding: 1rem; overflow-y: auto;
-       border-right: 0.0625rem solid var(--line); }
+       width: 15rem; height: 100vh; padding: 1rem; overflow-y: auto; }
 .nav__filter { box-sizing: border-box; width: 100%; margin-bottom: 0.75rem;
-               padding: 0.375rem 0.5rem; border: 0.0625rem solid var(--line);
-               border-radius: 0.25rem; background: var(--bg); color: var(--ink);
+               padding: 0.5rem 0.875rem; border: 0.125rem solid var(--ink);
+               border-radius: 1.25rem; background: var(--bg); color: var(--ink);
                font: inherit; font-size: 0.875rem; }
-.nav__link { display: block; padding: 0.25rem 0.5rem; border-radius: 0.25rem;
+.nav__link { display: block; padding: 0.25rem 0.875rem; border-radius: 1rem;
              color: var(--ink); font-size: 0.875rem; text-decoration: none; }
-.nav__link:hover { background: var(--code-bg); }
-.nav__link--current { color: var(--blue); font-weight: 600; }
+.nav__link:hover { background: var(--panel); }
+.nav__link--current, .nav__link--current:hover { background: var(--yellow);
+                                                 color: var(--black); font-weight: 700; }
 .nav__link--hidden { display: none; }
-.title { margin: 0 0 0.25rem; font-size: 1.75rem; font-weight: 500; overflow-wrap: anywhere; }
-.subtitle { margin: 2rem 0 0.75rem; font-size: 1.375rem; }
+.title { margin: 0 0 0.25rem; font-size: 2.25rem; font-weight: 800; line-height: 1.2;
+         letter-spacing: -0.02em; overflow-wrap: anywhere; }
+.subtitle { margin: 2.25rem 0 0.75rem; font-size: 1.5rem; font-weight: 800; }
 .text { max-width: 72ch; }
 .equivalent { margin: 0 0 1.25rem; color: var(--muted); }
-.equivalent__name { color: var(--blue); }
-.code { font-family: "SF Mono", Menlo, Consolas, monospace; }
-.signature { margin: 1.25rem 0; padding: 0.875rem; overflow-x: auto;
-             border: 0.0625rem solid var(--line); border-radius: 0.5rem;
-             background: var(--code-bg); font-size: 0.8125rem; }
-.catalog { display: grid; gap: 1.25rem;
-           grid-template-columns: repeat(auto-fill, minmax(min(100%, 25.125rem), 1fr)); }
+.equivalent__name { color: var(--accent); }
+.code { font-family: "SF Mono", Menlo, Consolas, monospace;
+        font-variant-ligatures: none; }
+.listing { margin: 1.25rem 0; padding: 1rem; overflow-x: auto; border-radius: 0.75rem;
+           background: var(--panel); font-size: 0.8125rem; line-height: 1.6; }
+.listing--sample { background: #312f28; color: #f5f5f5; }
+.helpers__toggle { color: var(--accent); font-weight: 600; cursor: pointer; }
+.catalog { display: grid; gap: 1.5rem 1.25rem;
+           grid-template-columns: repeat(auto-fill, minmax(min(100%, 26rem), 1fr)); }
 .card { color: var(--ink); text-decoration: none; }
-.card__name { display: block; margin-top: 0.5rem; color: var(--blue); overflow-wrap: anywhere; }
+.card__name { display: block; margin-top: 0.5rem; color: var(--accent); font-weight: 700;
+              overflow-wrap: anywhere; }
 .card__equivalent { color: var(--muted); font-size: 0.875rem; }
 /* The size comes from the img attributes, a whole multiple of the capture's
    400 x 240: any other scale drops lines from 1-bit art. */
-.shot { display: block; max-width: calc(100% - 0.125rem); height: auto;
-        border: 0.0625rem solid var(--line); border-radius: 0.375rem;
+.shot { display: block; max-width: calc(100% - 1rem); height: auto;
+        border: 0.5rem solid var(--device); border-radius: 0.875rem;
         background: #fff; image-rendering: pixelated; }
 .shot--missing { display: grid; place-items: center; max-width: 25rem;
-                 aspect-ratio: 5 / 3; background: none; color: var(--muted); }
-.card:hover .shot, .card:focus-visible .shot { border-color: var(--blue); }
-@media (max-width: 74rem) { .shot--large { image-rendering: auto; } }
+                 aspect-ratio: 5 / 3; background: #312f28; color: #b1afa8; }
+.card:hover .shot, .card:focus-visible .shot { border-color: var(--accent); }
+.footer { padding: 1.5rem; color: var(--muted); font-size: 0.875rem; text-align: center; }
+@media (max-width: 75rem) { .shot--large { image-rendering: auto; } }
 @media (max-width: 47.5rem) {
   .nav { display: none; }
   .layout__main { padding: 1.25rem 1rem; }
 }
-@media (max-width: 28rem) { .shot { image-rendering: auto; } }
+@media (max-width: 29rem) { .shot { image-rendering: auto; } }
 """
 
 JS = """
@@ -104,6 +115,47 @@ def parse_header():
         if widgets:
             sections.append((title, widgets))
     return sections
+
+
+def catalog_samples():
+    """{widget: (sample, helpers)} from example/catalog.c, so the code on a page
+    is the code behind its picture. The sample includes its callbacks; the
+    helpers are what it uses from the top of the file, which all entries share."""
+    text = (ROOT / "example" / "catalog.c").read_text()
+    source, table = text.split("static const struct {\n    const char* name;")
+    chunks = {}  # name: definition, in file order
+    for m in re.finditer(r"^static (?:[^;{]*?;.*|[^;]*?\{(?:.*;.*|\n(?:.*\n)*?\}.*))$", source, re.M):
+        head = re.split(r"[=;{]", m.group(0))[0]
+        name = re.search(r"(\w+)\(", head) or re.search(r"(\w+)(?:\[[^]]*\])*\s*$", head)
+        chunks[name.group(1)] = m.group(0)
+
+    names = list(chunks)
+    shared = names[:next(i for i, name in enumerate(names) if name.startswith("s_"))]
+
+    def uses(chunk):
+        code = re.sub(r'"(?:\\.|[^"\\])*"|//.*|[.>]\w+', "", chunk)
+        return set(re.findall(r"\w+", code)) & chunks.keys()
+
+    samples = {}
+    for widget, name in re.findall(r'\{ "(pdui_\w+)", (\w+),', table):
+        found, queue = {name}, [name]
+        while queue:
+            new = uses(chunks[queue.pop()]) - found
+            found |= new
+            queue += new
+        used = [key for key in chunks if key in found]
+        samples[widget] = tuple("\n\n".join(chunks[key] for key in used if (key in shared) == top)
+                                for top in (False, True))
+    return samples
+
+
+def sample_html(sample, helpers):
+    body = ('<h2 class="subtitle">Sample</h2>'
+            f'<pre class="code listing listing--sample">{html.escape(sample)}</pre>')
+    if helpers:
+        body += ('<details class="helpers"><summary class="helpers__toggle">Shared helpers it uses'
+                 f'</summary><pre class="code listing">{html.escape(helpers)}</pre></details>')
+    return body
 
 
 def readme_table(sections):
@@ -147,14 +199,18 @@ def page(title, nav_html, body):
     return f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{html.escape(title)} - pdui</title><style>{CSS}</style><script>{JS}</script></head>
-<body class="page"><header class="header"><a class="header__link" href="index.html">pdui</a> &middot; Playdate UI toolkit</header>
+<body class="page"><header class="header"><a class="header__link" href="index.html">pdui</a><span class="header__tagline">Playdate UI toolkit</span></header>
 <div class="layout"><nav class="nav"><input class="nav__filter" aria-label="Filter widgets" placeholder="Filter widgets..." oninput="filterNav(this.value)">{nav_html}</nav>
-<main class="layout__main">{body}</main></div></body></html>"""
+<main class="layout__main">{body}</main></div><footer class="footer">Unofficial. Playdate is a registered trademark of Panic.</footer></body></html>"""
 
 
 def main():
     sections = parse_header()
     widgets = [w for _, group in sections for w in group]
+    samples = catalog_samples()
+    missing = [w["name"] for w in widgets if w["name"] not in samples]
+    if missing:
+        raise SystemExit(f"add to example/catalog.c: {', '.join(missing)}")
     write_readme(sections)
     OUT.mkdir(parents=True, exist_ok=True)
     for old in OUT.glob("*.html"):
@@ -184,8 +240,8 @@ def main():
         equiv = (f'<p class="equivalent">Flutter: <b class="equivalent__name">'
                  f'{html.escape(w["flutter"])}</b></p>') if w["flutter"] else ""
         body = (f'<h1 class="title code">{w["name"]}</h1>{equiv}{shot(w["name"], scale=2)}'
-                f'<pre class="code signature">{html.escape(w["sig"])}</pre>'
-                f'<p class="text">{md_inline(w["doc"])}</p>')
+                f'<pre class="code listing">{html.escape(w["sig"])}</pre>'
+                f'<p class="text">{md_inline(w["doc"])}</p>{sample_html(*samples[w["name"]])}')
         (OUT / f"{w['name']}.html").write_text(page(w["name"], nav(w["name"]), body))
 
     print(f"generated {len(widgets) + 1} pages in {OUT}, and the README table")
