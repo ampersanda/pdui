@@ -873,10 +873,68 @@ static PduiWidget* s_leaderboard(PduiArena* a) {
 }
 
 // ---------------------------------------------------------------------------
+// Async
+// ---------------------------------------------------------------------------
+
+static PduiWidget* build_message(PduiArena* a, const PduiSnapshot* snapshot, void* userdata) {
+    (void)userdata;
+    switch (snapshot->state) {
+    case PDUI_ASYNC_WAITING:
+        return pdui_center(a, pdui_spinner(a, t));
+    case PDUI_ASYNC_ERROR:
+        return pdui_center(
+            a, pdui_text(a, pdui_arena_printf(a, "Error: %s", snapshot->error), NULL));
+    case PDUI_ASYNC_DATA:
+        break;
+    }
+    return pdui_center(a, pdui_text(a, snapshot->data, NULL));
+}
+
+static PduiWidget* s_async_builder(PduiArena* a) {
+    static PduiSnapshot weather;
+    if (t < 1.5f) // a game sets these when a result arrives
+        weather = (PduiSnapshot){ 0 };
+    else if (t < 3.0f)
+        pdui_snapshot_set(&weather, "Sunny, 21 degrees");
+    else
+        pdui_snapshot_fail(&weather, "No Wi-Fi");
+    return pdui_async_builder(a, &weather, build_message, NULL);
+}
+
+static PduiWidget* s_fetch(PduiArena* a) {
+    static PduiFetch hello = { .purpose = "to show a message from the pdui site" };
+    static float refresh_at;
+    int loading = hello.snapshot.state == PDUI_ASYNC_WAITING;
+    if (t == 0.0f || (t >= refresh_at && !loading)) { // every 8 seconds, not every frame
+        refresh_at = t + 8.0f;
+        pdui_fetch(&hello, "pdui.ampersanda.dev", "/hello.txt");
+    }
+    return pdui_async_builder(a, &hello.snapshot, build_message, NULL);
+}
+
+static const char* const answers[] = { "not asked", "asking", "granted", "denied" };
+
+static PduiWidget* s_request_network(PduiArena* a) {
+    static PduiPermission network;
+    if (network == PDUI_PERMISSION_UNKNOWN)
+        pdui_request_network(
+            &network, "pdui.ampersanda.dev", "to show a message from the pdui site");
+    return label(a, pdui_arena_printf(a, "Network: %s", answers[network]));
+}
+
+static PduiWidget* s_request_microphone(PduiArena* a) {
+    static PduiPermission microphone;
+    if (microphone == PDUI_PERMISSION_UNKNOWN)
+        pdui_request_microphone(&microphone, "to show a sound level");
+    return label(a, pdui_arena_printf(a, "Microphone: %s", answers[microphone]));
+}
+
+// ---------------------------------------------------------------------------
 // The catalog
 // ---------------------------------------------------------------------------
 
 // `seconds` > 0: animated, captured as a GIF of that length (one full loop). < 0: not captured.
+// The questions of the pdui_request_ functions show once per Playdate, so those are saved by hand.
 static const struct {
     const char* name;
     Sample build;
@@ -959,6 +1017,10 @@ static const struct {
     { "pdui_battery", s_status, 0 },
     { "pdui_wifi", s_status, 0 },
     { "pdui_leaderboard", s_leaderboard, 2 },
+    { "pdui_async_builder", s_async_builder, 4.5f },
+    { "pdui_request_network", s_request_network, -1 },
+    { "pdui_request_microphone", s_request_microphone, -1 },
+    { "pdui_fetch", s_fetch, 8 },
 };
 #define ENTRIES ((int)(sizeof(entries) / sizeof(entries[0])))
 

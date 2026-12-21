@@ -118,7 +118,7 @@ def main():
                 raise SystemExit(f"expected {name}, but the catalog shows: {said}")
         if name not in wanted or seconds < 0:
             continue
-        time.sleep(1.0)
+        time.sleep(15.0 if name == "pdui_fetch" else 1.0)  # Wi-Fi is slow to connect
         if seconds == 0:
             (OUT / f"{name}.png").write_bytes(playdate.call("screenshot"))
             (OUT / f"{name}.gif").unlink(missing_ok=True)  # was animated before

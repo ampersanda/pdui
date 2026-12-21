@@ -42,5 +42,7 @@ the same thing, and the pdui API that now covers them. Core Flutter names were c
 | `getLocalizedText` | `Localizations` | close | `pdui_tr` |
 | `shouldDisplay24HourTime` | `MediaQuery.alwaysUse24HourFormatOf(context)` | exact | `pdui_clock` |
 | `getBatteryPercentage`, `getPowerStatus` | `battery_plus` *(package)* | package | `pdui_battery` |
+| `network->http` | `http`, with `FutureBuilder` *(package)* | package | `pdui_fetch`, `pdui_async_builder` |
+| `requestAccess`, `requestMicAccess` | `permission_handler` *(package)* | package | `pdui_request_network`, `pdui_request_microphone` |
 | `network->getStatus` | `connectivity_plus` *(package)* | package | `pdui_wifi` |
 | `scoreboards` | `games_services` *(package)*; `DataTable` for the UI | package | `pdui_leaderboard` |

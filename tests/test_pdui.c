@@ -863,6 +863,248 @@ static void metronome_beats_are_even_whatever_the_frame_rate(void) {
     CHECK(!pdui_metronome_next(&m, &when));
 }
 
+// --- async ------------------------------------------------------------------
+
+// A fake server: hands `server_body` over in the given pieces.
+static struct {
+    enum accessReply reply;
+    AccessRequestCallback* answer;
+    void* answer_userdata;
+    int open, live; // requests sent, and connections not yet released
+    void* userdata;
+    HTTPConnectionCallback *on_data, *on_complete, *on_closed;
+    const char* body;
+    size_t arrived, taken;
+    int status, total;
+    int stalled; // bytes are announced, but reading gives none yet
+    PDNetErr error;
+} web;
+static int blocks; // allocated and not freed
+
+static void* fake_realloc(void* memory, size_t size) {
+    if (memory == NULL && size == 0)
+        return NULL;
+    if (size == 0) {
+        free(memory);
+        blocks--;
+        return NULL;
+    }
+    blocks += (memory == NULL);
+    return realloc(memory, size);
+}
+static enum accessReply fake_access(const char* server, int port, bool ssl, const char* purpose,
+    AccessRequestCallback* answer, void* userdata) {
+    (void)server, (void)purpose;
+    CHECK(port == 443 && ssl);
+    web.answer = answer;
+    web.answer_userdata = userdata;
+    return web.reply;
+}
+static enum accessReply fake_mic_access(
+    const char* purpose, AccessRequestCallback* answer, void* userdata) {
+    return fake_access(NULL, 443, true, purpose, answer, userdata);
+}
+static HTTPConnection* fake_connection(const char* server, int port, bool ssl) {
+    (void)server, (void)port, (void)ssl;
+    web.live++;
+    return (HTTPConnection*)&web;
+}
+static void fake_release(HTTPConnection* c) {
+    (void)c;
+    web.live--;
+}
+static void fake_set_userdata(HTTPConnection* c, void* userdata) {
+    (void)c;
+    web.userdata = userdata;
+}
+static void* fake_get_userdata(HTTPConnection* c) {
+    (void)c;
+    return web.userdata;
+}
+static void fake_timeout(HTTPConnection* c, int ms) {
+    (void)c, (void)ms;
+}
+static void fake_on_data(HTTPConnection* c, HTTPConnectionCallback* fn) {
+    (void)c;
+    web.on_data = fn;
+}
+static void fake_on_complete(HTTPConnection* c, HTTPConnectionCallback* fn) {
+    (void)c;
+    web.on_complete = fn;
+}
+static void fake_on_closed(HTTPConnection* c, HTTPConnectionCallback* fn) {
+    (void)c;
+    web.on_closed = fn;
+}
+static PDNetErr fake_get(HTTPConnection* c, const char* path, const char* headers, size_t n) {
+    (void)c, (void)path, (void)headers, (void)n;
+    web.open++;
+    return NET_OK;
+}
+static PDNetErr fake_error(HTTPConnection* c) {
+    (void)c;
+    return web.error;
+}
+static void fake_progress(HTTPConnection* c, int* read, int* total) {
+    (void)c;
+    *read = (int)web.taken;
+    *total = web.total;
+}
+static int fake_status(HTTPConnection* c) {
+    (void)c;
+    return web.status;
+}
+static size_t fake_available(HTTPConnection* c) {
+    (void)c;
+    return web.arrived - web.taken;
+}
+static int fake_read(HTTPConnection* c, void* buffer, unsigned int size) {
+    (void)c;
+    unsigned int n = web.stalled ? 0 : (size > 3) ? 3 : size; // a short read
+    memcpy(buffer, web.body + web.taken, n);
+    web.taken += n;
+    return (int)n;
+}
+static void fake_close(HTTPConnection* c) { // calls back at once, the worst case
+    if (web.on_closed != NULL)
+        web.on_closed(c);
+}
+
+static void serve(const char* body, int status, PDNetErr error) {
+    web.body = body;
+    web.arrived = web.taken = 0;
+    web.status = status;
+    web.total = (int)strlen(body);
+    web.error = error;
+    web.reply = kAccessAllow;
+}
+static void arrive(size_t bytes) {
+    web.arrived += bytes;
+    web.on_data((HTTPConnection*)&web);
+}
+static void complete(void) {
+    web.on_complete((HTTPConnection*)&web);
+}
+
+static PduiWidget* build_state(PduiArena* a, const PduiSnapshot* s, void* userdata) {
+    (void)userdata;
+    static const char* const names[] = { "waiting", "data", "error" };
+    return pdui_text(a, names[s->state], font);
+}
+
+static void async_builder_shows_the_latest_snapshot(void) {
+    static const char* const expected[] = { "waiting", "data", "data", "error" };
+    PduiSnapshot s = { 0 };
+    for (int i = 0; i < 4; i++) {
+        if (i == 1 || i == 2)
+            pdui_snapshot_set(&s, &failures);
+        if (i == 3)
+            pdui_snapshot_fail(&s, "broken");
+        reset();
+        render(pdui_async_builder(&arena, &s, build_state, NULL), 200, 200);
+        CHECK(drawn_at(expected[i], 0, 0));
+    }
+    CHECK(s.data == &failures); // still there to show next to the error
+    reset();
+    render(pdui_async_builder(&arena, NULL, build_state, NULL), 200, 200);
+    CHECK(drawn_at("waiting", 0, 0));
+    CHECK(pdui_async_builder(&arena, &s, NULL, NULL) == NULL);
+}
+
+static void permissions_follow_the_answer(void) {
+    PduiPermission p = PDUI_PERMISSION_UNKNOWN;
+    web.reply = kAccessAsk;
+    pdui_request_microphone(&p, "why");
+    CHECK(p == PDUI_PERMISSION_ASKING);
+    web.answer(false, web.answer_userdata);
+    CHECK(p == PDUI_PERMISSION_DENIED);
+    web.reply = kAccessAllow; // answered before
+    pdui_request_network(&p, "example.com", "why");
+    CHECK(p == PDUI_PERMISSION_GRANTED);
+}
+
+static void fetch_collects_a_response_in_pieces(void) {
+    PduiFetch f = { 0 };
+    serve("hello, world", 200, NET_OK);
+    pdui_fetch(&f, "example.com", "/");
+    CHECK(f.snapshot.state == PDUI_ASYNC_WAITING);
+    arrive(5);
+    CHECK(f.snapshot.state == PDUI_ASYNC_WAITING);
+    web.arrived = 12; // the rest only shows up with the last callback
+    complete();
+    complete();
+    CHECK(f.snapshot.state == PDUI_ASYNC_DATA && f.size == 12);
+    CHECK(strcmp(f.snapshot.data, "hello, world") == 0);
+
+    serve("", 204, NET_OK); // the old data stays until the new data is here
+    pdui_fetch(&f, "example.com", "/");
+    CHECK(f.snapshot.state == PDUI_ASYNC_WAITING);
+    CHECK(strcmp(f.snapshot.data, "hello, world") == 0);
+    complete();
+    CHECK(f.snapshot.state == PDUI_ASYNC_DATA && strcmp(f.snapshot.data, "") == 0);
+
+    serve("abcdef", 200, NET_CONNECTION_CLOSED); // no length: closing is the end
+    web.total = 0;
+    pdui_fetch(&f, "example.com", "/");
+    web.stalled = 1;
+    arrive(6);
+    CHECK(f.snapshot.state == PDUI_ASYNC_WAITING);
+    web.stalled = 0;
+    web.on_closed((HTTPConnection*)&web);
+    CHECK(f.snapshot.state == PDUI_ASYNC_DATA && strcmp(f.snapshot.data, "abcdef") == 0);
+    pdui_fetch_free(&f);
+    CHECK(f.snapshot.data == NULL && blocks == 0 && web.live == 0);
+}
+
+static void fetch_reports_what_went_wrong(void) {
+    static const struct {
+        const char* body;
+        int status;
+        PDNetErr error;
+        size_t arrives;
+        const char* message;
+    } cases[] = {
+        { "gone", 404, NET_OK, 4, "HTTP 404" },
+        { "", 0, NET_NOT_CONNECTED_TO_AP, 0, "No Wi-Fi" },
+        { "half of it", 200, NET_READ_TIMEOUT, 4, "Network error -8" },
+        { "more than sixteen bytes", 200, NET_OK, 23, "Response too large" },
+    };
+    PduiFetch f = { .max_size = 16 };
+    for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+        serve(cases[i].body, cases[i].status, cases[i].error);
+        pdui_fetch(&f, "example.com", "/");
+        arrive(cases[i].arrives);
+        complete();
+        CHECK(f.snapshot.state == PDUI_ASYNC_ERROR);
+        CHECK(f.snapshot.error != NULL && strcmp(f.snapshot.error, cases[i].message) == 0);
+    }
+    pdui_fetch_free(&f);
+    CHECK(blocks == 0 && web.live == 0);
+}
+
+static void fetch_waits_for_permission(void) {
+    PduiFetch f = { 0 };
+    serve("x", 200, NET_OK);
+    web.reply = kAccessAsk;
+    web.open = 0;
+    pdui_fetch(&f, "example.com", "/");
+    CHECK(web.open == 0 && f.snapshot.state == PDUI_ASYNC_WAITING);
+    pdui_fetch_free(&f); // the player answers after the game gave up
+    web.answer(true, web.answer_userdata);
+    CHECK(web.open == 0);
+
+    pdui_fetch(&f, "example.com", "/");
+    web.answer(true, web.answer_userdata);
+    web.answer(true, web.answer_userdata);
+    CHECK(web.open == 1);
+    pdui_fetch(&f, "example.com", "/");
+    web.answer(false, web.answer_userdata);
+    CHECK(f.snapshot.state == PDUI_ASYNC_ERROR);
+    CHECK(strcmp(f.snapshot.error, "Permission denied") == 0);
+    pdui_fetch_free(&f);
+    CHECK(blocks == 0 && web.live == 0);
+}
+
 int main(int argc, char** argv) {
     if (argc == 2) { // dump a code as a PBM, to check with a real decoder
         static PduiQrCode qr;
@@ -902,7 +1144,29 @@ int main(int argc, char** argv) {
     api.system = &sys;
     static struct playdate_sound sound;
     sound.getCurrentTime = fake_sound_time;
+    sound.requestMicAccess = fake_mic_access;
     api.sound = &sound;
+    sys.realloc = fake_realloc;
+    static const struct playdate_http http = {
+        .requestAccess = fake_access,
+        .newConnection = fake_connection,
+        .release = fake_release,
+        .setUserdata = fake_set_userdata,
+        .getUserdata = fake_get_userdata,
+        .setConnectTimeout = fake_timeout,
+        .setResponseCallback = fake_on_data,
+        .setRequestCompleteCallback = fake_on_complete,
+        .setConnectionClosedCallback = fake_on_closed,
+        .get = fake_get,
+        .getError = fake_error,
+        .getProgress = fake_progress,
+        .getResponseStatus = fake_status,
+        .getBytesAvailable = fake_available,
+        .read = fake_read,
+        .close = fake_close,
+    };
+    static const struct playdate_network network = { .http = &http };
+    api.network = &network;
     pdui_init(&api);
 
     paragraph_wraps_at_words();
@@ -946,6 +1210,11 @@ int main(int argc, char** argv) {
     numbers_stay_in_their_ranges();
     notes_scales_and_chords_follow_music_theory();
     metronome_beats_are_even_whatever_the_frame_rate();
+    async_builder_shows_the_latest_snapshot();
+    permissions_follow_the_answer();
+    fetch_collects_a_response_in_pieces();
+    fetch_reports_what_went_wrong();
+    fetch_waits_for_permission();
     if (failures == 0)
         printf("all tests passed\n");
     else

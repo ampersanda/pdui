@@ -30,6 +30,8 @@
 
 #include "pd_api.h"
 
+#define PDUI_VERSION "0.1.0" // also shown on the docs site
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -795,6 +797,81 @@ PduiWidget* pdui_wifi(PduiArena* arena);
 // highlighted. NULL scores show a spinner.
 PduiWidget* pdui_leaderboard(
     PduiArena* arena, const PDScoresList* scores, const char* player, float time, LCDFont* font);
+
+// ---------------------------------------------------------------------------
+// Async
+//
+// Data that arrives later. The tree is rebuilt every frame, so a new value
+// shows without any call to rebuild. docs/async.md has examples.
+// ---------------------------------------------------------------------------
+
+typedef enum {
+    PDUI_ASYNC_WAITING, // the state of a zeroed snapshot
+    PDUI_ASYNC_DATA,
+    PDUI_ASYNC_ERROR,
+} PduiAsyncState;
+
+typedef struct {
+    PduiAsyncState state;
+    const void* data; // the last value, also while waiting for the next or after an error
+    const char* error; // NULL unless `state` is PDUI_ASYNC_ERROR
+} PduiSnapshot;
+
+// Call these when a result arrives, any number of times. The pointers are kept,
+// so the data and the message must live on.
+void pdui_snapshot_set(PduiSnapshot* snapshot, const void* data);
+void pdui_snapshot_fail(PduiSnapshot* snapshot, const char* error);
+
+typedef PduiWidget* (*PduiAsyncBuilderFn)(
+    PduiArena* arena, const PduiSnapshot* snapshot, void* userdata);
+
+// [FutureBuilder / StreamBuilder] Builds its child from the latest snapshot.
+// `fn` checks `snapshot->state` and returns a widget for waiting, data or
+// error. A NULL snapshot counts as waiting.
+PduiWidget* pdui_async_builder(
+    PduiArena* arena, const PduiSnapshot* snapshot, PduiAsyncBuilderFn fn, void* userdata);
+
+typedef enum {
+    PDUI_PERMISSION_UNKNOWN, // not asked yet
+    PDUI_PERMISSION_ASKING, // the player has not answered yet
+    PDUI_PERMISSION_GRANTED,
+    PDUI_PERMISSION_DENIED,
+} PduiPermission;
+
+// [permission_handler package] Asks the player for access to a server over
+// HTTPS, and keeps `permission` up to date. A parent domain covers all of its
+// subdomains, and NULL covers every server. The Playdate shows `purpose` in the
+// question and remembers the answer. `permission` must live until then.
+void pdui_request_network(PduiPermission* permission, const char* server, const char* purpose);
+
+// [permission_handler package] Asks the player for access to the microphone,
+// and keeps `permission` up to date, like pdui_request_network.
+void pdui_request_microphone(PduiPermission* permission, const char* purpose);
+
+typedef struct {
+    const char* purpose; // shown when the Playdate asks for permission; may be NULL
+    int max_size; // bytes; a longer response is an error. 0 = 64 KB
+    PduiSnapshot snapshot; // `data` is the response as a string
+    int size; // of `snapshot.data`, in bytes
+    // Private.
+    const char* server;
+    const char* path;
+    HTTPConnection* connection;
+    char* data;
+    char* body;
+    int received;
+    int loading;
+    char message[32];
+} PduiFetch;
+
+// [http package] Gets https://server/path into `fetch->snapshot`, asking for
+// permission first when needed. Call once, not every frame. Calling again
+// starts over, and the old data stays until the new data arrives. Up to four
+// can load at once. `fetch`, `server` and `path` must live until the end.
+void pdui_fetch(PduiFetch* fetch, const char* server, const char* path);
+
+// Stops a request and frees the data.
+void pdui_fetch_free(PduiFetch* fetch);
 
 // ---------------------------------------------------------------------------
 // Canvas

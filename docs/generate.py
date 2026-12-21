@@ -27,6 +27,7 @@ CSS = """
 .header { padding: 1rem 1.5rem; background: var(--yellow); color: var(--black); }
 .header__link { color: inherit; font-size: 1.75rem; font-weight: 800; line-height: 1.2;
                 letter-spacing: -0.03em; text-decoration: none; }
+.header__version { margin-left: 0.25rem; font-size: 0.875rem; font-weight: 600; }
 .layout { display: flex; max-width: 75rem; margin: 0 auto; }
 .layout__main { flex: 1; min-width: 0; padding: 1.5rem 2rem; }
 .nav { box-sizing: border-box; position: sticky; top: 0; flex-shrink: 0;
@@ -95,7 +96,7 @@ def parse_header():
     """Returns [(section title, [widget])] from pdui.h, in file order.
 
     A widget is a constructor whose comment starts with its Flutter name in
-    [brackets].
+    [brackets]. Other functions are included when theirs does too.
     """
     text = (ROOT / "src" / "pdui" / "pdui.h").read_text()
     rule = r"// -{70,}\n"
@@ -103,9 +104,11 @@ def parse_header():
     parts = re.split(rule + r"// (.+)\n(?://.*\n)*?" + rule, text)
     for title, body in zip(parts[1::2], parts[2::2]):
         widgets = []
-        for m in re.finditer(r"((?://.*\n)+)(PduiWidget\* (pdui_\w+)\([^;]*\);)", body):
+        for m in re.finditer(r"((?://.*\n)+)((?:PduiWidget\* |void )(pdui_\w+)\([^;]*\);)", body):
             doc = " ".join(line[2:].strip() for line in m.group(1).splitlines())
             tag = re.match(r"\[(.+?)\] (.+)", doc)
+            if tag is None and not m.group(2).startswith("PduiWidget"):
+                continue
             if tag is None:
                 raise SystemExit(f"{m.group(3)}: its comment must start with [Flutter name]")
             widgets.append({
@@ -221,11 +224,15 @@ def player(name):
             f'src="audio/{name}.mp3"></audio>')
 
 
+VERSION = re.search(r'#define PDUI_VERSION "(.+?)"',
+                    (ROOT / "src" / "pdui" / "pdui.h").read_text()).group(1)
+
+
 def page(title, nav_html, body):
     return f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{html.escape(title)} - pdui</title><style>{CSS}</style><script>{JS}</script></head>
-<body class="page"><header class="header"><a class="header__link" href="index.html">pdui</a></header>
+<body class="page"><header class="header"><a class="header__link" href="index.html">pdui</a> <span class="header__version">v{VERSION}</span></header>
 <div class="layout"><nav class="nav"><input class="nav__filter" aria-label="Filter" placeholder="Filter..." oninput="filterNav(this.value)">{nav_html}</nav>
 <main class="layout__main">{body}</main></div><footer class="footer">Unofficial. Playdate is a registered trademark of Panic.</footer></body></html>"""
 
