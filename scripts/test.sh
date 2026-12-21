@@ -7,5 +7,5 @@ OUT="$(mktemp -d)"
 trap 'rm -rf "$OUT"' EXIT
 cc -std=gnu11 -g -Wall -Wextra -Wdouble-promotion -Werror=switch \
   -fsanitize=address,undefined -DTARGET_EXTENSION=1 -DTARGET_SIMULATOR=1 \
-  -Isrc/pdui -I"$SDK/C_API" src/pdui/*.c tests/test_pdui.c -lm -o "$OUT/test_pdui"
-"$OUT/test_pdui" "$@"
+  -Isrc/pdui -Isrc/pdui_test -I"$SDK/C_API" src/pdui/*.c src/pdui_test/*.c example/catalog.c example/sounds.c tests/*.c -lm -o "$OUT/tests"
+"$OUT/tests" "$@"

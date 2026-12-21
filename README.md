@@ -1,4 +1,4 @@
-# playdate-ui-toolkit (pdui)
+# pdui (formerly playdate-ui-toolkit)
 
 Flutter-style declarative UI for the Playdate, in C. Every widget has a picture
 and a code sample at **[pdui.ampersanda.dev](https://pdui.ampersanda.dev)**.
@@ -247,7 +247,9 @@ later](docs/async.md), [p5.js-style drawing and number helpers](docs/p5-utils.md
 
 - `src/pdui/`: the library. `pdui_internal.h` explains how to add a widget.
 - `example/`: the demo, with one file per page.
-- `scripts/test.sh`: tests that run on your computer.
+- `scripts/test.sh`: tests that run on your computer, written with
+  [pdui_test](docs/testing.md). `scripts/test.sh fetch` runs the tests with
+  *fetch* in their name.
 - `scripts/lint.sh`: clang-format and clang-tidy.
 - `docs/record.py`: records the sound clips on a Playdate, from `example/sounds.c`.
 - `docs/generate.py`: builds the widget site. Run after changing a comment in `pdui.h`.

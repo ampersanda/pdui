@@ -12,9 +12,9 @@ cd "$ROOT"
 PATH="/opt/homebrew/opt/llvm@21/bin:/opt/homebrew/opt/llvm/bin:$PATH"
 
 SDK="${PLAYDATE_SDK_PATH:-$HOME/Developer/PlaydateSDK}"
-SOURCES=(src/pdui/*.c src/pdui/*.h example/*.c example/*.h tests/*.c)
+SOURCES=(src/pdui/*.[ch] src/pdui_test/*.[ch] example/*.[ch] tests/*.c)
 TIDY_FLAGS=(-- -std=gnu11 -DTARGET_EXTENSION=1 -DTARGET_SIMULATOR=1
-  -I"$ROOT/src/pdui" -I"$SDK/C_API")
+  -I"$ROOT/src/pdui" -I"$ROOT/src/pdui_test" -I"$SDK/C_API")
 
 FIX=0
 [ "${1:-}" = "--fix" ] && FIX=1
