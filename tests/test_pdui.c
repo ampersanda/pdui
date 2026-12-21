@@ -121,6 +121,35 @@ static int fake_reduce(void) {
     return reduce_flashing;
 }
 
+static int shapes; // drawn on the canvas since reset()
+static int first_point[2]; // of the last polygon
+static PduiRect last_box;
+static float last_angles[2];
+// NOLINTNEXTLINE(readability-non-const-parameter): the SDK sets the signature
+static void fake_polygon(int n, int* xy, LCDColor c, LCDPolygonFillRule rule) {
+    (void)n, (void)c, (void)rule;
+    shapes++;
+    first_point[0] = xy[0];
+    first_point[1] = xy[1];
+}
+static void fake_fill_ellipse(int x, int y, int w, int h, float from, float to, LCDColor c) {
+    (void)c;
+    shapes++;
+    last_box = (PduiRect){ (float)x, (float)y, (float)w, (float)h };
+    last_angles[0] = from;
+    last_angles[1] = to;
+}
+static void fake_ellipse(int x, int y, int w, int h, int line, float from, float to, LCDColor c) {
+    (void)line;
+    fake_fill_ellipse(x, y, w, h, from, to, c);
+}
+static void fake_line(int x1, int y1, int x2, int y2, int width, LCDColor c) {
+    (void)x1, (void)y1, (void)x2, (void)y2, (void)width, (void)c;
+}
+static void fake_line_cap(LCDLineCapStyle style) {
+    (void)style;
+}
+
 static struct playdate_graphics gfx;
 static struct playdate_sys sys;
 static PlaydateAPI api;
@@ -131,6 +160,7 @@ static void reset(void) {
     memset(memory, 0xA5, sizeof(memory)); // a reused arena is full of old widgets
     pdui_arena_init(&arena, memory, sizeof(memory));
     drawn_count = 0;
+    shapes = 0;
 }
 static PduiSize render(PduiWidget* w, float width, float height) {
     PduiSize size = pdui_layout(w, pdui_constraints_loose(width, height));
@@ -691,6 +721,148 @@ static void qr_codes_are_the_ones_a_decoder_read(void) {
     CHECK(pdui_qr_encode(&qr, text) == 0 && qr.size == 0);
 }
 
+// --- canvas and numbers -----------------------------------------------------
+
+static void sketch_moves_and_turns(PduiCanvas* c, void* userdata) {
+    (void)userdata;
+    pdui_canvas_no_stroke(c);
+    pdui_canvas_translate(c, 50.0f, 40.0f);
+    pdui_canvas_circle(c, 0.0f, 0.0f, 20.0f);
+    CHECK(last_box.x == 50.0f && last_box.y == 40.0f); // the widget is at 10, 10
+    CHECK(last_box.width == 20.0f && last_box.height == 20.0f);
+
+    pdui_canvas_push(c);
+    pdui_canvas_rotate(c, 90.0f);
+    pdui_canvas_rect(c, 10.0f, 0.0f, 5.0f, 5.0f); // right turns into down
+    CHECK(first_point[0] == 60 && first_point[1] == 60);
+    pdui_canvas_scale(c, 2.0f, 1.0f); // along the turned axis
+    pdui_canvas_rect(c, 10.0f, 0.0f, 5.0f, 5.0f);
+    CHECK(first_point[0] == 60 && first_point[1] == 70);
+    pdui_canvas_pop(c);
+
+    pdui_canvas_arc(c, 0.0f, 0.0f, 20.0f, 20.0f, -90.0f, 0.0f); // the top right quarter
+    CHECK(NEAR(last_angles[0], 0.0f) && NEAR(last_angles[1], 90.0f));
+
+    int before = shapes;
+    pdui_canvas_arc(c, 0.0f, 0.0f, 20.0f, 20.0f, 30.0f, 30.0f);
+    pdui_canvas_no_fill(c);
+    pdui_canvas_circle(c, 0.0f, 0.0f, 20.0f);
+    CHECK(shapes == before);
+}
+static void canvas_follows_its_transform(void) {
+    reset();
+    render(pdui_padding_all(&arena, 10.0f, pdui_canvas(&arena, sketch_moves_and_turns, NULL)),
+        200.0f, 200.0f);
+    CHECK(shapes == 4);
+}
+
+static void sketch_nests_too_deep(PduiCanvas* c, void* userdata) {
+    (void)userdata;
+    pdui_canvas_pop(c); // one too many
+    for (int i = 0; i < PDUI_CANVAS_STACK + 5; i++) {
+        pdui_canvas_push(c);
+        if (i == 0)
+            pdui_canvas_translate(c, 30.0f, 0.0f);
+    }
+    for (int i = 0; i < PDUI_CANVAS_STACK + 5; i++)
+        pdui_canvas_pop(c);
+    pdui_canvas_circle(c, 5.0f, 5.0f, 10.0f);
+    CHECK(last_box.x == 0.0f);
+    float many[2 * (PDUI_CANVAS_MAX_POINTS + 10)] = { 0 };
+    pdui_canvas_polygon(c, many, PDUI_CANVAS_MAX_POINTS + 10);
+}
+static void canvas_survives_unbalanced_pushes_and_long_polygons(void) {
+    reset();
+    render(pdui_canvas(&arena, sketch_nests_too_deep, NULL), 200.0f, 200.0f);
+}
+
+static void numbers_stay_in_their_ranges(void) {
+    CHECK(NEAR(pdui_mapf(2.0f, 0.0f, 10.0f, 0.0f, 100.0f), 20.0f));
+    CHECK(NEAR(pdui_mapf(11.0f, 0.0f, 10.0f, 100.0f, 0.0f), -10.0f));
+    CHECK(pdui_mapf(5.0f, 3.0f, 3.0f, 7.0f, 9.0f) == 7.0f);
+    CHECK(NEAR(pdui_ping_pongf(12.0f, 10.0f), 8.0f) && NEAR(pdui_ping_pongf(-3.0f, 10.0f), 3.0f));
+    CHECK(pdui_ping_pongf(5.0f, 0.0f) == 0.0f);
+
+    PduiRandom one = { 42 }, same = { 42 };
+    float sum = 0.0f;
+    for (int i = 0; i < 10000; i++) {
+        float value = pdui_randomf(&one, -2.0f, 6.0f);
+        CHECK(value >= -2.0f && value < 6.0f && value == pdui_randomf(&same, -2.0f, 6.0f));
+        CHECK(pdui_randomf(&one, 1.0f, 1.0000001f) == 1.0f); // rounds up to max
+        pdui_randomf(&same, 0.0f, 1.0f);
+        sum += value;
+    }
+    CHECK(fabsf(sum / 10000.0f - 2.0f) < 0.1f);
+
+    float low = 1.0f, high = 0.0f, last = pdui_noise2f(-20.0f, 3.3f);
+    for (float x = -20.0f; x < 20.0f; x += 0.01f) {
+        float value = pdui_noise2f(x, 3.3f);
+        CHECK(fabsf(value - last) < 0.03f);
+        last = value;
+        low = fminf(low, value);
+        high = fmaxf(high, value);
+    }
+    CHECK(low >= 0.0f && high <= 1.0f && high - low > 0.5f);
+}
+
+// --- sound ------------------------------------------------------------------
+
+static uint32_t sound_time;
+static uint32_t fake_sound_time(void) {
+    return sound_time;
+}
+
+static void notes_scales_and_chords_follow_music_theory(void) {
+    CHECK(pdui_note("C4") == 60 && pdui_note("A4") == 69 && pdui_note("C-1") == 0);
+    CHECK(pdui_note("F#3") == 54 && pdui_note("Gb3") == 54 && pdui_note("Cb4") == 59);
+    CHECK(pdui_note("G9") == 127 && pdui_note("G#9") == -1 && pdui_note("Cb-1") == -1);
+    const char* bad[] = { "", "C", "H4", "c4", "C#", "C44", "C4 ", "C-", "4" };
+    for (size_t i = 0; i < sizeof(bad) / sizeof(bad[0]); i++)
+        CHECK(pdui_note(bad[i]) == -1);
+    CHECK(pdui_note(NULL) == -1);
+
+    CHECK(pdui_scale_note(60, PDUI_SCALE_MAJOR, 2) == 64);
+    for (int scale = PDUI_SCALE_MAJOR; scale <= PDUI_SCALE_CHROMATIC; scale++) {
+        CHECK(pdui_scale_note(60, (PduiScale)scale, 0) == 60);
+        for (int degree = -30; degree < 30; degree++) // always climbs
+            CHECK(pdui_scale_note(60, (PduiScale)scale, degree)
+                < pdui_scale_note(60, (PduiScale)scale, degree + 1));
+    }
+    CHECK(pdui_scale_note(60, PDUI_SCALE_MAJOR, 7) == 72);
+    CHECK(pdui_scale_note(60, PDUI_SCALE_MAJOR, -1) == 59);
+    CHECK(pdui_scale_note(60, PDUI_SCALE_MINOR_PENTATONIC, -5) == 48);
+
+    int notes[PDUI_CHORD_MAX];
+    CHECK(pdui_chord_notes(notes, 57, PDUI_CHORD_MINOR7) == 4);
+    CHECK(notes[0] == 57 && notes[1] == 60 && notes[2] == 64 && notes[3] == 67);
+}
+
+static void metronome_beats_are_even_whatever_the_frame_rate(void) {
+    PduiMetronome m = { .bpm = 120.0f };
+    uint32_t when = 0, last = 0;
+    int beats = 0;
+    srand(2);
+    sound_time = UINT32_MAX - 100000u; // the clock wraps on the way
+    for (int frame = 0; frame < 2000; frame++) {
+        while (pdui_metronome_next(&m, &when)) {
+            if (beats++ > 0)
+                CHECK(when - last == 22050u);
+            CHECK((int32_t)(when - sound_time) >= 0);
+            last = when;
+        }
+        sound_time += (uint32_t)(rand() % 3000);
+    }
+    CHECK(beats > 100);
+
+    sound_time += 10u * 44100u; // a pause does not replay the missed beats
+    beats = 0;
+    while (pdui_metronome_next(&m, &when))
+        beats++;
+    CHECK(beats == 1 && when == sound_time);
+    m.bpm = 0.0f;
+    CHECK(!pdui_metronome_next(&m, &when));
+}
+
 int main(int argc, char** argv) {
     if (argc == 2) { // dump a code as a PBM, to check with a real decoder
         static PduiQrCode qr;
@@ -720,9 +892,17 @@ int main(int argc, char** argv) {
     gfx.getBitmapData = fake_bitmap_data;
     gfx.pushContext = fake_push;
     gfx.popContext = fake_pop;
+    gfx.fillPolygon = fake_polygon;
+    gfx.fillEllipse = fake_fill_ellipse;
+    gfx.drawEllipse = fake_ellipse;
+    gfx.drawLine = fake_line;
+    gfx.setLineCapStyle = fake_line_cap;
     sys.getReduceFlashing = fake_reduce;
     api.graphics = &gfx;
     api.system = &sys;
+    static struct playdate_sound sound;
+    sound.getCurrentTime = fake_sound_time;
+    api.sound = &sound;
     pdui_init(&api);
 
     paragraph_wraps_at_words();
@@ -761,6 +941,11 @@ int main(int argc, char** argv) {
     blink_holds_steady_when_flashing_is_reduced();
     easing_curves_start_at_0_and_end_at_1();
     qr_codes_are_the_ones_a_decoder_read();
+    canvas_follows_its_transform();
+    canvas_survives_unbalanced_pushes_and_long_polygons();
+    numbers_stay_in_their_ranges();
+    notes_scales_and_chords_follow_music_theory();
+    metronome_beats_are_even_whatever_the_frame_rate();
     if (failures == 0)
         printf("all tests passed\n");
     else

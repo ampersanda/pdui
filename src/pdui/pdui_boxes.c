@@ -229,17 +229,18 @@ void pdui_paint_colored_box(const PduiWidget* w, PlaydateAPI* pd, float x, float
 
 // A 4x4 Bayer matrix, tiled to the SDK's 8x8 pattern. A set bit is white, and
 // the last 8 bytes are the mask.
-static void pdui_dither_pattern(LCDPattern out, int level) {
+void pdui_dither_pattern(LCDPattern out, float level) {
     static const uint8_t bayer[4][4] = {
         { 0, 8, 2, 10 },
         { 12, 4, 14, 6 },
         { 3, 11, 1, 9 },
         { 15, 7, 13, 5 },
     };
+    int black = (int)(pdui_clampf(level, 0.0f, 1.0f) * (float)PDUI_DITHER_LEVELS + 0.5f);
     for (int y = 0; y < 8; y++) {
         out[y] = 0;
         for (int x = 0; x < 8; x++) {
-            if (bayer[y % 4][x % 4] >= level)
+            if (bayer[y % 4][x % 4] >= black)
                 out[y] |= (uint8_t)(0x80u >> x);
         }
         out[8 + y] = 0xFF;
@@ -250,8 +251,7 @@ PduiWidget* pdui_dither_box(PduiArena* arena, float level, PduiWidget* child) {
     uint8_t* pattern = (uint8_t*)pdui_arena_alloc(arena, sizeof(LCDPattern));
     if (pattern == NULL)
         return NULL;
-    pdui_dither_pattern(
-        pattern, (int)(pdui_clampf(level, 0.0f, 1.0f) * (float)PDUI_DITHER_LEVELS + 0.5f));
+    pdui_dither_pattern(pattern, level);
     return pdui_colored_box(arena, (LCDColor)(uintptr_t)pattern, child);
 }
 

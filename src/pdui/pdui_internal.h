@@ -251,14 +251,6 @@ struct PduiWidget {
 // Numbers and geometry
 // ---------------------------------------------------------------------------
 
-static inline float pdui_clampf(float v, float lo, float hi) {
-    if (v < lo)
-        return lo;
-    if (v > hi)
-        return hi;
-    return v;
-}
-
 // The whole of a bounded axis, or `fallback` on an unbounded one.
 static inline float pdui_fill(float max, float fallback) {
     return (max < PDUI_INFINITY) ? max : fallback;
@@ -348,6 +340,9 @@ typedef struct {
 } PduiClip;
 PduiClip pdui_push_clip(PlaydateAPI* pd, PduiRect r);
 void pdui_pop_clip(PlaydateAPI* pd, PduiClip previous);
+
+// Fills `out` with a 4x4 Bayer dither, from 0 (white) to 1 (black).
+void pdui_dither_pattern(LCDPattern out, float level);
 
 // ---------------------------------------------------------------------------
 // Text (pdui_text.c)

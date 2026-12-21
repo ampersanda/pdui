@@ -436,6 +436,14 @@ typedef void (*PduiCustomPaintFn)(PlaydateAPI* pd, PduiRect bounds, void* userda
 // space, and takes the minimum on an unbounded axis.
 PduiWidget* pdui_custom_paint(PduiArena* arena, PduiCustomPaintFn fn, void* userdata);
 
+typedef struct PduiCanvas PduiCanvas;
+typedef void (*PduiCanvasFn)(PduiCanvas* canvas, void* userdata);
+
+// [CustomPaint + Canvas] Draws like a p5.js sketch, from (0, 0) at its top
+// left. The pdui_canvas_* functions draw on it. Sizes like
+// pdui_custom_paint.
+PduiWidget* pdui_canvas(PduiArena* arena, PduiCanvasFn fn, void* userdata);
+
 // [ClipRect] Clips its child to its bounds.
 PduiWidget* pdui_clip_rect(PduiArena* arena, PduiWidget* child);
 
@@ -787,6 +795,188 @@ PduiWidget* pdui_wifi(PduiArena* arena);
 // highlighted. NULL scores show a spinner.
 PduiWidget* pdui_leaderboard(
     PduiArena* arena, const PDScoresList* scores, const char* player, float time, LCDFont* font);
+
+// ---------------------------------------------------------------------------
+// Canvas
+//
+// The p5.js drawing functions, for a PduiCanvasFn. Shapes start out filled
+// white with a 1 px black outline. Angles are in degrees, clockwise.
+// ---------------------------------------------------------------------------
+
+#define PDUI_CANVAS_STACK 8 // nested pushes
+#define PDUI_CANVAS_MAX_POINTS 64 // per polygon
+
+typedef struct {
+    float xx, xy, yx, yy, dx, dy; // x' = xx * x + yx * y + dx
+    LCDPattern fill;
+    LCDColor stroke;
+    float stroke_width;
+    int has_fill;
+    int has_stroke;
+} PduiCanvasState;
+
+struct PduiCanvas {
+    float width;
+    float height;
+    PlaydateAPI* pd;
+    PduiCanvasState state;
+    PduiCanvasState saved[PDUI_CANVAS_STACK];
+    int depth;
+};
+
+// `level` is a dither from 0 (white) to 1 (black).
+void pdui_canvas_fill(PduiCanvas* c, float level);
+void pdui_canvas_no_fill(PduiCanvas* c);
+void pdui_canvas_stroke(PduiCanvas* c, LCDColor color, float width);
+void pdui_canvas_no_stroke(PduiCanvas* c);
+
+// Save and restore the style and the transform.
+void pdui_canvas_push(PduiCanvas* c);
+void pdui_canvas_pop(PduiCanvas* c);
+void pdui_canvas_translate(PduiCanvas* c, float x, float y);
+void pdui_canvas_rotate(PduiCanvas* c, float degrees);
+void pdui_canvas_scale(PduiCanvas* c, float x, float y);
+
+void pdui_canvas_point(PduiCanvas* c, float x, float y);
+void pdui_canvas_line(PduiCanvas* c, float x1, float y1, float x2, float y2);
+void pdui_canvas_rect(PduiCanvas* c, float x, float y, float width, float height);
+void pdui_canvas_triangle(
+    PduiCanvas* c, float x1, float y1, float x2, float y2, float x3, float y3);
+// Circles, ellipses and arcs are placed by their center, and sized by diameter.
+void pdui_canvas_circle(PduiCanvas* c, float x, float y, float diameter);
+void pdui_canvas_ellipse(PduiCanvas* c, float x, float y, float width, float height);
+// A pie slice from `start` to `stop`. 0 points right. Only the curve is stroked.
+void pdui_canvas_arc(
+    PduiCanvas* c, float x, float y, float width, float height, float start, float stop);
+// A closed shape from `count` x, y pairs. Points past PDUI_CANVAS_MAX_POINTS
+// are left out:
+//   pdui_canvas_polygon(c, (float[]){ 0, 0, 20, 0, 10, 15 }, 3);
+void pdui_canvas_polygon(PduiCanvas* c, const float* xy, int count);
+
+// ---------------------------------------------------------------------------
+// Numbers
+//
+// docs/p5-utils.md lists the p5.js name of each.
+// ---------------------------------------------------------------------------
+
+static inline float pdui_clampf(float value, float low, float high) {
+    return (value < low) ? low : (value > high) ? high : value;
+}
+
+static inline int pdui_clampi(int value, int low, int high) {
+    return (value < low) ? low : (value > high) ? high : value;
+}
+
+// Moves `value` from the range a..b to c..d. Goes past the ends when `value`
+// does. Returns c when a == b.
+static inline float pdui_mapf(float value, float a, float b, float c, float d) {
+    return (a == b) ? c : c + (d - c) * (value - a) / (b - a);
+}
+
+static inline float pdui_distf(float x1, float y1, float x2, float y2) {
+    return sqrtf((x2 - x1) * (x2 - x1) + (y2 - y1) * (y2 - y1));
+}
+
+static inline float pdui_radians(float degrees) {
+    return degrees * 0.017453293f;
+}
+
+// Travels back and forth over 0..range as `distance` grows.
+static inline float pdui_ping_pongf(float distance, float range) {
+    if (range <= 0.0f)
+        return 0.0f;
+    return range - fabsf(fmodf(fabsf(distance), 2.0f * range) - range);
+}
+
+// Eases from 0 to 1 and back, once per `period`.
+static inline float pdui_wavef(float time, float period) {
+    return 0.5f - 0.5f * cosf(time * 6.2831853f / period);
+}
+
+// Repeatable random numbers. The first `state` is the seed: PduiRandom r = { 42 };
+typedef struct {
+    uint32_t state;
+} PduiRandom;
+
+// From `min` up to, but not including, `max`.
+float pdui_randomf(PduiRandom* r, float min, float max);
+
+// Smooth noise from 0 to 1. Nearby points get similar values.
+float pdui_noise2f(float x, float y);
+
+// ---------------------------------------------------------------------------
+// Sound
+//
+// Notes, scales, chords and a metronome in the style of Overtone, played by
+// the SDK's synths. Notes are MIDI numbers, and 60 is C4. docs/sound.md has
+// examples.
+// ---------------------------------------------------------------------------
+
+// Reads names like "C4", "F#3" and "Bb-1". Returns -1 for anything else.
+int pdui_note(const char* name);
+
+typedef enum {
+    PDUI_SCALE_MAJOR,
+    PDUI_SCALE_MINOR,
+    PDUI_SCALE_MAJOR_PENTATONIC,
+    PDUI_SCALE_MINOR_PENTATONIC,
+    PDUI_SCALE_BLUES,
+    PDUI_SCALE_DORIAN,
+    PDUI_SCALE_CHROMATIC,
+} PduiScale;
+
+// The note `degree` steps up the scale. 0 is the root. Any degree works: past
+// the end continues an octave up, and negative ones go down.
+int pdui_scale_note(int root, PduiScale scale, int degree);
+
+#define PDUI_CHORD_MAX 4 // notes
+
+typedef enum {
+    PDUI_CHORD_MAJOR,
+    PDUI_CHORD_MINOR,
+    PDUI_CHORD_DIMINISHED,
+    PDUI_CHORD_AUGMENTED,
+    PDUI_CHORD_SUS2,
+    PDUI_CHORD_SUS4,
+    PDUI_CHORD_MAJOR7,
+    PDUI_CHORD_MINOR7,
+    PDUI_CHORD_DOMINANT7,
+} PduiChord;
+
+// Fills `notes` and returns how many there are.
+int pdui_chord_notes(int notes[PDUI_CHORD_MAX], int root, PduiChord chord);
+
+typedef struct {
+    SoundWaveform waveform;
+    float attack; // seconds
+    float decay; // seconds, from full volume to `sustain`
+    float sustain; // 0 to 1
+    float release; // seconds
+    int voices; // notes at once; 0 = 4
+} PduiInstrumentStyle;
+
+// Makes an instrument with its own synths, on the default channel. Create it
+// once, at startup. Returns NULL when out of memory.
+PDSynthInstrument* pdui_instrument(PduiInstrumentStyle style);
+
+// `volume` is from 0 to 1, and `when` is in SDK sound time: 0 = now.
+void pdui_play_chord(PDSynthInstrument* instrument, int root, PduiChord chord, float volume,
+    float seconds, uint32_t when);
+
+// Keeps time by the sound clock, so beats stay even when frames do not. Set
+// `bpm`, which may change at any time.
+typedef struct {
+    float bpm;
+    uint32_t next;
+    int running;
+} PduiMetronome;
+
+// Call it in a loop every frame. Returns 1 for each beat that is due soon, with
+// the time to play it in `when`:
+//   uint32_t when;
+//   while (pdui_metronome_next(&metronome, &when))
+//       pdui_play_chord(piano, 60, PDUI_CHORD_MAJOR, 0.5f, 0.2f, when);
+int pdui_metronome_next(PduiMetronome* m, uint32_t* when);
 
 // ---------------------------------------------------------------------------
 // Animation helpers
