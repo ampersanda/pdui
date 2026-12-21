@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>pdui_scale_note - pdui</title><style>
+@font-face { font-family: Allo; src: url(font/AlloVariableFriendly.woff2) format("woff2");
+             font-weight: 100 900; font-display: swap; }
+:root { --yellow: #ffc833; --device: #fbc651; --black: #1d1c18; --accent: #6c00ff;
+        --ink: #1d1c18; --muted: #57554e; --line: #bbb; --bg: #fff; --panel: #efefef; }
+@media (prefers-color-scheme: dark) {
+  :root { --accent: #ffc833; --ink: #f5f5f5; --muted: #b1afa8; --line: #57554e;
+          --bg: #1d1c18; --panel: #312f28; }
+}
+.page { box-sizing: border-box; margin: 0; color: var(--ink); background: var(--bg);
+        font: 1rem/1.5 Allo, Helvetica, Arial, sans-serif; }
+.header { padding: 1rem 1.5rem; background: var(--yellow); color: var(--black); }
+.header__link { color: inherit; font-size: 1.75rem; font-weight: 800; line-height: 1.2;
+                letter-spacing: -0.03em; text-decoration: none; }
+.layout { display: flex; max-width: 75rem; margin: 0 auto; }
+.layout__main { flex: 1; min-width: 0; padding: 1.5rem 2rem; }
+.nav { box-sizing: border-box; position: sticky; top: 0; flex-shrink: 0;
+       width: 15rem; height: 100vh; padding: 1rem; overflow-y: auto; }
+.nav__filter { box-sizing: border-box; width: 100%; margin-bottom: 0.75rem;
+               padding: 0.5rem 0.875rem; border: 0.125rem solid var(--ink);
+               border-radius: 1.25rem; background: var(--bg); color: var(--ink);
+               font: inherit; font-size: 0.875rem; }
+.nav__link { display: block; padding: 0.25rem 0.875rem; border-radius: 1rem;
+             color: var(--ink); font-size: 0.875rem; text-decoration: none; }
+.nav__link:hover { background: var(--panel); }
+.nav__link--current, .nav__link--current:hover { background: var(--yellow);
+                                                 color: var(--black); font-weight: 700; }
+.nav__heading { margin: 1rem 0 0.25rem; padding: 0 0.875rem; font-size: 0.875rem;
+                font-weight: 800; }
+.nav__link--hidden { display: none; }
+.title { margin: 0 0 0.25rem; font-size: 2.25rem; font-weight: 800; line-height: 1.2;
+         letter-spacing: -0.02em; overflow-wrap: anywhere; }
+.subtitle { margin: 2.25rem 0 0.75rem; font-size: 1.5rem; font-weight: 800; }
+.text { max-width: 72ch; }
+.text__link { color: var(--accent); }
+.equivalent { margin: 0 0 1.25rem; color: var(--muted); }
+.equivalent__name { color: var(--accent); }
+.code { font-family: "SF Mono", Menlo, Consolas, monospace;
+        font-variant-ligatures: none; }
+.listing { margin: 1.25rem 0; padding: 1rem; overflow-x: auto; border-radius: 0.75rem;
+           background: var(--panel); font-size: 0.8125rem; line-height: 1.6; }
+.listing--sample { background: #312f28; color: #f5f5f5; }
+.helpers__toggle { color: var(--accent); font-weight: 600; cursor: pointer; }
+.catalog { display: grid; gap: 1.5rem 1.25rem;
+           grid-template-columns: repeat(auto-fill, minmax(min(100%, 26rem), 1fr)); }
+.card { color: var(--ink); text-decoration: none; }
+.card__name { display: block; margin-top: 0.5rem; color: var(--accent); font-weight: 700;
+              overflow-wrap: anywhere; }
+.card__text { margin: 0.25rem 0 0.75rem; font-size: 0.875rem; }
+.player { display: block; width: 100%; margin-top: 0.75rem; max-width: 26rem; }
+.card__equivalent { color: var(--muted); font-size: 0.875rem; }
+/* The size comes from the img attributes, a whole multiple of the capture's
+   400 x 240: any other scale drops lines from 1-bit art. */
+.shot { display: block; max-width: calc(100% - 1rem); height: auto;
+        border: 0.5rem solid var(--device); border-radius: 0.875rem;
+        background: #fff; image-rendering: pixelated; }
+.shot--missing { display: grid; place-items: center; max-width: 25rem;
+                 aspect-ratio: 5 / 3; background: #312f28; color: #b1afa8; }
+.card:hover .shot, .card:focus-visible .shot { border-color: var(--accent); }
+.footer { padding: 1.5rem; color: var(--muted); font-size: 0.875rem; text-align: center; }
+@media (max-width: 75rem) { .shot--large { image-rendering: auto; } }
+@media (max-width: 47.5rem) {
+  .nav { display: none; }
+  .layout__main { padding: 1.25rem 1rem; }
+}
+@media (max-width: 29rem) { .shot { image-rendering: auto; } }
+</style><script>
+function filterNav(q) {
+  q = q.toLowerCase();
+  document.querySelectorAll('.nav__link[data-name]').forEach(function (a) {
+    a.classList.toggle('nav__link--hidden', !a.dataset.name.includes(q));
+  });
+}
+</script></head>
+<body class="page"><header class="header"><a class="header__link" href="index.html">pdui</a></header>
+<div class="layout"><nav class="nav"><input class="nav__filter" aria-label="Filter" placeholder="Filter..." oninput="filterNav(this.value)"><a class="nav__link" href="index.html">Overview</a>
+<a class="nav__link" href="index.html#sound">Sound</a>
+<p class="nav__heading">Widgets</p>
+<a class="nav__link" href="pdui_align.html" data-name="pdui_align">pdui_align</a>
+<a class="nav__link" href="pdui_animated_box.html" data-name="pdui_animated_box">pdui_animated_box</a>
+<a class="nav__link" href="pdui_animated_image.html" data-name="pdui_animated_image">pdui_animated_image</a>
+<a class="nav__link" href="pdui_aspect_ratio.html" data-name="pdui_aspect_ratio">pdui_aspect_ratio</a>
+<a class="nav__link" href="pdui_battery.html" data-name="pdui_battery">pdui_battery</a>
+<a class="nav__link" href="pdui_button.html" data-name="pdui_button">pdui_button</a>
+<a class="nav__link" href="pdui_canvas.html" data-name="pdui_canvas">pdui_canvas</a>
+<a class="nav__link" href="pdui_center.html" data-name="pdui_center">pdui_center</a>
+<a class="nav__link" href="pdui_checkbox.html" data-name="pdui_checkbox">pdui_checkbox</a>
+<a class="nav__link" href="pdui_clip_rect.html" data-name="pdui_clip_rect">pdui_clip_rect</a>
+<a class="nav__link" href="pdui_clock.html" data-name="pdui_clock">pdui_clock</a>
+<a class="nav__link" href="pdui_colored_box.html" data-name="pdui_colored_box">pdui_colored_box</a>
+<a class="nav__link" href="pdui_column.html" data-name="pdui_column">pdui_column</a>
+<a class="nav__link" href="pdui_constrained_box.html" data-name="pdui_constrained_box">pdui_constrained_box</a>
+<a class="nav__link" href="pdui_crank_indicator.html" data-name="pdui_crank_indicator">pdui_crank_indicator</a>
+<a class="nav__link" href="pdui_custom_paint.html" data-name="pdui_custom_paint">pdui_custom_paint</a>
+<a class="nav__link" href="pdui_decorated_box.html" data-name="pdui_decorated_box">pdui_decorated_box</a>
+<a class="nav__link" href="pdui_default_text_style.html" data-name="pdui_default_text_style">pdui_default_text_style</a>
+<a class="nav__link" href="pdui_dither_box.html" data-name="pdui_dither_box">pdui_dither_box</a>
+<a class="nav__link" href="pdui_divider.html" data-name="pdui_divider">pdui_divider</a>
+<a class="nav__link" href="pdui_draw_mode.html" data-name="pdui_draw_mode">pdui_draw_mode</a>
+<a class="nav__link" href="pdui_expanded.html" data-name="pdui_expanded">pdui_expanded</a>
+<a class="nav__link" href="pdui_fitted_box.html" data-name="pdui_fitted_box">pdui_fitted_box</a>
+<a class="nav__link" href="pdui_flex.html" data-name="pdui_flex">pdui_flex</a>
+<a class="nav__link" href="pdui_flexible.html" data-name="pdui_flexible">pdui_flexible</a>
+<a class="nav__link" href="pdui_fractionally_sized_box.html" data-name="pdui_fractionally_sized_box">pdui_fractionally_sized_box</a>
+<a class="nav__link" href="pdui_grid_view.html" data-name="pdui_grid_view">pdui_grid_view</a>
+<a class="nav__link" href="pdui_grid_view_builder.html" data-name="pdui_grid_view_builder">pdui_grid_view_builder</a>
+<a class="nav__link" href="pdui_image.html" data-name="pdui_image">pdui_image</a>
+<a class="nav__link" href="pdui_image_flipped.html" data-name="pdui_image_flipped">pdui_image_flipped</a>
+<a class="nav__link" href="pdui_indexed_stack.html" data-name="pdui_indexed_stack">pdui_indexed_stack</a>
+<a class="nav__link" href="pdui_invert_box.html" data-name="pdui_invert_box">pdui_invert_box</a>
+<a class="nav__link" href="pdui_keyboard.html" data-name="pdui_keyboard">pdui_keyboard</a>
+<a class="nav__link" href="pdui_layout_builder.html" data-name="pdui_layout_builder">pdui_layout_builder</a>
+<a class="nav__link" href="pdui_leaderboard.html" data-name="pdui_leaderboard">pdui_leaderboard</a>
+<a class="nav__link" href="pdui_list_view.html" data-name="pdui_list_view">pdui_list_view</a>
+<a class="nav__link" href="pdui_list_view_builder.html" data-name="pdui_list_view_builder">pdui_list_view_builder</a>
+<a class="nav__link" href="pdui_marquee.html" data-name="pdui_marquee">pdui_marquee</a>
+<a class="nav__link" href="pdui_nine_patch.html" data-name="pdui_nine_patch">pdui_nine_patch</a>
+<a class="nav__link" href="pdui_offset_box.html" data-name="pdui_offset_box">pdui_offset_box</a>
+<a class="nav__link" href="pdui_option_selector.html" data-name="pdui_option_selector">pdui_option_selector</a>
+<a class="nav__link" href="pdui_overlay.html" data-name="pdui_overlay">pdui_overlay</a>
+<a class="nav__link" href="pdui_padding.html" data-name="pdui_padding">pdui_padding</a>
+<a class="nav__link" href="pdui_padding_all.html" data-name="pdui_padding_all">pdui_padding_all</a>
+<a class="nav__link" href="pdui_page_view.html" data-name="pdui_page_view">pdui_page_view</a>
+<a class="nav__link" href="pdui_paragraph.html" data-name="pdui_paragraph">pdui_paragraph</a>
+<a class="nav__link" href="pdui_paragraph_styled.html" data-name="pdui_paragraph_styled">pdui_paragraph_styled</a>
+<a class="nav__link" href="pdui_positioned.html" data-name="pdui_positioned">pdui_positioned</a>
+<a class="nav__link" href="pdui_positioned_fill.html" data-name="pdui_positioned_fill">pdui_positioned_fill</a>
+<a class="nav__link" href="pdui_progress_bar.html" data-name="pdui_progress_bar">pdui_progress_bar</a>
+<a class="nav__link" href="pdui_qr_code.html" data-name="pdui_qr_code">pdui_qr_code</a>
+<a class="nav__link" href="pdui_radio.html" data-name="pdui_radio">pdui_radio</a>
+<a class="nav__link" href="pdui_repaint_boundary.html" data-name="pdui_repaint_boundary">pdui_repaint_boundary</a>
+<a class="nav__link" href="pdui_row.html" data-name="pdui_row">pdui_row</a>
+<a class="nav__link" href="pdui_section_view.html" data-name="pdui_section_view">pdui_section_view</a>
+<a class="nav__link" href="pdui_single_child_scroll_view.html" data-name="pdui_single_child_scroll_view">pdui_single_child_scroll_view</a>
+<a class="nav__link" href="pdui_sized_box.html" data-name="pdui_sized_box">pdui_sized_box</a>
+<a class="nav__link" href="pdui_slider.html" data-name="pdui_slider">pdui_slider</a>
+<a class="nav__link" href="pdui_spacer.html" data-name="pdui_spacer">pdui_spacer</a>
+<a class="nav__link" href="pdui_spinner.html" data-name="pdui_spinner">pdui_spinner</a>
+<a class="nav__link" href="pdui_stack.html" data-name="pdui_stack">pdui_stack</a>
+<a class="nav__link" href="pdui_stencil.html" data-name="pdui_stencil">pdui_stencil</a>
+<a class="nav__link" href="pdui_tab_bar.html" data-name="pdui_tab_bar">pdui_tab_bar</a>
+<a class="nav__link" href="pdui_text.html" data-name="pdui_text">pdui_text</a>
+<a class="nav__link" href="pdui_text_ellipsis.html" data-name="pdui_text_ellipsis">pdui_text_ellipsis</a>
+<a class="nav__link" href="pdui_text_field.html" data-name="pdui_text_field">pdui_text_field</a>
+<a class="nav__link" href="pdui_text_field_keyboard.html" data-name="pdui_text_field_keyboard">pdui_text_field_keyboard</a>
+<a class="nav__link" href="pdui_text_styled.html" data-name="pdui_text_styled">pdui_text_styled</a>
+<a class="nav__link" href="pdui_tiled_image.html" data-name="pdui_tiled_image">pdui_tiled_image</a>
+<a class="nav__link" href="pdui_tilemap.html" data-name="pdui_tilemap">pdui_tilemap</a>
+<a class="nav__link" href="pdui_transform.html" data-name="pdui_transform">pdui_transform</a>
+<a class="nav__link" href="pdui_vertical_divider.html" data-name="pdui_vertical_divider">pdui_vertical_divider</a>
+<a class="nav__link" href="pdui_video.html" data-name="pdui_video">pdui_video</a>
+<a class="nav__link" href="pdui_video_stream.html" data-name="pdui_video_stream">pdui_video_stream</a>
+<a class="nav__link" href="pdui_visibility.html" data-name="pdui_visibility">pdui_visibility</a>
+<a class="nav__link" href="pdui_wifi.html" data-name="pdui_wifi">pdui_wifi</a>
+<a class="nav__link" href="pdui_wrap.html" data-name="pdui_wrap">pdui_wrap</a>
+<p class="nav__heading">Sound</p>
+<a class="nav__link" href="pdui_chord_notes.html" data-name="pdui_chord_notes">pdui_chord_notes</a>
+<a class="nav__link" href="pdui_instrument.html" data-name="pdui_instrument">pdui_instrument</a>
+<a class="nav__link" href="pdui_metronome_next.html" data-name="pdui_metronome_next">pdui_metronome_next</a>
+<a class="nav__link" href="pdui_note.html" data-name="pdui_note">pdui_note</a>
+<a class="nav__link" href="pdui_play_chord.html" data-name="pdui_play_chord">pdui_play_chord</a>
+<a class="nav__link nav__link--current" aria-current="page" href="pdui_scale_note.html" data-name="pdui_scale_note">pdui_scale_note</a></nav>
+<main class="layout__main"><h1 class="title code">pdui_scale_note</h1><audio class="player" controls preload="metadata" aria-label="pdui_scale_note" src="audio/pdui_scale_note.mp3"></audio><pre class="code listing">int pdui_scale_note(int root, PduiScale scale, int degree);
+
+typedef enum {
+    PDUI_SCALE_MAJOR,
+    PDUI_SCALE_MINOR,
+    PDUI_SCALE_MAJOR_PENTATONIC,
+    PDUI_SCALE_MINOR_PENTATONIC,
+    PDUI_SCALE_BLUES,
+    PDUI_SCALE_DORIAN,
+    PDUI_SCALE_CHROMATIC,
+} PduiScale;</pre><p class="text">The note <code class="code">degree</code> steps up the scale. 0 is the root. Any degree works: past the end continues an octave up, and negative ones go down.</p><h2 class="subtitle">Sample</h2><pre class="code listing listing--sample">static void s_scale_note(void) {
+    static PduiMetronome metronome = { .bpm = 300.0f };
+    static int degree;
+    uint32_t when;
+    while (pdui_metronome_next(&amp;metronome, &amp;when))
+        play(pdui_scale_note(pdui_note(&quot;A3&quot;), PDUI_SCALE_MINOR_PENTATONIC, degree++), 0.15f, when);
+}</pre><details class="helpers"><summary class="helpers__toggle">Shared helpers</summary><pre class="code listing">static PlaydateAPI* pd; // from eventHandler
+
+static PDSynthInstrument* piano; // see pdui_instrument
+
+static void play(int note, float seconds, uint32_t when) {
+    pd-&gt;sound-&gt;instrument-&gt;playMIDINote(piano, (MIDINote)note, 0.5f, seconds, when);
+}</pre></details></main></div><footer class="footer">Unofficial. Playdate is a registered trademark of Panic.</footer></body></html>

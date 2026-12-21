@@ -40,7 +40,7 @@ file(GLOB PDUI_SOURCES CONFIGURE_DEPENDS src/pdui/*.c example/*.c)
 if (PDUI_CATALOG)
 	list(FILTER PDUI_SOURCES EXCLUDE REGEX "example/(main|page_.*)\\.c$")
 else()
-	list(FILTER PDUI_SOURCES EXCLUDE REGEX "example/catalog\\.c$")
+	list(FILTER PDUI_SOURCES EXCLUDE REGEX "example/(catalog|sounds)\\.c$")
 endif()
 
 if (TOOLCHAIN STREQUAL "armgcc")

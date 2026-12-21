@@ -40,11 +40,14 @@ CSS = """
 .nav__link:hover { background: var(--panel); }
 .nav__link--current, .nav__link--current:hover { background: var(--yellow);
                                                  color: var(--black); font-weight: 700; }
+.nav__heading { margin: 1rem 0 0.25rem; padding: 0 0.875rem; font-size: 0.875rem;
+                font-weight: 800; }
 .nav__link--hidden { display: none; }
 .title { margin: 0 0 0.25rem; font-size: 2.25rem; font-weight: 800; line-height: 1.2;
          letter-spacing: -0.02em; overflow-wrap: anywhere; }
 .subtitle { margin: 2.25rem 0 0.75rem; font-size: 1.5rem; font-weight: 800; }
 .text { max-width: 72ch; }
+.text__link { color: var(--accent); }
 .equivalent { margin: 0 0 1.25rem; color: var(--muted); }
 .equivalent__name { color: var(--accent); }
 .code { font-family: "SF Mono", Menlo, Consolas, monospace;
@@ -58,6 +61,8 @@ CSS = """
 .card { color: var(--ink); text-decoration: none; }
 .card__name { display: block; margin-top: 0.5rem; color: var(--accent); font-weight: 700;
               overflow-wrap: anywhere; }
+.card__text { margin: 0.25rem 0 0.75rem; font-size: 0.875rem; }
+.player { display: block; width: 100%; margin-top: 0.75rem; max-width: 26rem; }
 .card__equivalent { color: var(--muted); font-size: 0.875rem; }
 /* The size comes from the img attributes, a whole multiple of the capture's
    400 x 240: any other scale drops lines from 1-bit art. */
@@ -115,14 +120,31 @@ def parse_header():
     return sections
 
 
-def catalog_samples():
-    """{widget: (sample, helpers)} from example/catalog.c, so the code on a page
-    is the code behind its picture. The sample includes its callbacks; the
+def parse_sounds():
+    """The functions in the Sound section of pdui.h, each with the types it takes."""
+    text = (ROOT / "src" / "pdui" / "pdui.h").read_text()
+    body = re.search(r"// Sound\n(?://.*\n)+([\s\S]+?)\n// -{70,}", text).group(1)
+    types = {m.group(1): m.group(0) for m in re.finditer(
+        r"(?://.*\n)*typedef (?:enum|struct) \{[^}]*\} (\w+);", body)}
+    sounds = []
+    for m in re.finditer(r"((?://.*\n)+)((?!typedef)\w[^;{]*?(pdui_\w+)\([^;]*\);)", body):
+        # Lines indented like code are an example, and the page has a sample.
+        lines = [line[3:] for line in m.group(1).splitlines()]
+        doc = " ".join(line for line in lines if not line.startswith("  ")).rstrip(":") + "."
+        used = [types[name] for name in types if re.search(rf"\b{name}\b", m.group(2))]
+        sounds.append({"name": m.group(3), "doc": doc.replace("..", "."),
+                       "sig": "\n\n".join([m.group(2)] + used)})
+    return sounds
+
+
+def samples_from(file):
+    """{function: (sample, helpers)} from a file in example/, so the code on a page
+    is the code behind its picture or sound. The sample includes its callbacks; the
     helpers are what it uses from the top of the file, which all entries share."""
-    text = (ROOT / "example" / "catalog.c").read_text()
+    text = (ROOT / "example" / file).read_text()
     source, table = text.split("static const struct {\n    const char* name;")
     chunks = {}  # name: definition, in file order
-    for m in re.finditer(r"^static (?:[^;{]*?;.*|[^;]*?\{(?:.*;.*|\n(?:.*\n)*?\}.*))$", source, re.M):
+    for m in re.finditer(r"^static (?:[^;{]*?;.*|[^;]*?\{(?:.*;.*|(?: //.*)?\n(?:.*\n)*?\}.*))$", source, re.M):
         head = re.split(r"[=;{]", m.group(0))[0]
         name = re.search(r"(\w+)\(", head) or re.search(r"(\w+)(?:\[[^]]*\])*\s*$", head)
         chunks[name.group(1)] = m.group(0)
@@ -193,37 +215,57 @@ def shot(name, scale=1):
             f'srcset="img/{png.name}">{img}</picture>')
 
 
+def player(name):
+    """The recording from docs/record.py."""
+    return (f'<audio class="player" controls preload="metadata" aria-label="{name}" '
+            f'src="audio/{name}.mp3"></audio>')
+
+
 def page(title, nav_html, body):
     return f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{html.escape(title)} - pdui</title><style>{CSS}</style><script>{JS}</script></head>
 <body class="page"><header class="header"><a class="header__link" href="index.html">pdui</a></header>
-<div class="layout"><nav class="nav"><input class="nav__filter" aria-label="Filter widgets" placeholder="Filter widgets..." oninput="filterNav(this.value)">{nav_html}</nav>
+<div class="layout"><nav class="nav"><input class="nav__filter" aria-label="Filter" placeholder="Filter..." oninput="filterNav(this.value)">{nav_html}</nav>
 <main class="layout__main">{body}</main></div><footer class="footer">Unofficial. Playdate is a registered trademark of Panic.</footer></body></html>"""
 
 
 def main():
     sections = parse_header()
     widgets = [w for _, group in sections for w in group]
-    samples = catalog_samples()
+    samples = samples_from("catalog.c")
+    sounds = parse_sounds()
+    sound_samples = samples_from("sounds.c")
     missing = [w["name"] for w in widgets if w["name"] not in samples]
     if missing:
         raise SystemExit(f"add to example/catalog.c: {', '.join(missing)}")
+    if not sounds:
+        raise SystemExit("found no functions in the Sound section of pdui.h")
+    missing = [s["name"] for s in sounds if s["name"] not in sound_samples]
+    if missing:
+        raise SystemExit(f"add to example/sounds.c: {', '.join(missing)}")
+    missing = [s["name"] for s in sounds if not (OUT / "audio" / f"{s['name']}.mp3").exists()]
+    if missing:
+        raise SystemExit(f"record with docs/record.py: {', '.join(missing)}")
     write_readme(sections)
     OUT.mkdir(parents=True, exist_ok=True)
     for old in OUT.glob("*.html"):
         old.unlink()
 
     def nav(current=None):
-        links = ['<a class="nav__link" href="index.html">Overview</a>']
-        for name in sorted(w["name"] for w in widgets):
-            mark = ' nav__link--current" aria-current="page' if name == current else ""
-            links.append(f'<a class="nav__link{mark}" href="{name}.html" data-name="{name}">{name}</a>')
+        links = ['<a class="nav__link" href="index.html">Overview</a>',
+                 '<a class="nav__link" href="index.html#sound">Sound</a>']
+        for heading, group in (("Widgets", widgets), ("Sound", sounds)):
+            links.append(f'<p class="nav__heading">{heading}</p>')
+            for name in sorted(entry["name"] for entry in group):
+                mark = ' nav__link--current" aria-current="page' if name == current else ""
+                links.append(f'<a class="nav__link{mark}" href="{name}.html" data-name="{name}">{name}</a>')
         return "\n".join(links)
 
     body = ('<h1 class="title">pdui widgets</h1>'
             '<p class="text">Widgets in C for the Playdate, with the names of their Flutter equivalents. '
-            'The pictures were taken on a Playdate.</p>')
+            'The pictures were taken on a Playdate. There are also <a class="text__link" href="#sound">'
+            'sound functions</a>.</p>')
     for title, group in sections:
         cards = "".join(
             f'<a class="card" href="{w["name"]}.html">{shot(w["name"])}'
@@ -232,6 +274,13 @@ def main():
             for w in group)
         body += (f'<h2 class="subtitle">{html.escape(title)}</h2>'
                  f'<div class="catalog">{cards}</div>')
+    cards = "".join(
+        f'<div class="card"><a class="code card__name" href="{s["name"]}.html">{s["name"]}</a>'
+        f'<p class="card__text">{md_inline(re.match(r".+?[.](?= |$)", s["doc"]).group(0))}</p>'
+        f'{player(s["name"])}</div>' for s in sounds)
+    body += ('<h2 class="subtitle" id="sound">Sound</h2>'
+             '<p class="text">Notes, scales, chords and a metronome, played by the SDK synths. '
+             f'The clips were recorded on a Playdate.</p><div class="catalog">{cards}</div>')
     (OUT / "index.html").write_text(page("Widgets", nav(), body))
 
     for w in widgets:
@@ -242,7 +291,13 @@ def main():
                 f'<p class="text">{md_inline(w["doc"])}</p>{sample_html(*samples[w["name"]])}')
         (OUT / f"{w['name']}.html").write_text(page(w["name"], nav(w["name"]), body))
 
-    print(f"generated {len(widgets) + 1} pages in {OUT}, and the README table")
+    for s in sounds:
+        body = (f'<h1 class="title code">{s["name"]}</h1>{player(s["name"])}'
+                f'<pre class="code listing">{html.escape(s["sig"])}</pre>'
+                f'<p class="text">{md_inline(s["doc"])}</p>{sample_html(*sound_samples[s["name"]])}')
+        (OUT / f"{s['name']}.html").write_text(page(s["name"], nav(s["name"]), body))
+
+    print(f"generated {len(widgets) + len(sounds) + 1} pages in {OUT}, and the README table")
 
 
 if __name__ == "__main__":

@@ -27,11 +27,14 @@
 .nav__link:hover { background: var(--panel); }
 .nav__link--current, .nav__link--current:hover { background: var(--yellow);
                                                  color: var(--black); font-weight: 700; }
+.nav__heading { margin: 1rem 0 0.25rem; padding: 0 0.875rem; font-size: 0.875rem;
+                font-weight: 800; }
 .nav__link--hidden { display: none; }
 .title { margin: 0 0 0.25rem; font-size: 2.25rem; font-weight: 800; line-height: 1.2;
          letter-spacing: -0.02em; overflow-wrap: anywhere; }
 .subtitle { margin: 2.25rem 0 0.75rem; font-size: 1.5rem; font-weight: 800; }
 .text { max-width: 72ch; }
+.text__link { color: var(--accent); }
 .equivalent { margin: 0 0 1.25rem; color: var(--muted); }
 .equivalent__name { color: var(--accent); }
 .code { font-family: "SF Mono", Menlo, Consolas, monospace;
@@ -45,6 +48,8 @@
 .card { color: var(--ink); text-decoration: none; }
 .card__name { display: block; margin-top: 0.5rem; color: var(--accent); font-weight: 700;
               overflow-wrap: anywhere; }
+.card__text { margin: 0.25rem 0 0.75rem; font-size: 0.875rem; }
+.player { display: block; width: 100%; margin-top: 0.75rem; max-width: 26rem; }
 .card__equivalent { color: var(--muted); font-size: 0.875rem; }
 /* The size comes from the img attributes, a whole multiple of the capture's
    400 x 240: any other scale drops lines from 1-bit art. */
@@ -70,7 +75,9 @@ function filterNav(q) {
 }
 </script></head>
 <body class="page"><header class="header"><a class="header__link" href="index.html">pdui</a></header>
-<div class="layout"><nav class="nav"><input class="nav__filter" aria-label="Filter widgets" placeholder="Filter widgets..." oninput="filterNav(this.value)"><a class="nav__link" href="index.html">Overview</a>
+<div class="layout"><nav class="nav"><input class="nav__filter" aria-label="Filter" placeholder="Filter..." oninput="filterNav(this.value)"><a class="nav__link" href="index.html">Overview</a>
+<a class="nav__link" href="index.html#sound">Sound</a>
+<p class="nav__heading">Widgets</p>
 <a class="nav__link" href="pdui_align.html" data-name="pdui_align">pdui_align</a>
 <a class="nav__link" href="pdui_animated_box.html" data-name="pdui_animated_box">pdui_animated_box</a>
 <a class="nav__link" href="pdui_animated_image.html" data-name="pdui_animated_image">pdui_animated_image</a>
@@ -147,7 +154,14 @@ function filterNav(q) {
 <a class="nav__link" href="pdui_video_stream.html" data-name="pdui_video_stream">pdui_video_stream</a>
 <a class="nav__link" href="pdui_visibility.html" data-name="pdui_visibility">pdui_visibility</a>
 <a class="nav__link" href="pdui_wifi.html" data-name="pdui_wifi">pdui_wifi</a>
-<a class="nav__link" href="pdui_wrap.html" data-name="pdui_wrap">pdui_wrap</a></nav>
+<a class="nav__link" href="pdui_wrap.html" data-name="pdui_wrap">pdui_wrap</a>
+<p class="nav__heading">Sound</p>
+<a class="nav__link" href="pdui_chord_notes.html" data-name="pdui_chord_notes">pdui_chord_notes</a>
+<a class="nav__link" href="pdui_instrument.html" data-name="pdui_instrument">pdui_instrument</a>
+<a class="nav__link" href="pdui_metronome_next.html" data-name="pdui_metronome_next">pdui_metronome_next</a>
+<a class="nav__link" href="pdui_note.html" data-name="pdui_note">pdui_note</a>
+<a class="nav__link" href="pdui_play_chord.html" data-name="pdui_play_chord">pdui_play_chord</a>
+<a class="nav__link" href="pdui_scale_note.html" data-name="pdui_scale_note">pdui_scale_note</a></nav>
 <main class="layout__main"><h1 class="title code">pdui_paragraph</h1><p class="equivalent">Flutter: <b class="equivalent__name">Text(softWrap: true)</b></p><picture><source media="(prefers-reduced-motion: reduce)" srcset="img/pdui_paragraph.png"><img class="shot shot--large" src="img/pdui_paragraph.gif" alt="pdui_paragraph on a Playdate" width="800" height="480" loading="lazy"></picture><pre class="code listing">PduiWidget* pdui_paragraph(PduiArena* arena, const char* text, LCDFont* font);</pre><p class="text">Text wrapped to the available width. Keeps &#x27;\n&#x27;, and breaks words wider than a line.</p><h2 class="subtitle">Sample</h2><pre class="code listing listing--sample">static const char* const lorem
     = &quot;pdui lays out widgets the way Flutter does: constraints go down, sizes go up, and the &quot;
       &quot;parent places each child. Text wraps at word boundaries.&quot;;

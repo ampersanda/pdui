@@ -4,6 +4,7 @@
 
 #include "pd_api.h"
 #include "pdui.h"
+#include "sounds.h"
 
 #include <math.h>
 #include <string.h>
@@ -982,6 +983,7 @@ static int update(void* userdata) {
     pdui_arena_reset(&arena);
     pd->graphics->clear(kColorWhite);
     pdui_render_frame(entries[current].build(&arena), pd);
+    sounds_update();
     t += 0.02f;
     return 1;
 }
@@ -994,6 +996,7 @@ static LCDBitmap* begin_bitmap(int width, int height, LCDColor background) {
 
 static void init(void) {
     pdui_init(pd);
+    sounds_init(pd);
     const char* err = NULL;
     font = pd->graphics->loadFont("/System/Fonts/Asheville-Sans-14-Bold.pft", &err);
     pulse = pd->graphics->loadBitmapTable("pulse", &err);

@@ -231,6 +231,7 @@ and pdui names.
 - `example/`: the demo, with one file per page.
 - `scripts/test.sh`: tests that run on your computer.
 - `scripts/lint.sh`: clang-format and clang-tidy.
+- `docs/record.py`: records the sound clips on a Playdate, from `example/sounds.c`.
 - `docs/generate.py`: builds the widget site. Run after changing a comment in `pdui.h`.
 - `docs/capture.py`: takes the site's pictures on a connected Playdate. A new
   widget needs an entry in `example/catalog.c`, which is also the code sample on

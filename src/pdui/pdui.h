@@ -912,7 +912,7 @@ float pdui_noise2f(float x, float y);
 // examples.
 // ---------------------------------------------------------------------------
 
-// Reads names like "C4", "F#3" and "Bb-1". Returns -1 for anything else.
+// The MIDI number of a note. Reads names like "C4", "F#3" and "Bb-1". Returns -1 for anything else.
 int pdui_note(const char* name);
 
 typedef enum {
@@ -943,7 +943,7 @@ typedef enum {
     PDUI_CHORD_DOMINANT7,
 } PduiChord;
 
-// Fills `notes` and returns how many there are.
+// Fills `notes` with the MIDI numbers of a chord, and returns how many there are.
 int pdui_chord_notes(int notes[PDUI_CHORD_MAX], int root, PduiChord chord);
 
 typedef struct {
@@ -955,11 +955,11 @@ typedef struct {
     int voices; // notes at once; 0 = 4
 } PduiInstrumentStyle;
 
-// Makes an instrument with its own synths, on the default channel. Create it
-// once, at startup. Returns NULL when out of memory.
+// Makes an instrument with its own synths, on the default channel. Create
+// each one once, at startup. Returns NULL when out of memory.
 PDSynthInstrument* pdui_instrument(PduiInstrumentStyle style);
 
-// `volume` is from 0 to 1, and `when` is in SDK sound time: 0 = now.
+// Plays a chord. `volume` is from 0 to 1, and `when` is in SDK sound time: 0 = now.
 void pdui_play_chord(PDSynthInstrument* instrument, int root, PduiChord chord, float volume,
     float seconds, uint32_t when);
 
@@ -971,8 +971,8 @@ typedef struct {
     int running;
 } PduiMetronome;
 
-// Call it in a loop every frame. Returns 1 for each beat that is due soon, with
-// the time to play it in `when`:
+// Hands out the beats of a metronome. Call in a loop every frame. Returns 1 for
+// each beat that is due soon, with the time to play the beat in `when`:
 //   uint32_t when;
 //   while (pdui_metronome_next(&metronome, &when))
 //       pdui_play_chord(piano, 60, PDUI_CHORD_MAJOR, 0.5f, 0.2f, when);
