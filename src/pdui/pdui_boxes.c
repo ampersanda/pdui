@@ -10,16 +10,19 @@
 
 PduiWidget* pdui_sized_box(PduiArena* arena, float width, float height, PduiWidget* child) {
     PduiWidget* w = pdui_widget_alloc(arena, PDUI_WIDGET_SIZED_BOX, child);
+
     if (w == NULL)
         return NULL;
     w->as.sized_box.width = width;
     w->as.sized_box.height = height;
+
     return w;
 }
 
 void pdui_layout_sized_box(PduiWidget* w, PduiConstraints c) {
     if (w->as.sized_box.width >= 0.0f)
         c.min_width = c.max_width = pdui_clampf(w->as.sized_box.width, c.min_width, c.max_width);
+
     if (w->as.sized_box.height >= 0.0f)
         c.min_height = c.max_height
             = pdui_clampf(w->as.sized_box.height, c.min_height, c.max_height);
@@ -29,6 +32,7 @@ void pdui_layout_sized_box(PduiWidget* w, PduiConstraints c) {
 static float pdui_animate_extent(float current, float target, float dt) {
     if (current < 0.0f || target < 0.0f)
         return target; // PDUI_UNSET cannot be eased
+
     return pdui_approach(current, target, 10.0f, dt);
 }
 
@@ -36,10 +40,12 @@ PduiWidget* pdui_animated_box(PduiArena* arena, PduiAnimatedBoxState* state, flo
     float height, float dt, PduiWidget* child) {
     if (state == NULL)
         return pdui_sized_box(arena, width, height, child);
+
     if (!state->init)
         *state = (PduiAnimatedBoxState){ width, height, 1 };
     state->width = pdui_animate_extent(state->width, width, dt);
     state->height = pdui_animate_extent(state->height, height, dt);
+
     return pdui_sized_box(arena, state->width, state->height, child);
 }
 
@@ -49,8 +55,10 @@ PduiWidget* pdui_animated_box(PduiArena* arena, PduiAnimatedBoxState* state, flo
 
 PduiWidget* pdui_padding(PduiArena* arena, PduiEdgeInsets insets, PduiWidget* child) {
     PduiWidget* w = pdui_widget_alloc(arena, PDUI_WIDGET_PADDING, child);
+
     if (w != NULL)
         w->as.padding.insets = insets;
+
     return w;
 }
 
@@ -62,6 +70,7 @@ void pdui_layout_with_insets(PduiWidget* w, PduiConstraints c, PduiEdgeInsets in
     float h = in.left + in.right;
     float v = in.top + in.bottom;
     PduiSize content = { 0.0f, 0.0f };
+
     if (w->child != NULL) {
         PduiConstraints inner;
         inner.max_width = fmaxf(c.max_width - h, 0.0f);
@@ -82,10 +91,12 @@ void pdui_layout_with_insets(PduiWidget* w, PduiConstraints c, PduiEdgeInsets in
 PduiWidget* pdui_fractionally_sized_box(
     PduiArena* arena, float width_factor, float height_factor, PduiWidget* child) {
     PduiWidget* w = pdui_widget_alloc(arena, PDUI_WIDGET_FRACTIONALLY_SIZED_BOX, child);
+
     if (w == NULL)
         return NULL;
     w->as.fractionally_sized_box.width_factor = width_factor;
     w->as.fractionally_sized_box.height_factor = height_factor;
+
     return w;
 }
 
@@ -93,8 +104,10 @@ void pdui_layout_fractionally_sized_box(PduiWidget* w, PduiConstraints c) {
     float width_factor = w->as.fractionally_sized_box.width_factor;
     float height_factor = w->as.fractionally_sized_box.height_factor;
     PduiConstraints inner = c;
+
     if (width_factor >= 0.0f)
         inner.min_width = inner.max_width = c.max_width * width_factor;
+
     if (height_factor >= 0.0f)
         inner.min_height = inner.max_height = c.max_height * height_factor;
     pdui_layout_child_or_min(w, inner);
@@ -107,8 +120,10 @@ void pdui_layout_fractionally_sized_box(PduiWidget* w, PduiConstraints c) {
 
 PduiWidget* pdui_constrained_box(PduiArena* arena, PduiConstraints extra, PduiWidget* child) {
     PduiWidget* w = pdui_widget_alloc(arena, PDUI_WIDGET_CONSTRAINED_BOX, child);
+
     if (w != NULL)
         w->as.constrained_box.extra = extra;
+
     return w;
 }
 
@@ -129,8 +144,10 @@ void pdui_layout_constrained_box(PduiWidget* w, PduiConstraints c) {
 
 PduiWidget* pdui_aspect_ratio(PduiArena* arena, float ratio, PduiWidget* child) {
     PduiWidget* w = pdui_widget_alloc(arena, PDUI_WIDGET_ASPECT_RATIO, child);
+
     if (w != NULL)
         w->as.aspect_ratio.ratio = (ratio > 0.0f) ? ratio : 1.0f;
+
     return w;
 }
 
@@ -139,9 +156,11 @@ void pdui_layout_aspect_ratio(PduiWidget* w, PduiConstraints c) {
     PduiSize size
         = { .width = pdui_fill(c.max_width, pdui_fill(c.max_height * ratio, c.min_width)) };
     size.height = size.width / ratio;
+
     if (size.height > c.max_height)
         size = (PduiSize){ c.max_height * ratio, c.max_height };
     w->size = pdui_constraints_constrain(c, size);
+
     if (w->child != NULL)
         pdui_layout(w->child, pdui_constraints_tight(w->size.width, w->size.height));
 }
@@ -152,8 +171,10 @@ void pdui_layout_aspect_ratio(PduiWidget* w, PduiConstraints c) {
 
 PduiWidget* pdui_fitted_box(PduiArena* arena, PduiBoxFit fit, PduiWidget* child) {
     PduiWidget* w = pdui_widget_alloc(arena, PDUI_WIDGET_FITTED_BOX, child);
+
     if (w != NULL)
         w->as.fitted_box.fit = fit;
+
     return w;
 }
 
@@ -163,14 +184,17 @@ void pdui_layout_fitted_box(PduiWidget* w, PduiConstraints c) {
     w->size = pdui_constraints_constrain(c,
         (PduiSize){
             pdui_fill(c.max_width, natural.width), pdui_fill(c.max_height, natural.height) });
+
     if (w->child == NULL) {
         w->size = (PduiSize){ c.min_width, c.min_height };
         return;
     }
+
     if (natural.width > 0.0f && natural.height > 0.0f && w->size.width > 0.0f
         && w->size.height > 0.0f) {
         float sx = w->size.width / natural.width;
         float sy = w->size.height / natural.height;
+
         switch (w->as.fitted_box.fit) {
         case PDUI_FIT_CONTAIN:
             sx = sy = fminf(sx, sy);
@@ -194,11 +218,13 @@ void pdui_layout_fitted_box(PduiWidget* w, PduiConstraints c) {
 
 PduiWidget* pdui_layout_builder(PduiArena* arena, PduiLayoutBuilderFn fn, void* userdata) {
     PduiWidget* w = pdui_widget_alloc(arena, PDUI_WIDGET_LAYOUT_BUILDER, NULL);
+
     if (w == NULL)
         return NULL;
     w->as.layout_builder.fn = fn;
     w->as.layout_builder.userdata = userdata;
     w->as.layout_builder.arena = arena;
+
     return w;
 }
 
@@ -215,8 +241,10 @@ void pdui_layout_layout_builder(PduiWidget* w, PduiConstraints c) {
 
 PduiWidget* pdui_colored_box(PduiArena* arena, LCDColor color, PduiWidget* child) {
     PduiWidget* w = pdui_widget_alloc(arena, PDUI_WIDGET_COLORED_BOX, child);
+
     if (w != NULL)
         w->as.colored_box.color = color;
+
     return w;
 }
 
@@ -249,9 +277,11 @@ void pdui_dither_pattern(LCDPattern out, float level) {
 
 PduiWidget* pdui_dither_box(PduiArena* arena, float level, PduiWidget* child) {
     uint8_t* pattern = (uint8_t*)pdui_arena_alloc(arena, sizeof(LCDPattern));
+
     if (pattern == NULL)
         return NULL;
     pdui_dither_pattern(pattern, level);
+
     return pdui_colored_box(arena, (LCDColor)(uintptr_t)pattern, child);
 }
 
@@ -273,8 +303,10 @@ PduiWidget* pdui_vertical_divider(PduiArena* arena, float thickness) {
 
 PduiWidget* pdui_decorated_box(PduiArena* arena, PduiDecoration decoration, PduiWidget* child) {
     PduiWidget* w = pdui_widget_alloc(arena, PDUI_WIDGET_DECORATED_BOX, child);
+
     if (w != NULL)
         w->as.decorated_box.decoration = decoration;
+
     return w;
 }
 
@@ -282,10 +314,12 @@ void pdui_paint_decorated_box(const PduiWidget* w, PlaydateAPI* pd, float x, flo
     const PduiDecoration* d = &w->as.decorated_box.decoration;
     PduiPixels r = pdui_pixels(x, y, w->size);
     int radius = (int)(d->corner_radius + 0.5f);
+
     if (d->has_fill && radius > 0)
         pd->graphics->fillRoundRect(r.x, r.y, r.width, r.height, radius, d->fill);
     else if (d->has_fill)
         pd->graphics->fillRect(r.x, r.y, r.width, r.height, d->fill);
+
     if (d->border_width > 0.0f)
         pd->graphics->drawRoundRect(
             r.x, r.y, r.width, r.height, radius, (int)(d->border_width + 0.5f), d->border_color);

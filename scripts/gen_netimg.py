@@ -29,6 +29,7 @@ def make_gray(w: int, h: int) -> list[list[float]]:
             v = max(0.0, min(1.0, v - 0.85 * ring))
             row.append(v)
         px.append(row)
+
     return px
 
 
@@ -42,14 +43,18 @@ def floyd_steinberg(px: list[list[float]]) -> list[list[int]]:
             new = 1 if old >= 0.5 else 0
             out[y][x] = new
             e = old - new
+
             if x + 1 < w:
                 err[y][x + 1] += e * 7 / 16
+
             if y + 1 < h:
                 if x > 0:
                     err[y + 1][x - 1] += e * 3 / 16
                 err[y + 1][x] += e * 5 / 16
+
                 if x + 1 < w:
                     err[y + 1][x + 1] += e * 1 / 16
+
     return out
 
 
@@ -63,6 +68,7 @@ def pack_p1b(bits: list[list[int]]) -> bytes:
             if bit:  # 1 = white, MSB first
                 packed[x // 8] |= 0x80 >> (x % 8)
         body += packed
+
     return b"P1B\x00" + struct.pack("<HH", w, h) + bytes(body)
 
 

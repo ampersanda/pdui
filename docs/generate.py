@@ -107,8 +107,10 @@ def parse_header():
         for m in re.finditer(r"((?://.*\n)+)((?:PduiWidget\* |void )(pdui_\w+)\([^;]*\);)", body):
             doc = " ".join(line[2:].strip() for line in m.group(1).splitlines())
             tag = re.match(r"\[(.+?)\] (.+)", doc)
+
             if tag is None and not m.group(2).startswith("PduiWidget"):
                 continue
+
             if tag is None:
                 raise SystemExit(f"{m.group(3)}: its comment must start with [Flutter name]")
             widgets.append({
@@ -118,8 +120,10 @@ def parse_header():
                 "summary": re.match(r".+?[.](?= |$)", tag.group(2)).group(0),
                 "sig": m.group(2),
             })
+
         if widgets:
             sections.append((title, widgets))
+
     return sections
 
 
@@ -137,6 +141,7 @@ def parse_sounds():
         used = [types[name] for name in types if re.search(rf"\b{name}\b", m.group(2))]
         sounds.append({"name": m.group(3), "doc": doc.replace("..", "."),
                        "sig": "\n\n".join([m.group(2)] + used)})
+
     return sounds
 
 
@@ -157,6 +162,7 @@ def samples_from(file):
 
     def uses(chunk):
         code = re.sub(r'"(?:\\.|[^"\\])*"|//.*|[.>]\w+', "", chunk)
+
         return set(re.findall(r"\w+", code)) & chunks.keys()
 
     samples = {}
@@ -169,15 +175,18 @@ def samples_from(file):
         used = [key for key in chunks if key in found]
         samples[widget] = tuple("\n\n".join(chunks[key] for key in used if (key in shared) == top)
                                 for top in (False, True))
+
     return samples
 
 
 def sample_html(sample, helpers):
     body = ('<h2 class="subtitle">Sample</h2>'
             f'<pre class="code listing listing--sample">{html.escape(sample)}</pre>')
+
     if helpers:
         body += ('<details class="helpers"><summary class="helpers__toggle">Shared helpers'
                  f'</summary><pre class="code listing">{html.escape(helpers)}</pre></details>')
+
     return body
 
 
@@ -187,6 +196,7 @@ def readme_table(sections):
         lines += [f"### {title}", "", "| Widget | Flutter | |", "| --- | --- | --- |"]
         lines += [f"| `{w['name']}` | {w['flutter'] or '–'} | {w['summary']} |" for w in widgets]
         lines.append("")
+
     return "\n".join(lines)
 
 
@@ -201,25 +211,30 @@ def write_readme(sections):
 def md_inline(s):
     s = html.escape(s)
     s = re.sub(r"`([^`]+)`", r'<code class="code">\1</code>', s)
+
     return s
 
 
 def shot(name, scale=1):
     """The capture from docs/capture.py: a GIF with a still for reduced motion."""
     png, gif = (OUT / "img" / f"{name}{ext}" for ext in (".png", ".gif"))
+
     if not png.exists():
         return '<span class="shot shot--missing">no capture</span>'
     img = (f'<img class="shot{" shot--large" if scale > 1 else ""}" '
            f'src="img/{(gif if gif.exists() else png).name}" alt="{name} on a Playdate" '
            f'width="{400 * scale}" height="{240 * scale}" loading="lazy">')
+
     if not gif.exists():
         return img
+
     return ('<picture><source media="(prefers-reduced-motion: reduce)" '
             f'srcset="img/{png.name}">{img}</picture>')
 
 
 def player(name):
     """The recording from docs/record.py."""
+
     return (f'<audio class="player" controls preload="metadata" aria-label="{name}" '
             f'src="audio/{name}.mp3"></audio>')
 
@@ -244,14 +259,18 @@ def main():
     sounds = parse_sounds()
     sound_samples = samples_from("sounds.c")
     missing = [w["name"] for w in widgets if w["name"] not in samples]
+
     if missing:
         raise SystemExit(f"add to example/catalog.c: {', '.join(missing)}")
+
     if not sounds:
         raise SystemExit("found no functions in the Sound section of pdui.h")
     missing = [s["name"] for s in sounds if s["name"] not in sound_samples]
+
     if missing:
         raise SystemExit(f"add to example/sounds.c: {', '.join(missing)}")
     missing = [s["name"] for s in sounds if not (OUT / "audio" / f"{s['name']}.mp3").exists()]
+
     if missing:
         raise SystemExit(f"record with docs/record.py: {', '.join(missing)}")
     write_readme(sections)
@@ -267,12 +286,16 @@ def main():
             for name in sorted(entry["name"] for entry in group):
                 mark = ' nav__link--current" aria-current="page' if name == current else ""
                 links.append(f'<a class="nav__link{mark}" href="{name}.html" data-name="{name}">{name}</a>')
+
         return "\n".join(links)
 
     body = ('<h1 class="title">pdui widgets</h1>'
             '<p class="text">Widgets in C for the Playdate, with the names of their Flutter equivalents. '
             'The pictures were taken on a Playdate. There are also <a class="text__link" href="#sound">'
-            'sound functions</a>.</p>')
+            'sound functions</a>.</p>'
+            '<p class="text">The <code class="code">arena</code> argument goes where Flutter has '
+            '<code class="code">context</code>: pass the same one to every widget. The arena is the memory '
+            'for the widgets, not a place in the tree.</p>')
     for title, group in sections:
         cards = "".join(
             f'<a class="card" href="{w["name"]}.html">{shot(w["name"])}'

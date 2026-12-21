@@ -28,6 +28,7 @@ static void radio_selected(void* userdata) {
 
 static PduiWidget* build_list_item(PduiArena* a, int index, void* userdata) {
     const Demo* d = (const Demo*)userdata;
+
     return pdui_padding(a, (PduiEdgeInsets){ .left = 4.0f, .top = 1.0f },
         pdui_text(a, pdui_arena_printf(a, "row %03d", index + 1), d->font));
 }

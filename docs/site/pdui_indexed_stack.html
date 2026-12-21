@@ -170,6 +170,7 @@ function filterNav(q) {
 <main class="layout__main"><h1 class="title code">pdui_indexed_stack</h1><p class="equivalent">Flutter: <b class="equivalent__name">IndexedStack</b></p><picture><source media="(prefers-reduced-motion: reduce)" srcset="img/pdui_indexed_stack.png"><img class="shot shot--large" src="img/pdui_indexed_stack.gif" alt="pdui_indexed_stack on a Playdate" width="800" height="480" loading="lazy"></picture><pre class="code listing">PduiWidget* pdui_indexed_stack(
     PduiArena* arena, int index, PduiAlignment alignment, PduiWidget* const* children, int count);</pre><p class="text">Shows one child at a time. All children are laid out, and only the visible one takes focus and presses.</p><h2 class="subtitle">Sample</h2><pre class="code listing listing--sample">static PduiWidget* s_indexed_stack(PduiArena* a) {
     int index = ((int)t) % 3;
+
     return pdui_center(a,
         pdui_indexed_stack(a, index, PDUI_ALIGNMENT_CENTER,
             PDUI_CHILDREN(swatch(a, 1.0f, 200.0f, 120.0f),

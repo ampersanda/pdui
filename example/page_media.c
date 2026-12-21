@@ -18,6 +18,7 @@ static float scroll; // for the tilemap and the grid
 static LCDBitmap* begin_bitmap(PlaydateAPI* pd, int width, int height, LCDColor background) {
     LCDBitmap* bitmap = pd->graphics->newBitmap(width, height, background);
     pd->graphics->pushContext(bitmap);
+
     return bitmap;
 }
 
@@ -43,6 +44,7 @@ static void init(Demo* d) {
 
     const char* err = NULL;
     pulse_table = pd->graphics->loadBitmapTable("pulse", &err);
+
     if (pulse_table == NULL)
         pd->system->error("couldn't load pulse table: %s", err);
 
@@ -61,6 +63,7 @@ static void input(Demo* d) {
 
 static PduiWidget* build_cell(PduiArena* a, int index, void* userdata) {
     (void)userdata;
+
     return pdui_dither_box(a, (float)(index % 8) / 7.0f, NULL);
 }
 

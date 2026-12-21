@@ -170,6 +170,7 @@ function filterNav(q) {
 <main class="layout__main"><h1 class="title code">pdui_async_builder</h1><p class="equivalent">Flutter: <b class="equivalent__name">FutureBuilder / StreamBuilder</b></p><picture><source media="(prefers-reduced-motion: reduce)" srcset="img/pdui_async_builder.png"><img class="shot shot--large" src="img/pdui_async_builder.gif" alt="pdui_async_builder on a Playdate" width="800" height="480" loading="lazy"></picture><pre class="code listing">PduiWidget* pdui_async_builder(
     PduiArena* arena, const PduiSnapshot* snapshot, PduiAsyncBuilderFn fn, void* userdata);</pre><p class="text">Builds its child from the latest snapshot. <code class="code">fn</code> checks <code class="code">snapshot-&gt;state</code> and returns a widget for waiting, data or error. A NULL snapshot counts as waiting.</p><h2 class="subtitle">Sample</h2><pre class="code listing listing--sample">static PduiWidget* build_message(PduiArena* a, const PduiSnapshot* snapshot, void* userdata) {
     (void)userdata;
+
     switch (snapshot-&gt;state) {
     case PDUI_ASYNC_WAITING:
         return pdui_center(a, pdui_spinner(a, t));
@@ -179,16 +180,19 @@ function filterNav(q) {
     case PDUI_ASYNC_DATA:
         break;
     }
+
     return pdui_center(a, pdui_text(a, snapshot-&gt;data, NULL));
 }
 
 static PduiWidget* s_async_builder(PduiArena* a) {
     static PduiSnapshot weather;
+
     if (t &lt; 1.5f) // a game sets these when a result arrives
         weather = (PduiSnapshot){ 0 };
     else if (t &lt; 3.0f)
         pdui_snapshot_set(&amp;weather, &quot;Sunny, 21 degrees&quot;);
     else
         pdui_snapshot_fail(&amp;weather, &quot;No Wi-Fi&quot;);
+
     return pdui_async_builder(a, &amp;weather, build_message, NULL);
 }</pre><details class="helpers"><summary class="helpers__toggle">Shared helpers</summary><pre class="code listing">static float t; // seconds since this entry was shown</pre></details></main></div><footer class="footer">Unofficial. Playdate is a registered trademark of Panic.</footer></body></html>

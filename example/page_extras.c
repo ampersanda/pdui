@@ -19,6 +19,7 @@ static void counter_pressed(void* userdata) {
 
 static PduiWidget* build_constraints_label(PduiArena* a, PduiConstraints c, void* userdata) {
     (void)userdata;
+
     return pdui_text(a, pdui_arena_printf(a, "LayoutBuilder: max w %d", (int)c.max_width), NULL);
 }
 

@@ -169,5 +169,6 @@ function filterNav(q) {
 <a class="nav__link" href="pdui_scale_note.html" data-name="pdui_scale_note">pdui_scale_note</a></nav>
 <main class="layout__main"><h1 class="title code">pdui_video_stream</h1><p class="equivalent">Flutter: <b class="equivalent__name">video_player package</b></p><span class="shot shot--missing">no capture</span><pre class="code listing">PduiWidget* pdui_video_stream(PduiArena* arena, LCDStreamPlayer* stream);</pre><p class="text">Advances and shows a video stream. Create the widget once per frame. Returns NULL until data arrives.</p><h2 class="subtitle">Sample</h2><pre class="code listing listing--sample">static PduiWidget* s_video_stream(PduiArena* a) {
     PduiWidget* frame = pdui_video_stream(a, stream);
+
     return pdui_center(a, (frame != NULL) ? frame : pdui_text(a, &quot;waiting for data&quot;, NULL));
 }</pre><details class="helpers"><summary class="helpers__toggle">Shared helpers</summary><pre class="code listing">static LCDStreamPlayer* stream; // from videostream-&gt;newPlayer(), then setHTTPConnection</pre></details></main></div><footer class="footer">Unofficial. Playdate is a registered trademark of Panic.</footer></body></html>

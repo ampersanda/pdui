@@ -16,6 +16,7 @@ static PduiWidget* build_logo(PduiArena* a, LCDFont* font, int outlined) {
     PduiWidget* name = pdui_center(a,
         pdui_draw_mode(
             a, outlined ? kDrawModeFillWhite : kDrawModeFillBlack, pdui_text(a, "pdui", font)));
+
     return pdui_sized_box(a, LOGO_WIDTH, LOGO_HEIGHT,
         pdui_decorated_box(a,
             (PduiDecoration){
@@ -32,6 +33,7 @@ int demo_standby(Demo* d) {
     int was_showing = idle >= IDLE_FRAMES;
     int active = (d->current | d->pushed) != 0 || fabsf(d->crank) > CRANK_JITTER;
     idle = active ? 0 : idle + 1;
+
     if (idle < IDLE_FRAMES) {
         if (was_showing) { // the input that wakes the demo does nothing else
             d->pushed = 0;
@@ -42,6 +44,7 @@ int demo_standby(Demo* d) {
     }
 
     static LCDFont* font;
+
     if (font == NULL)
         font = d->pd->graphics->loadFont("/System/Fonts/Roobert-24-Medium.pft", NULL);
 
@@ -60,5 +63,6 @@ int demo_standby(Demo* d) {
                               pdui_ping_pongf(y, range_y), PDUI_UNSET, PDUI_UNSET,
                               build_logo(a, font, walls % 2)))),
         d->pd);
+
     return 1;
 }

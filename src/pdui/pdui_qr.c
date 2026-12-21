@@ -23,12 +23,14 @@ static const uint8_t pdui_qr_blocks[10] = { 1, 1, 1, 1, 1, 2, 2, 2, 2, 4 };
 
 static int pdui_qr_get(const PduiQrCode* qr, int x, int y) {
     int i = y * qr->size + x;
+
     return (qr->modules[i >> 3] >> (i & 7)) & 1;
 }
 
 static void pdui_qr_set(PduiQrCode* qr, int x, int y, int black) {
     int i = y * qr->size + x;
     uint8_t bit = (uint8_t)(1u << (i & 7));
+
     if (black)
         qr->modules[i >> 3] |= bit;
     else
@@ -46,6 +48,7 @@ static void pdui_qr_fixed(PduiQrCode* qr, PduiQrCode* used, int x, int y, int bl
 static int pdui_qr_ring(int dx, int dy) { // Chebyshev distance from a center
     int ax = (dx < 0) ? -dx : dx;
     int ay = (dy < 0) ? -dy : dy;
+
     return (ax > ay) ? ax : ay;
 }
 
@@ -54,6 +57,7 @@ static uint32_t pdui_qr_bch(uint32_t value, int bits, uint32_t poly) {
     uint32_t rem = value;
     for (int i = 0; i < bits; i++)
         rem = (rem << 1) ^ (((rem >> (bits - 1)) & 1u) * poly);
+
     return (value << bits) | (rem & ((1u << bits) - 1u));
 }
 
@@ -62,11 +66,13 @@ static void pdui_qr_draw_format(PduiQrCode* qr, PduiQrCode* used, int mask) {
     int n = qr->size;
     for (int i = 0; i < 15; i++) {
         int bit = (int)((f >> i) & 1u);
+
         // Copy around the top-left finder, stepping over the timing lines.
         if (i < 8)
             pdui_qr_fixed(qr, used, 8, (i < 6) ? i : i + 1, bit);
         else
             pdui_qr_fixed(qr, used, (i == 8) ? 7 : 14 - i, 8, bit);
+
         // Copy split between the other two finders.
         if (i < 8)
             pdui_qr_fixed(qr, used, n - 1 - i, 8, bit);
@@ -92,10 +98,12 @@ static void pdui_qr_draw_patterns(PduiQrCode* qr, PduiQrCode* used, int version)
             }
         }
     }
+
     if (version >= 2) {
         int last = n - 7;
         int pos[3] = { 6, last, last };
         int count = 2;
+
         if (version >= 7) {
             pos[1] = (6 + last) / 2;
             count = 3;
@@ -112,6 +120,7 @@ static void pdui_qr_draw_patterns(PduiQrCode* qr, PduiQrCode* used, int version)
             }
         }
     }
+
     if (version >= 7) {
         uint32_t v = pdui_qr_bch((uint32_t)version, 12, 0x1F25);
         for (int i = 0; i < 18; i++) {
@@ -133,6 +142,7 @@ static uint8_t pdui_gf_mul(uint8_t a, uint8_t b) { // GF(256) modulo 0x11D
         r = (r << 1) ^ ((r >> 7) * 0x11Du);
         r ^= ((b >> i) & 1u) * a;
     }
+
     return (uint8_t)r;
 }
 
@@ -144,6 +154,7 @@ static void pdui_qr_ecc_block(const uint8_t* data, int len, uint8_t* out, int ec
     for (int i = 0; i < ecc; i++) {
         for (int j = 0; j < ecc; j++) {
             gen[j] = pdui_gf_mul(gen[j], root);
+
             if (j + 1 < ecc)
                 gen[j] ^= gen[j + 1];
         }
@@ -171,6 +182,7 @@ static void pdui_qr_pack(uint8_t* out, int count, const char* text, int len, int
         nibble++;                                                                                  \
     } while (0)
     PDUI_QR_NIBBLE(4); // byte mode
+
     if (version >= 10) {
         PDUI_QR_NIBBLE(len >> 12);
         PDUI_QR_NIBBLE(len >> 8);
@@ -200,6 +212,7 @@ static void pdui_qr_interleave(const uint8_t* data, uint8_t* out, int version) {
         int is_long = b >= short_blocks;
         for (int i = 0; i < len; i++)
             out[i * blocks + b] = data[start + i];
+
         if (is_long)
             out[len * blocks + b - short_blocks] = data[start + len];
         pdui_qr_ecc_block(data + start, len + is_long, check, ecc);
@@ -279,12 +292,14 @@ static int pdui_qr_penalty(const PduiQrCode* qr) {
                 int m = axis ? pdui_qr_get(qr, a, b) : pdui_qr_get(qr, b, a);
                 run = (m == last) ? run + 1 : 1;
                 last = m;
+
                 if (run == 5)
                     score += 3;
                 else if (run > 5)
                     score++;
                 // Finder look-alikes: 1011101 with four whites on one side.
                 history = ((history << 1) | (unsigned)m) & 0x7FFu;
+
                 if (b >= 10 && (history == 0x5D0u || history == 0x05Du))
                     score += 40;
                 black += axis ? 0 : m;
@@ -294,12 +309,14 @@ static int pdui_qr_penalty(const PduiQrCode* qr) {
     for (int y = 0; y + 1 < n; y++) {
         for (int x = 0; x + 1 < n; x++) {
             int m = pdui_qr_get(qr, x, y);
+
             if (m == pdui_qr_get(qr, x + 1, y) && m == pdui_qr_get(qr, x, y + 1)
                 && m == pdui_qr_get(qr, x + 1, y + 1))
                 score += 3;
         }
     }
     int off = black * 20 - n * n * 10; // distance from half black, in 5% steps
+
     return score + ((off < 0) ? -off : off) / (n * n) * 10;
 }
 
@@ -310,6 +327,7 @@ static int pdui_qr_penalty(const PduiQrCode* qr) {
 int pdui_qr_encode(PduiQrCode* qr, const char* text) {
     memset(qr, 0, sizeof(*qr));
     size_t bytes = (text != NULL) ? strlen(text) : 0;
+
     if (bytes > PDUI_QR_MAX_TEXT)
         return 0;
     int len = (int)bytes;
@@ -317,6 +335,7 @@ int pdui_qr_encode(PduiQrCode* qr, const char* text) {
     int count = 0;
     for (;; version++) {
         count = pdui_qr_total[version - 1] - pdui_qr_ecc[version - 1] * pdui_qr_blocks[version - 1];
+
         if (len + ((version >= 10) ? 3 : 2) <= count)
             break; // version 10 always fits, given the length check above
     }
@@ -337,6 +356,7 @@ int pdui_qr_encode(PduiQrCode* qr, const char* text) {
         pdui_qr_apply_mask(qr, &used, mask);
         pdui_qr_draw_format(qr, &used, mask);
         int score = pdui_qr_penalty(qr);
+
         if (mask == 0 || score < best_score) {
             best = mask;
             best_score = score;
@@ -345,6 +365,7 @@ int pdui_qr_encode(PduiQrCode* qr, const char* text) {
     }
     pdui_qr_apply_mask(qr, &used, best);
     pdui_qr_draw_format(qr, &used, best);
+
     return 1;
 }
 
@@ -354,9 +375,11 @@ static void pdui_qr_paint(PlaydateAPI* pd, PduiRect b, void* userdata) {
     int y = pdui_px(b.y);
     int side = (int)((b.width < b.height) ? b.width : b.height);
     pd->graphics->fillRect(x, y, (int)(b.width + 0.5f), (int)(b.height + 0.5f), kColorWhite);
+
     if (qr == NULL || qr->size == 0)
         return;
     int px = side / (qr->size + 8);
+
     if (px < 1)
         return;
     x += ((int)b.width - px * qr->size) / 2;
@@ -366,6 +389,7 @@ static void pdui_qr_paint(PlaydateAPI* pd, PduiRect b, void* userdata) {
             int run = 0; // one rect per horizontal run of black
             while (col + run < qr->size && pdui_qr_get(qr, col + run, row))
                 run++;
+
             if (run > 0)
                 pd->graphics->fillRect(x + col * px, y + row * px, run * px, px, kColorBlack);
             col += run + 1;

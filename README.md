@@ -44,23 +44,30 @@ pdui_render_frame(root, pd);
        pd->graphics->clear(kColorWhite);
        pdui_arena_reset(&arena);
        pdui_render_frame(pdui_center(&arena, pdui_text(&arena, "Hello, pdui", font)), pd);
+
        return 1;
    }
 
    int eventHandler(PlaydateAPI* pd, PDSystemEvent event, uint32_t arg) {
        (void)arg;
+
        if (event == kEventInit) {
            font = pd->graphics->loadFont("/System/Fonts/Asheville-Sans-14-Bold.pft", NULL);
            pdui_init(pd);
            pdui_arena_init(&arena, buffer, sizeof(buffer));
            pd->system->setUpdateCallback(update, pd);
        }
+
        return 0;
    }
    ```
 
 Good to know:
 
+- **The arena goes where Flutter has `context`.** Pass `&arena` as the first
+  argument of every widget, and on to your own build functions. The arena is
+  the memory for the widgets, though, not a place in the tree, so there is no
+  `Theme.of(context)`.
 - **Widgets last one frame.** Resetting the arena frees them all, so keep
   scroll offsets, selections and other state in your own variables and pass
   them in again.

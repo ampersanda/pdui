@@ -172,6 +172,7 @@ function filterNav(q) {
     (void)userdata;
     PduiWidget* row = pdui_padding(a, pdui_edge_insets_symmetric(6.0f, 2.0f),
         pdui_text(a, pdui_arena_printf(a, &quot;item %02d&quot;, index + 1), NULL));
+
     return (index == 3) ? pdui_invert_box(a, row) : row;
 }
 

@@ -9,10 +9,12 @@
 PduiWidget* pdui_flex(
     PduiArena* arena, PduiAxis axis, PduiFlexStyle style, PduiWidget* const* children, int count) {
     PduiWidget* w = pdui_widget_alloc_multi(arena, PDUI_WIDGET_FLEX, children, count);
+
     if (w == NULL)
         return NULL;
     w->as.flex.axis = axis;
     w->as.flex.style = style;
+
     return w;
 }
 
@@ -28,10 +30,12 @@ PduiWidget* pdui_column(
 
 static PduiWidget* pdui_flex_child(PduiArena* arena, int flex, int tight, PduiWidget* child) {
     PduiWidget* w = pdui_widget_alloc(arena, PDUI_WIDGET_FLEXIBLE, child);
+
     if (w == NULL)
         return NULL;
     w->as.flexible.flex = (flex >= 1) ? flex : 1;
     w->as.flexible.tight = tight;
+
     return w;
 }
 
@@ -51,6 +55,7 @@ PduiWidget* pdui_spacer(PduiArena* arena, int flex) {
 static void pdui_flex_distribute(
     PduiMainAxisAlignment alignment, float leftover, int count, float* lead, float* gap) {
     float n = (float)count;
+
     switch (alignment) {
     case PDUI_MAIN_AXIS_ALIGNMENT_START:
         break;
@@ -85,6 +90,7 @@ static float pdui_flex_cross_offset(PduiCrossAxisAlignment alignment, float spac
     case PDUI_CROSS_AXIS_ALIGNMENT_END:
         return space;
     }
+
     return 0.0f;
 }
 
@@ -101,6 +107,7 @@ void pdui_layout_flex(PduiWidget* w, PduiConstraints c) {
     int total_flex = 0;
     for (int i = 0; i < w->count; i++) {
         PduiWidget* child = w->children[i];
+
         if (bounded && child->kind == PDUI_WIDGET_FLEXIBLE) {
             total_flex += child->as.flexible.flex;
             continue;
@@ -110,12 +117,14 @@ void pdui_layout_flex(PduiWidget* w, PduiConstraints c) {
         content.width += size.width;
         content.height = fmaxf(content.height, size.height);
     }
+
     if (w->count > 1)
         content.width += style.spacing * (float)(w->count - 1);
     float share
         = (total_flex > 0) ? fmaxf(c.max_width - content.width, 0.0f) / (float)total_flex : 0.0f;
     for (int i = 0; i < w->count && total_flex > 0; i++) {
         PduiWidget* child = w->children[i];
+
         if (child->kind != PDUI_WIDGET_FLEXIBLE)
             continue;
         PduiConstraints fc = loose;
@@ -127,6 +136,7 @@ void pdui_layout_flex(PduiWidget* w, PduiConstraints c) {
     }
 
     PduiSize own = content;
+
     if (style.main_axis_size == PDUI_MAIN_AXIS_SIZE_MAX)
         own.width = pdui_fill(c.max_width, content.width);
     own = pdui_constraints_constrain(c, own);
@@ -151,10 +161,12 @@ void pdui_layout_flex(PduiWidget* w, PduiConstraints c) {
 PduiWidget* pdui_wrap(
     PduiArena* arena, float spacing, float run_spacing, PduiWidget* const* children, int count) {
     PduiWidget* w = pdui_widget_alloc_multi(arena, PDUI_WIDGET_WRAP, children, count);
+
     if (w == NULL)
         return NULL;
     w->as.wrap.spacing = spacing;
     w->as.wrap.run_spacing = run_spacing;
+
     return w;
 }
 
@@ -168,6 +180,7 @@ void pdui_layout_wrap(PduiWidget* w, PduiConstraints c) {
         PduiWidget* child = w->children[i];
         PduiSize size = pdui_layout(child, loose);
         float start = (i > 0) ? x + w->as.wrap.spacing : 0.0f;
+
         if (i > 0 && start + size.width > c.max_width) {
             top += run_height + w->as.wrap.run_spacing;
             run_height = 0.0f;

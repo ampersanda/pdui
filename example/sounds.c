@@ -55,6 +55,7 @@ static void s_chord_notes(void) { // an arpeggio: the notes of a chord, one by o
 static void s_instrument(void) { // a plucked bass, then a slow pad
     static PDSynthInstrument* bass;
     static PDSynthInstrument* pad;
+
     if (bass == NULL) {
         bass = pdui_instrument((PduiInstrumentStyle){
             .waveform = kWaveformSawtooth, .decay = 0.2f, .sustain = 0.1f, .release = 0.1f });
@@ -132,6 +133,7 @@ static int record(SoundEffect* e, int32_t* left, int32_t* right, int count, int 
         int32_t level = active ? left[i] / 512 : 0; // Q8.24 to 16 bits
         tape[recorded++] = (int16_t)pdui_clampi(level, INT16_MIN, INT16_MAX);
     }
+
     return active;
 }
 
@@ -162,12 +164,15 @@ static void print_line(void) {
 void sounds_update(void) {
     if (playing < 0)
         return;
+
     if (recorded < length - TAIL)
         entries[playing].play();
+
     if (recorded < length)
         return;
     for (int i = 0; i < LINES_PER_FRAME && printed < length; i++)
         print_line();
+
     if (printed == length) {
         pd->system->logToConsole("tape end %d", length);
         length = 0;
@@ -178,6 +183,7 @@ void sounds_update(void) {
 void sounds_init(PlaydateAPI* api) {
     pd = api;
     tape = pd->system->realloc(NULL, TAPE * sizeof(*tape));
+
     if (tape == NULL)
         return;
     piano = pdui_instrument((PduiInstrumentStyle){ .waveform = kWaveformTriangle,

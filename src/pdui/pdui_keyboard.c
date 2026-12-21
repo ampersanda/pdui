@@ -55,6 +55,7 @@ static PduiKbSpecial pdui_kb_special_at(int col) {
         if (col < pdui_kb_specials[i].end)
             return (PduiKbSpecial)i;
     }
+
     return PDUI_KB_KEY_OK;
 }
 
@@ -66,6 +67,7 @@ void pdui_keyboard_init(PduiKeyboardState* state, char* buffer, size_t capacity)
     state->text = buffer;
     state->capacity = capacity;
     state->len = 0;
+
     if (buffer != NULL && capacity > 0) {
         buffer[capacity - 1] = '\0';
         state->len = strlen(buffer);
@@ -82,6 +84,7 @@ static PduiKeyboardEvent pdui_kb_backspace(PduiKeyboardState* state) {
         state->len--;
     } while (state->len > 0 && pdui_is_continuation(state->text[state->len]));
     state->text[state->len] = '\0';
+
     return PDUI_KEYBOARD_CHANGED;
 }
 
@@ -90,6 +93,7 @@ static PduiKeyboardEvent pdui_kb_append(PduiKeyboardState* state, char ch) {
         return PDUI_KEYBOARD_IDLE;
     state->text[state->len++] = ch;
     state->text[state->len] = '\0';
+
     return PDUI_KEYBOARD_CHANGED;
 }
 
@@ -98,6 +102,7 @@ PduiKeyboardEvent pdui_keyboard_handle(PduiKeyboardState* state, PDButtons pushe
         return PDUI_KEYBOARD_IDLE;
     state->row = (int)pdui_clampf((float)state->row, 0.0f, (float)(PDUI_KB_ROWS - 1));
     state->col = (int)pdui_clampf((float)state->col, 0.0f, (float)(PDUI_KB_COLS - 1));
+
     if (state->row == PDUI_KB_ROWS - 1 && (pushed & (kButtonLeft | kButtonRight))) {
         // The bottom row's keys are wider than one column: step a whole key.
         int key = (int)pdui_kb_special_at(state->col);
@@ -108,16 +113,22 @@ PduiKeyboardEvent pdui_keyboard_handle(PduiKeyboardState* state, PDButtons pushe
     } else if (pushed & kButtonRight) {
         state->col = (state->col + 1) % PDUI_KB_COLS;
     }
+
     if ((pushed & kButtonUp) && state->row > 0)
         state->row--;
+
     if ((pushed & kButtonDown) && state->row < PDUI_KB_ROWS - 1)
         state->row++;
+
     if (pushed & kButtonB)
         return pdui_kb_backspace(state);
+
     if ((pushed & kButtonA) == 0)
         return PDUI_KEYBOARD_IDLE;
+
     if (state->row < PDUI_KB_CHAR_ROWS)
         return pdui_kb_append(state, pdui_kb_char_at(state, state->row, state->col));
+
     switch (pdui_kb_special_at(state->col)) {
     case PDUI_KB_KEY_SHIFT:
         state->shift = !state->shift;
@@ -129,6 +140,7 @@ PduiKeyboardEvent pdui_keyboard_handle(PduiKeyboardState* state, PDButtons pushe
     case PDUI_KB_KEY_OK:
         return PDUI_KEYBOARD_SUBMIT;
     }
+
     return PDUI_KEYBOARD_IDLE;
 }
 
@@ -144,10 +156,12 @@ PduiKeyboardEvent pdui_keyboard_handle(PduiKeyboardState* state, PDButtons pushe
 
 PduiWidget* pdui_keyboard(PduiArena* arena, const PduiKeyboardState* state, LCDFont* font) {
     PduiWidget* w = pdui_widget_alloc(arena, PDUI_WIDGET_KEYBOARD, NULL);
+
     if (w == NULL)
         return NULL;
     w->as.keyboard.state = state;
     w->as.keyboard.font = font;
+
     return w;
 }
 
@@ -170,6 +184,7 @@ static void pdui_kb_draw_key(PlaydateAPI* pd, const PduiLabel* label, PduiRect k
 void pdui_paint_keyboard(const PduiWidget* w, PlaydateAPI* pd, float x, float y) {
     const PduiKeyboardState* state = w->as.keyboard.state;
     LCDFont* font = w->as.keyboard.font;
+
     if (state == NULL || w->size.width < 2.0f * PDUI_KB_PAD)
         return;
     PduiPixels r = pdui_pixels(x, y, w->size);
@@ -221,17 +236,23 @@ PduiKeyboardEvent pdui_text_field_handle(
     // A tap released between two polls only shows up in `pushed`.
     PDButtons held = current | pushed;
     PDButtons keys = pushed & (kButtonA | kButtonB);
+
     if (pdui_repeat_step(&state->rep_left, (held & kButtonLeft) != 0))
         keys |= kButtonLeft;
+
     if (pdui_repeat_step(&state->rep_right, (held & kButtonRight) != 0))
         keys |= kButtonRight;
+
     if (pdui_repeat_step(&state->rep_up, (held & kButtonUp) != 0))
         keys |= kButtonUp;
+
     if (pdui_repeat_step(&state->rep_down, (held & kButtonDown) != 0))
         keys |= kButtonDown;
     PduiKeyboardEvent event = pdui_keyboard_handle(&state->kb, keys);
+
     if (event == PDUI_KEYBOARD_SUBMIT)
         state->editing = 0;
+
     return event;
 }
 
@@ -245,6 +266,7 @@ static PduiWidget* pdui_text_field_tail(PduiArena* arena, PduiConstraints c, voi
             label.len--;
         } while (pdui_is_continuation(*label.text));
     }
+
     return pdui_text(arena, label.text, label.font);
 }
 
@@ -253,9 +275,11 @@ PduiWidget* pdui_text_field(PduiArena* arena, PduiTextFieldState* state, const c
     if (state == NULL)
         return NULL;
     const char* text = (state->kb.text != NULL) ? state->kb.text : "";
+
     if (placeholder == NULL)
         placeholder = "";
     PduiWidget* label;
+
     if (state->editing) {
         char* edited = (char*)pdui_arena_printf(arena, "%s_", text);
         label = pdui_default_text_style(
@@ -263,6 +287,7 @@ PduiWidget* pdui_text_field(PduiArena* arena, PduiTextFieldState* state, const c
     } else {
         label = pdui_text_ellipsis(arena, (state->kb.len > 0) ? text : placeholder, font);
     }
+
     return pdui_button(arena, focused && !state->editing, pdui_text_field_open, state,
         pdui_decorated_box(arena,
             (PduiDecoration){
@@ -274,5 +299,6 @@ PduiWidget* pdui_text_field_keyboard(
     PduiArena* arena, const PduiTextFieldState* state, LCDFont* font) {
     if (state == NULL || !state->editing)
         return NULL;
+
     return pdui_keyboard(arena, &state->kb, font);
 }

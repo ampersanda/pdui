@@ -10,10 +10,12 @@
 
 PduiWidget* pdui_custom_paint(PduiArena* arena, PduiCustomPaintFn fn, void* userdata) {
     PduiWidget* w = pdui_widget_alloc(arena, PDUI_WIDGET_CUSTOM_PAINT, NULL);
+
     if (w == NULL)
         return NULL;
     w->as.custom_paint.fn = fn;
     w->as.custom_paint.userdata = userdata;
+
     return w;
 }
 
@@ -65,8 +67,10 @@ void pdui_paint_invert_box(const PduiWidget* w, PlaydateAPI* pd, float x, float 
 
 PduiWidget* pdui_draw_mode(PduiArena* arena, LCDBitmapDrawMode mode, PduiWidget* child) {
     PduiWidget* w = pdui_widget_alloc(arena, PDUI_WIDGET_DRAW_MODE, child);
+
     if (w != NULL)
         w->as.draw_mode.mode = mode;
+
     return w;
 }
 
@@ -82,10 +86,12 @@ void pdui_paint_draw_mode(const PduiWidget* w, PlaydateAPI* pd, float x, float y
 
 PduiWidget* pdui_stencil(PduiArena* arena, LCDBitmap* stencil, int tile, PduiWidget* child) {
     PduiWidget* w = pdui_widget_alloc(arena, PDUI_WIDGET_STENCIL, child);
+
     if (w == NULL)
         return NULL;
     w->as.stencil.bitmap = stencil;
     w->as.stencil.tile = tile;
+
     return w;
 }
 
@@ -96,6 +102,7 @@ void pdui_paint_stencil(const PduiWidget* w, PlaydateAPI* pd, float x, float y) 
     // target of its own.
     LCDBitmap* masked
         = pdui_paint_to_bitmap(w->child, pd, w->as.stencil.bitmap, w->as.stencil.tile);
+
     if (masked == NULL) {
         pdui_paint_children(w, pd, x, y);
         return;
@@ -111,6 +118,7 @@ void pdui_paint_stencil(const PduiWidget* w, PlaydateAPI* pd, float x, float y) 
 PduiWidget* pdui_visibility(PduiArena* arena, int visible, int maintain_size, PduiWidget* child) {
     if (visible)
         return child;
+
     return maintain_size ? pdui_widget_alloc(arena, PDUI_WIDGET_VISIBILITY, child) : NULL;
 }
 
@@ -120,21 +128,25 @@ PduiWidget* pdui_visibility(PduiArena* arena, int visible, int maintain_size, Pd
 
 PduiWidget* pdui_offset_box(PduiArena* arena, float dx, float dy, PduiWidget* child) {
     PduiWidget* w = pdui_widget_alloc(arena, PDUI_WIDGET_OFFSET_BOX, child);
+
     if (w == NULL)
         return NULL;
     w->as.offset_box.dx = dx;
     w->as.offset_box.dy = dy;
+
     return w;
 }
 
 PduiWidget* pdui_transform(
     PduiArena* arena, float angle, float scale_x, float scale_y, PduiWidget* child) {
     PduiWidget* w = pdui_widget_alloc(arena, PDUI_WIDGET_TRANSFORM, child);
+
     if (w == NULL)
         return NULL;
     w->as.transform.angle = angle;
     w->as.transform.scale_x = scale_x;
     w->as.transform.scale_y = scale_y;
+
     return w;
 }
 
@@ -147,6 +159,7 @@ void pdui_paint_transform(const PduiWidget* w, PlaydateAPI* pd, float x, float y
     int identity = (angle == 0.0f && sx == 1.0f && sy == 1.0f);
     // The SDK can only rotate bitmaps.
     LCDBitmap* picture = identity ? NULL : pdui_paint_to_bitmap(w->child, pd, NULL, 0);
+
     if (picture == NULL) {
         pdui_paint_children(w, pd, x, y);
         return;
@@ -163,16 +176,19 @@ void pdui_paint_transform(const PduiWidget* w, PlaydateAPI* pd, float x, float y
 PduiWidget* pdui_repaint_boundary(
     PduiArena* arena, PduiRepaintCache* cache, int version, PduiWidget* child) {
     PduiWidget* w = pdui_widget_alloc(arena, PDUI_WIDGET_REPAINT_BOUNDARY, child);
+
     if (w == NULL)
         return NULL;
     w->as.repaint_boundary.cache = cache;
     w->as.repaint_boundary.version = version;
+
     return w;
 }
 
 void pdui_repaint_cache_free(PduiRepaintCache* cache, PlaydateAPI* pd) {
     if (cache == NULL)
         return;
+
     if (cache->bitmap != NULL)
         pd->graphics->freeBitmap(cache->bitmap);
     *cache = (PduiRepaintCache){ 0 };
@@ -180,12 +196,14 @@ void pdui_repaint_cache_free(PduiRepaintCache* cache, PlaydateAPI* pd) {
 
 void pdui_paint_repaint_boundary(const PduiWidget* w, PlaydateAPI* pd, float x, float y) {
     PduiRepaintCache* cache = w->as.repaint_boundary.cache;
+
     if (cache == NULL || w->child == NULL) {
         pdui_paint_children(w, pd, x, y);
         return;
     }
     PduiPixels r = pdui_pixels(0.0f, 0.0f, w->size);
     int version = w->as.repaint_boundary.version;
+
     if (cache->bitmap == NULL || cache->version != version || cache->width != r.width
         || cache->height != r.height) {
         pdui_repaint_cache_free(cache, pd);
@@ -196,6 +214,7 @@ void pdui_paint_repaint_boundary(const PduiWidget* w, PlaydateAPI* pd, float x, 
             r.height,
         };
     }
+
     if (cache->bitmap != NULL)
         pd->graphics->drawBitmap(cache->bitmap, pdui_px(x), pdui_px(y), kBitmapUnflipped);
     else

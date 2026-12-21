@@ -51,9 +51,11 @@ void pdui_arena_reset(PduiArena* arena) {
 void* pdui_arena_alloc(PduiArena* arena, size_t size) {
     uintptr_t next = (uintptr_t)arena->base + arena->used;
     size_t offset = arena->used + (size_t)(-next & (PDUI_ARENA_ALIGN - 1)); // `base` may be odd
+
     if (offset > arena->capacity || size > arena->capacity - offset)
         return NULL;
     arena->used = offset + size;
+
     return arena->base + offset;
 }
 
@@ -64,9 +66,11 @@ const char* pdui_arena_printf(PduiArena* arena, const char* fmt, ...) {
     va_start(args, fmt);
     int n = vsnprintf(out, room, fmt, args);
     va_end(args);
+
     if (n < 0 || (size_t)n >= room)
         return "";
     arena->used += (size_t)n + 1;
+
     return out;
 }
 
@@ -78,6 +82,7 @@ static PduiClip pdui_clip;
 
 static void pdui_set_clip(PlaydateAPI* pd, PduiClip clip) {
     pdui_clip = clip;
+
     if (!clip.active) {
         pd->graphics->clearClipRect();
         return;
@@ -89,6 +94,7 @@ static void pdui_set_clip(PlaydateAPI* pd, PduiClip clip) {
 
 PduiClip pdui_push_clip(PlaydateAPI* pd, PduiRect r) {
     PduiClip previous = pdui_clip;
+
     if (previous.active) {
         PduiRect p = previous.rect;
         float x0 = fmaxf(r.x, p.x);
@@ -98,6 +104,7 @@ PduiClip pdui_push_clip(PlaydateAPI* pd, PduiRect r) {
         r = (PduiRect){ x0, y0, fmaxf(x1 - x0, 0.0f), fmaxf(y1 - y0, 0.0f) };
     }
     pdui_set_clip(pd, (PduiClip){ r, 1 });
+
     return previous;
 }
 
@@ -111,6 +118,7 @@ void pdui_pop_clip(PlaydateAPI* pd, PduiClip previous) {
 
 PduiWidget* pdui_widget_alloc(PduiArena* arena, PduiWidgetKind kind, PduiWidget* child) {
     PduiWidget* w = (PduiWidget*)pdui_arena_alloc(arena, sizeof(PduiWidget));
+
     if (w == NULL)
         return NULL;
     // `as` is left to the caller. Clearing it too took 2 ms a frame for 500
@@ -122,37 +130,44 @@ PduiWidget* pdui_widget_alloc(PduiArena* arena, PduiWidgetKind kind, PduiWidget*
     w->size = (PduiSize){ 0.0f, 0.0f };
     w->rel_x = 0.0f;
     w->rel_y = 0.0f;
+
     return w;
 }
 
 PduiWidget* pdui_widget_alloc_multi(
     PduiArena* arena, PduiWidgetKind kind, PduiWidget* const* children, int count) {
     PduiWidget* w = pdui_widget_alloc(arena, kind, NULL);
+
     if (w == NULL)
         return NULL;
     int kept = 0;
     for (int i = 0; i < count; i++)
         kept += children[i] != NULL;
+
     if (kept == 0)
         return w;
     w->children = (PduiWidget**)pdui_arena_alloc(arena, (size_t)kept * sizeof(PduiWidget*));
+
     if (w->children == NULL)
         return NULL;
     for (int i = 0; i < count; i++) {
         if (children[i] != NULL)
             w->children[w->count++] = children[i];
     }
+
     return w;
 }
 
 static PduiChildren pdui_all_children(const PduiWidget* w) {
     if (w->child != NULL)
         return (PduiChildren){ &w->child, 1 };
+
     return (PduiChildren){ w->children, w->count };
 }
 
 PduiChildren pdui_reachable_children(const PduiWidget* w) {
     int index;
+
     switch (w->kind) {
     case PDUI_WIDGET_VISIBILITY:
         return (PduiChildren){ NULL, 0 };
@@ -170,8 +185,10 @@ PduiChildren pdui_reachable_children(const PduiWidget* w) {
     default:
         return pdui_all_children(w);
     }
+
     if (index < 0 || index >= w->count)
         return (PduiChildren){ NULL, 0 };
+
     return (PduiChildren){ &w->children[index], 1 };
 }
 
@@ -282,6 +299,7 @@ PduiSize pdui_layout(PduiWidget* w, PduiConstraints c) {
         pdui_layout_child_or_min(w, c);
         break;
     }
+
     return w->size;
 }
 
@@ -405,9 +423,11 @@ void pdui_paint(const PduiWidget* w, PlaydateAPI* pd, float x, float y) {
 LCDBitmap* pdui_paint_to_bitmap(
     const PduiWidget* w, PlaydateAPI* pd, LCDBitmap* stencil, int tile_stencil) {
     PduiPixels r = pdui_pixels(0.0f, 0.0f, w->size);
+
     if (r.width <= 0 || r.height <= 0)
         return NULL;
     LCDBitmap* bitmap = pd->graphics->newBitmap(r.width, r.height, kColorClear);
+
     if (bitmap == NULL)
         return NULL;
     // Screen clips do not apply inside, and popContext restores the SDK's own
@@ -415,13 +435,16 @@ LCDBitmap* pdui_paint_to_bitmap(
     PduiClip saved = pdui_clip;
     pdui_clip = (PduiClip){ 0 };
     pd->graphics->pushContext(bitmap);
+
     if (stencil != NULL)
         pd->graphics->setStencilImage(stencil, tile_stencil);
     pdui_paint(w, pd, 0.0f, 0.0f);
+
     if (stencil != NULL)
         pd->graphics->setStencilImage(NULL, 0);
     pd->graphics->popContext();
     pdui_clip = saved;
+
     return bitmap;
 }
 
@@ -432,6 +455,7 @@ LCDBitmap* pdui_paint_to_bitmap(
 void pdui_render_frame(PduiWidget* root, PlaydateAPI* pd) {
     pdui_pd = pd;
     pdui_set_clip(pd, (PduiClip){ 0 });
+
     if (root == NULL)
         return;
     pdui_layout(root, pdui_constraints_loose((float)LCD_COLUMNS, (float)LCD_ROWS));
@@ -443,5 +467,6 @@ LCDBitmap* pdui_render_to_bitmap(PduiWidget* root, PlaydateAPI* pd, int width, i
         return NULL;
     pdui_pd = pd;
     pdui_layout(root, pdui_constraints_tight((float)width, (float)height));
+
     return pdui_paint_to_bitmap(root, pd, NULL, 0);
 }

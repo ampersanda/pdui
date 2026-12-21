@@ -34,6 +34,7 @@ static int bump_cooldown; // frames until the next bump may play
 void demo_turn_page(PDButtons pushed) {
     if ((pushed & kButtonLeft) && page > 0)
         page--;
+
     if ((pushed & kButtonRight) && page < PAGES - 1)
         page++;
 }
@@ -41,11 +42,13 @@ void demo_turn_page(PDButtons pushed) {
 PDButtons demo_take_dpad(Demo* d) {
     PDButtons dpad = d->pushed & (kButtonUp | kButtonDown | kButtonLeft | kButtonRight);
     d->pushed &= ~dpad;
+
     return dpad;
 }
 
 void demo_move_focus(PduiWidget* root, int* focus, PDButtons dir) {
     int next = pdui_focus_move(root, *focus, dir);
+
     if (next == *focus)
         demo_turn_page(dir);
     *focus = next;
@@ -60,8 +63,10 @@ void demo_bump(Demo* d) {
 
 float demo_clamp_scroll(Demo* d, float value, float max) {
     float clamped = pdui_clampf(value, 0.0f, max);
+
     if ((value < clamped && d->crank < -0.5f) || (value > clamped && d->crank > 0.5f))
         demo_bump(d);
+
     return clamped;
 }
 
@@ -76,8 +81,10 @@ static void dialog_ok(void* userdata) {
 
 static PduiWidget* build_dialog(Demo* d) {
     PduiArena* a = &d->arena;
+
     if (!dialog_open)
         return NULL;
+
     return pdui_sized_box(a, 240.0f, PDUI_UNSET,
         pdui_nine_patch(a, d->panel, pdui_edge_insets_all(5.0f),
             pdui_padding_all(a, 6.0f,
@@ -109,16 +116,21 @@ static int update(void* userdata) {
     Demo* d = (Demo*)userdata;
     d->frame++;
     d->time = (float)d->frame * DEMO_DT;
+
     if (bump_cooldown > 0)
         bump_cooldown--;
 
     read_input(d);
+
     if (demo_standby(d))
         return 1;
+
     if (!dialog_open && pages[page]->input != NULL)
         pages[page]->input(d);
+
     if (d->pushed & kButtonB)
         dialog_open = !dialog_open;
+
     if (!dialog_open)
         demo_turn_page(d->pushed);
 
@@ -147,9 +159,11 @@ static int update(void* userdata) {
 
     pdui_render_frame(root, d->pd);
     pdui_dispatch_press(root, d->pushed);
+
     if (shown->after_layout != NULL)
         shown->after_layout(d, root);
     d->pd->system->drawFPS(0, 0);
+
     return 1;
 }
 
@@ -166,6 +180,7 @@ static void init(PlaydateAPI* pd) {
 
     const char* err = NULL;
     d->font = pd->graphics->loadFont("/System/Fonts/Asheville-Sans-14-Bold.pft", &err);
+
     if (d->font == NULL)
         pd->system->error("couldn't load font: %s", err);
 
@@ -186,6 +201,7 @@ static void init(PlaydateAPI* pd) {
         const char* name = pages[i]->name;
         snprintf(titles[i], sizeof(titles[i]), "pdui %d/%d%s%s", i + 1, PAGES, name ? " - " : "",
             name ? name : "");
+
         if (pages[i]->init != NULL)
             pages[i]->init(d);
     }
@@ -198,7 +214,9 @@ __declspec(dllexport)
 #endif
 int eventHandler(PlaydateAPI* pd, PDSystemEvent event, uint32_t arg) {
     (void)arg;
+
     if (event == kEventInit)
         init(pd);
+
     return 0;
 }

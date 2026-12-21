@@ -20,6 +20,7 @@ static void netimg_fail(NetImage* img, PDNetErr err) {
 
 static void netimg_decode(NetImage* img) {
     const uint8_t* b = img->buf;
+
     if (img->len < P1B_HEADER || b[0] != 'P' || b[1] != '1' || b[2] != 'B' || b[3] != 0) {
         netimg_fail(img, NET_BAD_RESPONSE);
         return;
@@ -27,11 +28,13 @@ static void netimg_decode(NetImage* img) {
     int w = b[4] | (b[5] << 8);
     int h = b[6] | (b[7] << 8);
     size_t src_rowbytes = (size_t)((w + 7) / 8);
+
     if (w <= 0 || h <= 0 || img->len < P1B_HEADER + src_rowbytes * (size_t)h) {
         netimg_fail(img, NET_BAD_RESPONSE);
         return;
     }
     LCDBitmap* bmp = img->pd->graphics->newBitmap(w, h, kColorBlack);
+
     if (bmp == NULL) {
         netimg_fail(img, NET_BAD_RESPONSE);
         return;
@@ -49,6 +52,7 @@ static void netimg_decode(NetImage* img) {
 static void netimg_start(NetImage* img) {
     const struct playdate_http* http = img->pd->network->http;
     img->conn = http->newConnection(img->server, img->port, false);
+
     if (img->conn == NULL) {
         netimg_fail(img, NET_NO_DEVICE);
         return;
@@ -56,6 +60,7 @@ static void netimg_start(NetImage* img) {
     http->setUserdata(img->conn, img);
     http->setConnectTimeout(img->conn, 5000);
     PDNetErr err = http->get(img->conn, img->path, NULL, 0);
+
     if (err != NET_OK) {
         netimg_fail(img, err);
         return;
@@ -65,8 +70,10 @@ static void netimg_start(NetImage* img) {
 
 static void netimg_access_cb(bool allowed, void* userdata) {
     NetImage* img = (NetImage*)userdata;
+
     if (img->state != NETIMG_ASKING)
         return; // a second fetch was answered first
+
     if (!allowed) {
         netimg_fail(img, NET_NOT_CONNECTED_TO_AP);
         return;
@@ -87,6 +94,7 @@ void netimg_fetch(NetImage* img, PlaydateAPI* pd, const char* server, int port, 
 
     enum accessReply reply = pd->network->http->requestAccess(
         server, port, false, "Load a demo image for the pdui toolkit.", netimg_access_cb, img);
+
     if (reply == kAccessAllow)
         netimg_start(img);
     else if (reply == kAccessDeny)
@@ -101,6 +109,7 @@ void netimg_poll(NetImage* img) {
     const struct playdate_http* http = img->pd->network->http;
 
     PDNetErr err = http->getError(img->conn);
+
     if (err != NET_OK && err != NET_CONNECTION_CLOSED) {
         netimg_fail(img, err);
         return;
@@ -115,6 +124,7 @@ void netimg_poll(NetImage* img) {
             while (cap < img->len + avail)
                 cap *= 2;
             uint8_t* grown = img->pd->system->realloc(img->buf, cap);
+
             if (grown == NULL) {
                 netimg_fail(img, NET_READ_OVERFLOW);
                 return;
@@ -123,10 +133,12 @@ void netimg_poll(NetImage* img) {
             img->cap = cap;
         }
         int got = http->read(img->conn, img->buf + img->len, (unsigned int)avail);
+
         if (got < 0) {
             netimg_fail(img, (PDNetErr)got);
             return;
         }
+
         if (got == 0)
             break;
         img->len += (size_t)got;
@@ -135,6 +147,7 @@ void netimg_poll(NetImage* img) {
     // Without a Content-Length, the server closing the connection ends the body.
     int done = (img->total > 0 && img->read >= img->total && img->len > 0)
         || err == NET_CONNECTION_CLOSED;
+
     if (done) {
         if (img->http_status != 200) {
             netimg_fail(img, NET_ERROR_RESPONSE);
@@ -147,12 +160,14 @@ void netimg_poll(NetImage* img) {
 
 void netimg_free(NetImage* img) {
     netimg_close(img);
+
     if (img->buf != NULL) {
         img->pd->system->realloc(img->buf, 0);
         img->buf = NULL;
     }
     img->len = 0;
     img->cap = 0;
+
     if (img->bitmap != NULL) {
         img->pd->graphics->freeBitmap(img->bitmap);
         img->bitmap = NULL;

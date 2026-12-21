@@ -15,8 +15,10 @@ int pdui_reduce_flashing(void) {
 
 int pdui_blink_on(float time, float on_seconds, float off_seconds) {
     float period = on_seconds + off_seconds;
+
     if (period <= 0.0f || pdui_reduce_flashing())
         return 1;
+
     return fmodf(time, period) < on_seconds;
 }
 
@@ -45,6 +47,7 @@ static void pdui_crank_tail_paint(PlaydateAPI* pd, PduiRect b, void* userdata) {
 
 PduiWidget* pdui_crank_indicator(PduiArena* arena, const char* label, float time) {
     float* angle = (float*)pdui_arena_alloc(arena, sizeof(float));
+
     if (angle == NULL)
         return NULL;
     *angle = fmodf(time, 1.0f) * 6.2831853f;
@@ -70,6 +73,7 @@ PduiWidget* pdui_crank_indicator(PduiArena* arena, const char* label, float time
         PDUI_CHILDREN(bubble,
             pdui_sized_box(
                 arena, 8.0f, 16.0f, pdui_custom_paint(arena, pdui_crank_tail_paint, NULL))));
+
     return pdui_decorated_box(arena,
         (PduiDecoration){ .has_fill = 1, .fill = kColorWhite, .corner_radius = 8.0f },
         pdui_padding(arena, (PduiEdgeInsets){ 2.0f, 2.0f, 0.0f, 2.0f }, row));
@@ -90,6 +94,7 @@ int pdui_menu_bind_checkmark(PduiMenuBinding* binding, const char* title, int* v
     binding->value = value;
     binding->item
         = pdui_pd->system->addCheckmarkMenuItem(title, *value != 0, pdui_menu_changed, binding);
+
     return binding->item != NULL;
 }
 
@@ -100,18 +105,22 @@ int pdui_menu_bind_options(
     binding->value = value;
     binding->item
         = pdui_pd->system->addOptionsMenuItem(title, options, count, pdui_menu_changed, binding);
+
     if (binding->item == NULL)
         return 0;
     pdui_pd->system->setMenuItemValue(binding->item, *value);
+
     return 1;
 }
 
 void pdui_set_menu_image(PduiWidget* root, int x_offset) {
     static LCDBitmap* current; // the system shows it until it is replaced
+
     if (pdui_pd == NULL)
         return;
     LCDBitmap* next = pdui_render_to_bitmap(root, pdui_pd, LCD_COLUMNS, LCD_ROWS);
     pdui_pd->system->setMenuImage(next, x_offset);
+
     if (current != NULL)
         pdui_pd->graphics->freeBitmap(current);
     current = next;
@@ -125,13 +134,16 @@ const char* pdui_tr(PduiArena* arena, const char* key) {
     char* found = (pdui_pd != NULL && key != NULL)
         ? pdui_pd->system->getLocalizedText(key, kPDLanguageSystem)
         : NULL;
+
     if (found == NULL)
         return key;
     size_t size = strlen(found) + 1;
     char* copy = (char*)pdui_arena_alloc(arena, size);
+
     if (copy != NULL)
         memcpy(copy, found, size);
     pdui_pd->system->realloc(found, 0);
+
     return (copy != NULL) ? copy : key;
 }
 
@@ -142,9 +154,11 @@ PduiWidget* pdui_clock(PduiArena* arena, LCDFont* font) {
     struct PDDateTime now;
     sys->convertEpochToDateTime(
         (uint32_t)((int64_t)sys->getSecondsSinceEpoch(NULL) + sys->getTimezoneOffset()), &now);
+
     if (sys->shouldDisplay24HourTime())
         return pdui_text(arena, pdui_arena_printf(arena, "%02d:%02d", now.hour, now.minute), font);
     int hour = (now.hour % 12 == 0) ? 12 : now.hour % 12;
+
     return pdui_text(arena,
         pdui_arena_printf(arena, "%d:%02d %s", hour, now.minute, (now.hour < 12) ? "AM" : "PM"),
         font);
@@ -162,6 +176,7 @@ static void pdui_battery_paint(PlaydateAPI* pd, PduiRect b, void* userdata) {
     pd->graphics->drawRoundRect(x, y, 24, 12, 2, 1, kColorBlack);
     pd->graphics->fillRect(x + 24, y + 4, 2, 4, kColorBlack);
     pd->graphics->fillRect(x + 2, y + 2, (int)(20.0f * level + 0.5f), 8, kColorBlack);
+
     if (pd->system->getPowerStatus() & kPDPowerStatusCharging) {
         // XOR shows the bolt over both the filled and empty parts.
         int bolt[] = { x + 13, y + 1, x + 7, y + 7, x + 11, y + 7, x + 10, y + 11, x + 16, y + 5,
@@ -181,6 +196,7 @@ static void pdui_wifi_paint(PlaydateAPI* pd, PduiRect b, void* userdata) {
     for (int r = 4; r <= 12; r += 4)
         pd->graphics->drawEllipse(cx - r, cy - r, 2 * r, 2 * r, 2, -45.0f, 45.0f, kColorBlack);
     pd->graphics->fillRect(cx - 1, cy - 1, 2, 2, kColorBlack);
+
     if (pd->network->getStatus() != kWifiConnected) {
         pd->graphics->drawLine(pdui_px(b.x) + 2, pdui_px(b.y) + 1, pdui_px(b.x + b.width) - 3,
             pdui_px(b.y + b.height) - 2, 4, kColorWhite);
@@ -205,6 +221,7 @@ PduiWidget* pdui_leaderboard(
     PduiWidget** rows = (count > 0)
         ? (PduiWidget**)pdui_arena_alloc(arena, (size_t)count * sizeof(PduiWidget*))
         : NULL;
+
     if (rows == NULL)
         count = 0;
     for (int i = 0; i < count; i++) {
@@ -217,9 +234,11 @@ PduiWidget* pdui_leaderboard(
                     pdui_expanded(arena, 1, pdui_text_ellipsis(arena, name, font)),
                     pdui_text(
                         arena, pdui_arena_printf(arena, "%lu", (unsigned long)s->value), font))));
+
         if (player != NULL && strcmp(player, name) == 0)
             rows[i] = pdui_invert_box(arena, rows[i]);
     }
+
     return pdui_column(arena,
         (PduiFlexStyle){
             .cross_axis_alignment = PDUI_CROSS_AXIS_ALIGNMENT_STRETCH,

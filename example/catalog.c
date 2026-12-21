@@ -122,6 +122,7 @@ static PduiWidget* s_fitted_box(PduiArena* a) {
 
 static PduiWidget* s_animated_box(PduiArena* a) {
     int big = ((int)(t / 1.5f)) % 2;
+
     return pdui_center(a,
         pdui_animated_box(a, &grow, big ? 300.0f : 100.0f, big ? 160.0f : 60.0f, 0.02f,
             filled(a, label(a, "eases"))));
@@ -130,6 +131,7 @@ static PduiWidget* s_animated_box(PduiArena* a) {
 static PduiWidget* fit_label(PduiArena* a, PduiConstraints c, void* userdata) {
     (void)userdata;
     const char* text = (c.max_width > 250.0f) ? "wide" : "narrow";
+
     return outline(a, label(a, pdui_arena_printf(a, "%s: %.0f px", text, (double)c.max_width)));
 }
 
@@ -153,6 +155,7 @@ static PduiWidget* s_dither_box(PduiArena* a) {
     PduiWidget* cells[9];
     for (int i = 0; i < 9; i++)
         cells[i] = swatch(a, (float)i / 8.0f, 36.0f, 80.0f);
+
     return pdui_center(a, row_of(a, cells, 9));
 }
 
@@ -217,6 +220,7 @@ static PduiWidget* s_column(PduiArena* a) {
 
 static PduiWidget* s_flex(PduiArena* a) {
     PduiAxis axis = (((int)(t / 2.0f)) % 2) ? PDUI_AXIS_VERTICAL : PDUI_AXIS_HORIZONTAL;
+
     return pdui_padding_all(a, 20.0f,
         pdui_flex(a, axis,
             (PduiFlexStyle){ .main_axis_alignment = PDUI_MAIN_AXIS_ALIGNMENT_CENTER,
@@ -257,6 +261,7 @@ static PduiWidget* s_wrap(PduiArena* a) {
     PduiWidget* chips[14];
     for (int i = 0; i < 14; i++)
         chips[i] = chip(a, words[i]);
+
     return pdui_padding_all(a, 16.0f,
         pdui_sized_box(a, 150.0f + 210.0f * pdui_wavef(t, 5.0f), PDUI_UNSET,
             pdui_wrap(a, 6.0f, 6.0f, chips, 14)));
@@ -308,6 +313,7 @@ static PduiWidget* s_positioned_fill(PduiArena* a) {
 
 static PduiWidget* s_indexed_stack(PduiArena* a) {
     int index = ((int)t) % 3;
+
     return pdui_center(a,
         pdui_indexed_stack(a, index, PDUI_ALIGNMENT_CENTER,
             PDUI_CHILDREN(swatch(a, 1.0f, 200.0f, 120.0f),
@@ -326,8 +332,10 @@ static PduiWidget* s_page_view(PduiArena* a) {
     float hold = fmodf(t, 2.0f);
     float position = floorf(fmodf(t / 2.0f, 3.0f))
         + ((hold > 1.4f) ? pdui_ease_in_out_quad((hold - 1.4f) / 0.6f) : 0.0f);
+
     if (position > 2.0f)
         position = 2.0f - (position - 2.0f) * 2.0f;
+
     return pdui_page_view(a, position,
         PDUI_CHILDREN(page(a, "page 1", 0.25f), page(a, "page 2", 0.5f), page(a, "page 3", 0.75f)));
 }
@@ -359,6 +367,7 @@ static PduiWidget* s_overlay(PduiArena* a) {
                 PDUI_CHILDREN(pdui_text(a, "Save changes?", NULL),
                     pdui_button(
                         a, 1, NULL, NULL, pdui_padding_all(a, 3.0f, pdui_text(a, "OK", NULL)))))));
+
     return pdui_overlay(a, body, dialog, PDUI_ALIGNMENT_CENTER, (LCDColor)(uintptr_t)scrim, 1);
 }
 
@@ -386,6 +395,7 @@ static PduiWidget* s_text_styled(PduiArena* a) {
 
 static PduiWidget* s_text_ellipsis(PduiArena* a) {
     const char* text = "The quick brown fox jumps over the lazy dog";
+
     return pdui_center(a,
         pdui_column(a,
             (PduiFlexStyle){ .cross_axis_alignment = PDUI_CROSS_AXIS_ALIGNMENT_START,
@@ -470,6 +480,7 @@ static PduiWidget* s_tiled_image(PduiArena* a) {
 
 static PduiWidget* s_nine_patch(PduiArena* a) {
     float w = 100.0f + 240.0f * pdui_wavef(t, 4.0f);
+
     return pdui_center(a,
         pdui_sized_box(a, w, 60.0f + 80.0f * pdui_wavef(t, 4.0f),
             pdui_nine_patch(a, panel, pdui_edge_insets_all(5.0f), label(a, "9-patch"))));
@@ -490,6 +501,7 @@ static PduiWidget* s_video(PduiArena* a) {
 
 static PduiWidget* s_video_stream(PduiArena* a) {
     PduiWidget* frame = pdui_video_stream(a, stream);
+
     return pdui_center(a, (frame != NULL) ? frame : pdui_text(a, "waiting for data", NULL));
 }
 
@@ -589,6 +601,7 @@ static PduiWidget* s_stencil(PduiArena* a) {
 
 static PduiWidget* s_visibility(PduiArena* a) {
     int on = pdui_blink_on(t, 0.8f, 0.8f);
+
     return pdui_center(a,
         pdui_column(a,
             (PduiFlexStyle){ .main_axis_size = PDUI_MAIN_AXIS_SIZE_MIN,
@@ -613,6 +626,7 @@ static PduiWidget* s_offset_box(PduiArena* a) {
 
 static PduiWidget* s_transform(PduiArena* a) {
     float s = 1.0f + 0.5f * pdui_wavef(t, 3.0f);
+
     return pdui_center(a,
         pdui_transform(a, t * 60.0f, s, s,
             filled(a, pdui_padding_all(a, 8.0f, pdui_text(a, "rotate + scale", NULL)))));
@@ -643,6 +657,7 @@ static PduiWidget* list_row(PduiArena* a, int index, void* userdata) {
     (void)userdata;
     PduiWidget* row = pdui_padding(a, pdui_edge_insets_symmetric(6.0f, 2.0f),
         pdui_text(a, pdui_arena_printf(a, "item %02d", index + 1), NULL));
+
     return (index == 3) ? pdui_invert_box(a, row) : row;
 }
 
@@ -654,6 +669,7 @@ static PduiWidget* s_list_view(PduiArena* a) {
     PduiWidget* rows[20];
     for (int i = 0; i < 20; i++)
         rows[i] = list_row(a, i, NULL);
+
     return pdui_padding_all(a, 16.0f,
         outline(a,
             pdui_list_view(a, (PduiListViewStyle){ .spacing = 2.0f },
@@ -669,6 +685,7 @@ static PduiWidget* s_list_view_builder(PduiArena* a) {
 
 static PduiWidget* grid_cell(PduiArena* a, int index, void* userdata) {
     (void)userdata;
+
     return outline(a, label(a, pdui_arena_printf(a, "%d", index + 1)));
 }
 
@@ -676,6 +693,7 @@ static PduiWidget* s_grid_view(PduiArena* a) {
     PduiWidget* cells[24];
     for (int i = 0; i < 24; i++)
         cells[i] = grid_cell(a, i, NULL);
+
     return pdui_padding_all(a, 16.0f,
         pdui_grid_view(a,
             (PduiGridViewStyle){ .cross_count = 4,
@@ -700,6 +718,7 @@ static const int section_counts[] = { 5, 8, 6 };
 
 static PduiWidget* section_header(PduiArena* a, int section, void* userdata) {
     (void)userdata;
+
     return filled(a,
         pdui_padding(
             a, pdui_edge_insets_symmetric(6.0f, 0.0f), pdui_text(a, section_names[section], NULL)));
@@ -707,6 +726,7 @@ static PduiWidget* section_header(PduiArena* a, int section, void* userdata) {
 
 static PduiWidget* section_item(PduiArena* a, int section, int index, void* userdata) {
     (void)userdata;
+
     return pdui_padding(a, pdui_edge_insets_symmetric(6.0f, 0.0f),
         pdui_text(a, pdui_arena_printf(a, "%s %d", section_names[section], index + 1), NULL));
 }
@@ -766,6 +786,7 @@ static PduiWidget* s_radio(PduiArena* a) {
 
 static PduiWidget* s_tab_bar(PduiArena* a) {
     static const char* const tabs[] = { "grid", "list", "settings" };
+
     return pdui_padding_all(a, 16.0f,
         pdui_column(a,
             (PduiFlexStyle){
@@ -800,6 +821,7 @@ static PduiWidget* s_spinner(PduiArena* a) {
 
 static PduiWidget* s_option_selector(PduiArena* a) {
     static const char* const themes[] = { "light", "dark", "dither" };
+
     return pdui_padding_all(a, 30.0f,
         pdui_column(a,
             (PduiFlexStyle){ .main_axis_alignment = PDUI_MAIN_AXIS_ALIGNMENT_CENTER,
@@ -820,6 +842,7 @@ static PduiWidget* s_keyboard(PduiArena* a) {
 
 static PduiWidget* s_text_field(PduiArena* a) {
     static PduiTextFieldState empty;
+
     return pdui_padding_all(a, 30.0f,
         pdui_column(a,
             (PduiFlexStyle){ .main_axis_alignment = PDUI_MAIN_AXIS_ALIGNMENT_CENTER,
@@ -838,6 +861,7 @@ static PduiWidget* s_text_field_keyboard(PduiArena* a) {
             pdui_positioned(
                 a, 0.0f, PDUI_UNSET, 0.0f, 0.0f, pdui_text_field_keyboard(a, open, NULL))));
     open->editing = 0;
+
     return w;
 }
 
@@ -864,6 +888,7 @@ static PduiWidget* s_leaderboard(PduiArena* a) {
     static PDListScore rows[] = { { 1, 9001, "ada" }, { 2, 4200, "grace" }, { 3, 420, "you" },
         { 4, 77, "linus" }, { 5, 7, "zed" } };
     static PDScoresList scores = { .count = 5, .scores = rows };
+
     return pdui_padding_all(a, 16.0f,
         pdui_row(a,
             (PduiFlexStyle){
@@ -878,6 +903,7 @@ static PduiWidget* s_leaderboard(PduiArena* a) {
 
 static PduiWidget* build_message(PduiArena* a, const PduiSnapshot* snapshot, void* userdata) {
     (void)userdata;
+
     switch (snapshot->state) {
     case PDUI_ASYNC_WAITING:
         return pdui_center(a, pdui_spinner(a, t));
@@ -887,17 +913,20 @@ static PduiWidget* build_message(PduiArena* a, const PduiSnapshot* snapshot, voi
     case PDUI_ASYNC_DATA:
         break;
     }
+
     return pdui_center(a, pdui_text(a, snapshot->data, NULL));
 }
 
 static PduiWidget* s_async_builder(PduiArena* a) {
     static PduiSnapshot weather;
+
     if (t < 1.5f) // a game sets these when a result arrives
         weather = (PduiSnapshot){ 0 };
     else if (t < 3.0f)
         pdui_snapshot_set(&weather, "Sunny, 21 degrees");
     else
         pdui_snapshot_fail(&weather, "No Wi-Fi");
+
     return pdui_async_builder(a, &weather, build_message, NULL);
 }
 
@@ -905,10 +934,12 @@ static PduiWidget* s_fetch(PduiArena* a) {
     static PduiFetch hello = { .purpose = "to show a message from the pdui site" };
     static float refresh_at;
     int loading = hello.snapshot.state == PDUI_ASYNC_WAITING;
+
     if (t == 0.0f || (t >= refresh_at && !loading)) { // every 8 seconds, not every frame
         refresh_at = t + 8.0f;
         pdui_fetch(&hello, "pdui.ampersanda.dev", "/hello.txt");
     }
+
     return pdui_async_builder(a, &hello.snapshot, build_message, NULL);
 }
 
@@ -916,16 +947,20 @@ static const char* const answers[] = { "not asked", "asking", "granted", "denied
 
 static PduiWidget* s_request_network(PduiArena* a) {
     static PduiPermission network;
+
     if (network == PDUI_PERMISSION_UNKNOWN)
         pdui_request_network(
             &network, "pdui.ampersanda.dev", "to show a message from the pdui site");
+
     return label(a, pdui_arena_printf(a, "Network: %s", answers[network]));
 }
 
 static PduiWidget* s_request_microphone(PduiArena* a) {
     static PduiPermission microphone;
+
     if (microphone == PDUI_PERMISSION_UNKNOWN)
         pdui_request_microphone(&microphone, "to show a sound level");
+
     return label(a, pdui_arena_printf(a, "Microphone: %s", answers[microphone]));
 }
 
@@ -1033,6 +1068,7 @@ static int update(void* userdata) {
     PDButtons pushed;
     pd->system->getButtonState(NULL, &pushed, NULL);
     int step = ((pushed & kButtonRight) != 0) - ((pushed & kButtonLeft) != 0);
+
     if (step != 0 || arena.base == NULL) {
         current = (current + step + ENTRIES) % ENTRIES;
         t = 0.0f;
@@ -1040,6 +1076,7 @@ static int update(void* userdata) {
         pd->system->logToConsole(
             "%d %s %.1f", current, entries[current].name, (double)entries[current].seconds);
     }
+
     if (arena.base == NULL)
         pdui_arena_init(&arena, buffer, sizeof(buffer));
     pdui_arena_reset(&arena);
@@ -1047,12 +1084,14 @@ static int update(void* userdata) {
     pdui_render_frame(entries[current].build(&arena), pd);
     sounds_update();
     t += 0.02f;
+
     return 1;
 }
 
 static LCDBitmap* begin_bitmap(int width, int height, LCDColor background) {
     LCDBitmap* bitmap = pd->graphics->newBitmap(width, height, background);
     pd->graphics->pushContext(bitmap);
+
     return bitmap;
 }
 
@@ -1116,9 +1155,11 @@ __declspec(dllexport)
 #endif
 int eventHandler(PlaydateAPI* api, PDSystemEvent event, uint32_t arg) {
     (void)arg;
+
     if (event == kEventInit) {
         pd = api;
         init();
     }
+
     return 0;
 }

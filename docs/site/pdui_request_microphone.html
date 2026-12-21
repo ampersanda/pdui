@@ -171,8 +171,10 @@ function filterNav(q) {
 
 static PduiWidget* s_request_microphone(PduiArena* a) {
     static PduiPermission microphone;
+
     if (microphone == PDUI_PERMISSION_UNKNOWN)
         pdui_request_microphone(&amp;microphone, &quot;to show a sound level&quot;);
+
     return label(a, pdui_arena_printf(a, &quot;Microphone: %s&quot;, answers[microphone]));
 }</pre><details class="helpers"><summary class="helpers__toggle">Shared helpers</summary><pre class="code listing">static PduiWidget* label(PduiArena* a, const char* text) {
     return pdui_center(a, pdui_text(a, text, NULL));

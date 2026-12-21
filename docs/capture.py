@@ -51,6 +51,7 @@ class Playdate:
         self.send({"jsonrpc": "2.0", "id": self.id, "method": method, "params": params})
         for line in self.server.stdout:
             reply = json.loads(line)
+
             if reply.get("id") == self.id:
                 return reply
         raise SystemExit("the MCP server closed")
@@ -59,11 +60,14 @@ class Playdate:
         """Returns the tool's text, or its image as bytes."""
         reply = self.request("tools/call", {"name": tool, "arguments": arguments})
         result = reply.get("result", {})
+
         if "error" in reply or result.get("isError"):
             raise SystemExit(f"{tool}: {reply.get('error') or result['content'][0]['text']}")
         content = result["content"][0]
+
         if content["type"] == "image":
             return base64.b64decode(content["data"])
+
         return content["text"]
 
 
@@ -71,6 +75,7 @@ def catalog_entries():
     """[(widget, seconds)] from the table in example/catalog.c. 0 is a still, and
     negative has nothing to show without a server."""
     text = (ROOT / "example" / "catalog.c").read_text()
+
     return [(name, float(seconds))
             for name, seconds in re.findall(r'\{ "(pdui_\w+)", \w+, (-?[\d.]+)f? \}', text)]
 
@@ -97,11 +102,13 @@ def to_gif(recording, seconds, path):
 
 def main():
     command = os.environ.get("PLAYDATE_MCP")
+
     if command is None or not PDX.exists():
         raise SystemExit(__doc__)
     entries = catalog_entries()
     wanted = set(sys.argv[1:]) or {name for name, _ in entries}
     unknown = wanted - {name for name, _ in entries}
+
     if unknown:
         raise SystemExit(f"not in example/catalog.c: {', '.join(sorted(unknown))}")
     playdate = Playdate(command)
@@ -114,11 +121,14 @@ def main():
     for i, (name, seconds) in enumerate(entries):
         if i > 0:
             said = playdate.call("press_buttons", buttons=["right"], hold_ms=60, gap_ms=0)
+
             if f" {name} " not in said:
                 raise SystemExit(f"expected {name}, but the catalog shows: {said}")
+
         if name not in wanted or seconds < 0:
             continue
         time.sleep(15.0 if name == "pdui_fetch" else 1.0)  # Wi-Fi is slow to connect
+
         if seconds == 0:
             (OUT / f"{name}.png").write_bytes(playdate.call("screenshot"))
             (OUT / f"{name}.gif").unlink(missing_ok=True)  # was animated before

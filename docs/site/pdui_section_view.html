@@ -179,6 +179,7 @@ static const int section_counts[] = { 5, 8, 6 };
 
 static PduiWidget* section_header(PduiArena* a, int section, void* userdata) {
     (void)userdata;
+
     return filled(a,
         pdui_padding(
             a, pdui_edge_insets_symmetric(6.0f, 0.0f), pdui_text(a, section_names[section], NULL)));
@@ -186,6 +187,7 @@ static PduiWidget* section_header(PduiArena* a, int section, void* userdata) {
 
 static PduiWidget* section_item(PduiArena* a, int section, int index, void* userdata) {
     (void)userdata;
+
     return pdui_padding(a, pdui_edge_insets_symmetric(6.0f, 0.0f),
         pdui_text(a, pdui_arena_printf(a, &quot;%s %d&quot;, section_names[section], index + 1), NULL));
 }

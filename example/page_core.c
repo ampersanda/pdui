@@ -19,6 +19,7 @@ static void input(Demo* d) {
     selected += step;
     selected = pdui_clampi(selected, 0, LIST_ITEMS - 1);
     moved = (selected != last);
+
     if (step != 0)
         demo_bump(d);
 }
@@ -92,8 +93,10 @@ static PduiWidget* build(Demo* d) {
 static void after_layout(Demo* d, PduiWidget* root) {
     (void)d;
     (void)root;
+
     if (list == NULL)
         return;
+
     if (moved)
         pdui_scroll_to(&scroll,
             (selected == 0) ? 0.0f : pdui_list_view_reveal_offset(list, HEADER_ITEMS + selected));

@@ -40,6 +40,7 @@ static int codepoint_bytes(const char* s, size_t count) { // the SDK counts code
             i++;
         count--;
     }
+
     return i;
 }
 static int fake_width(LCDFont* f, const void* t, size_t len, PDStringEncoding e, int track) {
@@ -47,10 +48,12 @@ static int fake_width(LCDFont* f, const void* t, size_t len, PDStringEncoding e,
     int chars = 0;
     for (int i = 0, n = codepoint_bytes(t, len); i < n; i++)
         chars += (((const char*)t)[i] & 0xC0) != 0x80;
+
     return chars * (8 + track);
 }
 static uint8_t fake_height(LCDFont* f) {
     (void)f;
+
     return 10;
 }
 static int fake_draw(const void* t, size_t len, PDStringEncoding e, int x, int y) {
@@ -59,6 +62,7 @@ static int fake_draw(const void* t, size_t len, PDStringEncoding e, int x, int y
     snprintf(d->text, sizeof(d->text), "%.*s", codepoint_bytes(t, len), (const char*)t);
     d->x = x;
     d->y = y;
+
     return 0;
 }
 static void fake_font(LCDFont* f) {
@@ -78,6 +82,7 @@ static void fake_clear_clip(void) {
 }
 static LCDBitmap* fake_new_bitmap(int w, int h, LCDColor c) {
     (void)w, (void)h, (void)c;
+
     return malloc(1);
 }
 static void fake_free_bitmap(LCDBitmap* b) {
@@ -165,6 +170,7 @@ static void reset(void) {
 static PduiSize render(PduiWidget* w, float width, float height) {
     PduiSize size = pdui_layout(w, pdui_constraints_loose(width, height));
     pdui_paint(w, &api, 0.0f, 0.0f);
+
     return size;
 }
 static int drawn_at(const char* text, int x, int y) {
@@ -172,6 +178,7 @@ static int drawn_at(const char* text, int x, int y) {
         if (strcmp(drawn[i].text, text) == 0)
             return drawn[i].x == x && drawn[i].y == y;
     }
+
     return 0;
 }
 static void count_press(void* userdata) {
@@ -221,6 +228,7 @@ static void paragraph_paints_the_lines_it_measured(void) {
         reset();
         PduiSize size = render(pdui_paragraph(&arena, text, NULL), (float)(rand() % 90), 1000.0f);
         int lines = (int)(size.height / 10.0f + 0.5f);
+
         if (drawn_count != lines && !(n == 0 && lines == 1)) {
             printf("  text \"%s\": measured %d lines, drew %d\n", text, lines, drawn_count);
             CHECK(drawn_count == lines);
@@ -257,8 +265,10 @@ typedef struct {
 
 static PduiWidget* logged_item(PduiArena* a, int index, void* userdata) {
     BuildLog* log = (BuildLog*)userdata;
+
     if (log->built++ == 0)
         log->first = index;
+
     return pdui_sized_box(a, 1.0f, 1.0f, NULL);
 }
 
@@ -318,6 +328,7 @@ typedef struct {
 static PduiWidget* sec_header(PduiArena* a, int section, void* userdata) {
     (void)section;
     ((SectionLog*)userdata)->headers++;
+
     return pdui_text(a, "H", NULL);
 }
 static void sec_press(void* userdata) {
@@ -325,6 +336,7 @@ static void sec_press(void* userdata) {
 }
 static PduiWidget* sec_item(PduiArena* a, int section, int index, void* userdata) {
     ((SectionLog*)userdata)->items++;
+
     return pdui_button(a, section == 1 && index == 0, sec_press, userdata, pdui_text(a, "i", NULL));
 }
 
@@ -336,6 +348,7 @@ static PduiWidget* make_sections(float offset, int pin, SectionLog* log) {
         (PduiSectionViewStyle){ .item_extent = 20.0f, .header_extent = 10.0f, .pin_headers = pin },
         sec_counts, 3, offset, sec_header, sec_item, log);
     render(v, 100.0f, 50.0f);
+
     return v;
 }
 
@@ -424,6 +437,7 @@ static void a_full_arena_never_crashes(void) {
 static uint8_t system_font_bytes;
 static LCDFont* fake_load_font(const char* path, const char** err) {
     (void)err;
+
     return strstr(path, "Asheville-Sans-14-Light") ? (LCDFont*)&system_font_bytes : NULL;
 }
 
@@ -478,6 +492,7 @@ static void text_stays_put_inside_a_scrolling_row(void) {
         render(pdui_list_view(&arena, (PduiListViewStyle){ 0 }, (float)step * 0.25f, &row, 1),
             50.0f, 20.0f);
         int now = drawn[1].y - drawn[0].y;
+
         if (step == 0)
             gap = now;
         CHECK(drawn_count == 2 && now == gap);
@@ -593,6 +608,7 @@ static void focus_moves_by_position(void) {
 
 static PduiWidget* build_button(PduiArena* a, PduiConstraints c, void* userdata) {
     (void)c;
+
     return pdui_button(a, 0, NULL, userdata, pdui_sized_box(a, 10.0f, 10.0f, NULL));
 }
 
@@ -761,6 +777,7 @@ static void sketch_nests_too_deep(PduiCanvas* c, void* userdata) {
     pdui_canvas_pop(c); // one too many
     for (int i = 0; i < PDUI_CANVAS_STACK + 5; i++) {
         pdui_canvas_push(c);
+
         if (i == 0)
             pdui_canvas_translate(c, 30.0f, 0.0f);
     }
@@ -884,12 +901,14 @@ static int blocks; // allocated and not freed
 static void* fake_realloc(void* memory, size_t size) {
     if (memory == NULL && size == 0)
         return NULL;
+
     if (size == 0) {
         free(memory);
         blocks--;
         return NULL;
     }
     blocks += (memory == NULL);
+
     return realloc(memory, size);
 }
 static enum accessReply fake_access(const char* server, int port, bool ssl, const char* purpose,
@@ -898,6 +917,7 @@ static enum accessReply fake_access(const char* server, int port, bool ssl, cons
     CHECK(port == 443 && ssl);
     web.answer = answer;
     web.answer_userdata = userdata;
+
     return web.reply;
 }
 static enum accessReply fake_mic_access(
@@ -907,6 +927,7 @@ static enum accessReply fake_mic_access(
 static HTTPConnection* fake_connection(const char* server, int port, bool ssl) {
     (void)server, (void)port, (void)ssl;
     web.live++;
+
     return (HTTPConnection*)&web;
 }
 static void fake_release(HTTPConnection* c) {
@@ -919,6 +940,7 @@ static void fake_set_userdata(HTTPConnection* c, void* userdata) {
 }
 static void* fake_get_userdata(HTTPConnection* c) {
     (void)c;
+
     return web.userdata;
 }
 static void fake_timeout(HTTPConnection* c, int ms) {
@@ -939,10 +961,12 @@ static void fake_on_closed(HTTPConnection* c, HTTPConnectionCallback* fn) {
 static PDNetErr fake_get(HTTPConnection* c, const char* path, const char* headers, size_t n) {
     (void)c, (void)path, (void)headers, (void)n;
     web.open++;
+
     return NET_OK;
 }
 static PDNetErr fake_error(HTTPConnection* c) {
     (void)c;
+
     return web.error;
 }
 static void fake_progress(HTTPConnection* c, int* read, int* total) {
@@ -952,10 +976,12 @@ static void fake_progress(HTTPConnection* c, int* read, int* total) {
 }
 static int fake_status(HTTPConnection* c) {
     (void)c;
+
     return web.status;
 }
 static size_t fake_available(HTTPConnection* c) {
     (void)c;
+
     return web.arrived - web.taken;
 }
 static int fake_read(HTTPConnection* c, void* buffer, unsigned int size) {
@@ -963,6 +989,7 @@ static int fake_read(HTTPConnection* c, void* buffer, unsigned int size) {
     unsigned int n = web.stalled ? 0 : (size > 3) ? 3 : size; // a short read
     memcpy(buffer, web.body + web.taken, n);
     web.taken += n;
+
     return (int)n;
 }
 static void fake_close(HTTPConnection* c) { // calls back at once, the worst case
@@ -989,6 +1016,7 @@ static void complete(void) {
 static PduiWidget* build_state(PduiArena* a, const PduiSnapshot* s, void* userdata) {
     (void)userdata;
     static const char* const names[] = { "waiting", "data", "error" };
+
     return pdui_text(a, names[s->state], font);
 }
 
@@ -998,6 +1026,7 @@ static void async_builder_shows_the_latest_snapshot(void) {
     for (int i = 0; i < 4; i++) {
         if (i == 1 || i == 2)
             pdui_snapshot_set(&s, &failures);
+
         if (i == 3)
             pdui_snapshot_fail(&s, "broken");
         reset();
@@ -1108,6 +1137,7 @@ static void fetch_waits_for_permission(void) {
 int main(int argc, char** argv) {
     if (argc == 2) { // dump a code as a PBM, to check with a real decoder
         static PduiQrCode qr;
+
         if (!pdui_qr_encode(&qr, argv[1]))
             return 1;
         printf("P1\n%d %d\n", qr.size, qr.size);
@@ -1215,9 +1245,11 @@ int main(int argc, char** argv) {
     fetch_collects_a_response_in_pieces();
     fetch_reports_what_went_wrong();
     fetch_waits_for_permission();
+
     if (failures == 0)
         printf("all tests passed\n");
     else
         printf("%d check(s) failed\n", failures);
+
     return failures != 0;
 }

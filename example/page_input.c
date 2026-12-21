@@ -32,13 +32,16 @@ static void input(Demo* d) {
         d->pushed = 0;
         return;
     }
+
     if (d->pushed & kButtonUp)
         focus--;
+
     if (d->pushed & kButtonDown)
         focus++;
     focus = (focus < THEME) ? THEME : (focus > NAME) ? NAME : focus;
     static PduiCrankTicks crank;
     int steps = pdui_crank_ticks(&crank, d->crank, DEMO_CRANK_TICKS);
+
     if (focus == NAME)
         return;
     int count = options[focus].count;
@@ -65,6 +68,7 @@ static PduiWidget* build(Demo* d) {
             pdui_text(a, d->title, NULL)));
     PduiWidget* name_row
         = build_row(a, "name", pdui_text_field(a, &name_field, "tap to type", focus == NAME, NULL));
+
     if (name_field.editing) {
         // The keyboard covers the rest of the form.
         return pdui_default_text_style(a, d->font,
@@ -79,6 +83,7 @@ static PduiWidget* build(Demo* d) {
                     pdui_positioned(a, 0.0f, PDUI_UNSET, 0.0f, 0.0f,
                         pdui_text_field_keyboard(a, &name_field, d->font)))));
     }
+
     return pdui_default_text_style(a, d->font,
         pdui_column(a,
             (PduiFlexStyle){

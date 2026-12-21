@@ -14,6 +14,7 @@ static PduiWidget* view;
 static void input(Demo* d) {
     spin += 1.5f;
     scroll += d->crank + (float)d->steps * 12.0f;
+
     if (d->pushed & kButtonA)
         expanded = !expanded;
 }
@@ -65,6 +66,7 @@ static PduiWidget* build(Demo* d) {
                 pdui_text(a, "- end -", NULL))));
 
     view = pdui_single_child_scroll_view(a, PDUI_AXIS_VERTICAL, scroll, body);
+
     return pdui_default_text_style(a, d->font,
         pdui_column(a,
             (PduiFlexStyle){

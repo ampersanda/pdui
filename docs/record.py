@@ -19,6 +19,7 @@ OUT = ROOT / "docs" / "site" / "audio"
 def sound_entries():
     """{function: seconds} from the table in example/sounds.c."""
     text = (ROOT / "example" / "sounds.c").read_text()
+
     return {name: float(seconds)
             for name, seconds in re.findall(r'\{ "(pdui_\w+)", \w+, ([\d.]+)f? \}', text)}
 
@@ -28,20 +29,25 @@ def parse_tape(name, said):
     pcm = b""
     for end, data in re.findall(r"tape (\d+) ([0-9a-f]+)", said):
         pcm += bytes.fromhex(data)
+
         if len(pcm) != int(end) * 2:
             raise SystemExit(f"{name}: lost part of the recording near sample {end}")
+
     if f"tape end {len(pcm) // 2}" not in said or not any(pcm):
         raise SystemExit(f"{name}: the recording is silent or incomplete")
+
     return pcm
 
 
 def main():
     command = os.environ.get("PLAYDATE_MCP")
+
     if command is None or not PDX.exists():
         raise SystemExit(__doc__)
     entries = sound_entries()
     wanted = sys.argv[1:] or list(entries)
     unknown = set(wanted) - set(entries)
+
     if unknown:
         raise SystemExit(f"not in example/sounds.c: {', '.join(sorted(unknown))}")
     playdate = Playdate(command)

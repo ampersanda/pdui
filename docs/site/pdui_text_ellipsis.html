@@ -169,6 +169,7 @@ function filterNav(q) {
 <a class="nav__link" href="pdui_scale_note.html" data-name="pdui_scale_note">pdui_scale_note</a></nav>
 <main class="layout__main"><h1 class="title code">pdui_text_ellipsis</h1><p class="equivalent">Flutter: <b class="equivalent__name">Text(overflow: ellipsis)</b></p><img class="shot shot--large" src="img/pdui_text_ellipsis.png" alt="pdui_text_ellipsis on a Playdate" width="800" height="480" loading="lazy"><pre class="code listing">PduiWidget* pdui_text_ellipsis(PduiArena* arena, const char* text, LCDFont* font);</pre><p class="text">One line of text, cut with &quot;...&quot; when too long.</p><h2 class="subtitle">Sample</h2><pre class="code listing listing--sample">static PduiWidget* s_text_ellipsis(PduiArena* a) {
     const char* text = &quot;The quick brown fox jumps over the lazy dog&quot;;
+
     return pdui_center(a,
         pdui_column(a,
             (PduiFlexStyle){ .cross_axis_alignment = PDUI_CROSS_AXIS_ALIGNMENT_START,

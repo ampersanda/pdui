@@ -70,6 +70,7 @@ static int listen(SoundEffect* e, int32_t* left, int32_t* right, int count, int 
     (void)e, (void)right;
     for (int i = 0; i < count && i < SCOPE; i++)
         scope[i] = active ? (float)left[i] / 16777216.0f : 0.0f; // from Q8.24
+
     return active;
 }
 
@@ -115,20 +116,25 @@ static void init(Demo* d) {
 static void input(Demo* d) {
     if ((d->pushed & kButtonUp) && row >= 0)
         row--;
+
     if ((d->pushed & kButtonDown) && row < NOTES - 1)
         row++;
     column = pdui_clampi(column, 0, ((row < 0) ? SETTINGS : STEPS) - 1);
     int last = ((row < 0) ? SETTINGS : STEPS) - 1;
+
     if ((d->pushed & kButtonLeft) && column > 0) {
         column--;
         d->pushed &= ~kButtonLeft;
     }
+
     if ((d->pushed & kButtonRight) && column < last) {
         column++;
         d->pushed &= ~kButtonRight;
     }
+
     if ((d->pushed & kButtonA) && row >= 0) {
         grid[row][column] ^= 1;
+
         if (grid[row][column])
             play(d, row, 0);
     }
@@ -142,6 +148,7 @@ static void input(Demo* d) {
             if (grid[i][next_step])
                 play(d, i, when);
         }
+
         if (next_step == 0)
             pdui_play_chord(pad, pdui_note("A2"), scales[settings[SCALE]].chord, 0.12f,
                 (float)(step_length() * (STEPS - 2)) / 44100.0f, when);
@@ -174,6 +181,7 @@ static void paint_grid(PduiCanvas* c, void* userdata) {
             pdui_canvas_rect(c, (float)x * w, (float)y * h, w - 2.0f, h - 2.0f);
         }
     }
+
     if (row < 0)
         return;
     pdui_canvas_no_fill(c);
@@ -191,6 +199,7 @@ static void paint_scope(PduiCanvas* c, void* userdata) {
     float last = middle;
     for (int i = 0; i < SCOPE; i++) {
         float y = middle - pdui_clampf(scope[i] * 2.0f, -1.0f, 1.0f) * (middle - 1.0f);
+
         if (i > 0)
             pdui_canvas_line(c, (float)(i - 1) * step, last, (float)i * step, y);
         last = y;
@@ -199,6 +208,7 @@ static void paint_scope(PduiCanvas* c, void* userdata) {
 
 static PduiWidget* build(Demo* d) {
     PduiArena* a = &d->arena;
+
     return pdui_default_text_style(a, d->font,
         pdui_column(a,
             (PduiFlexStyle){

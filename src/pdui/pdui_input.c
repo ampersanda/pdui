@@ -9,6 +9,7 @@
 int pdui_dispatch_press(const PduiWidget* root, PDButtons pushed) {
     if (root == NULL || (pushed & kButtonA) == 0)
         return 0;
+
     if (root->kind == PDUI_WIDGET_BUTTON && root->as.button.focused
         && root->as.button.on_press != NULL) {
         root->as.button.on_press(root->as.button.userdata);
@@ -19,6 +20,7 @@ int pdui_dispatch_press(const PduiWidget* root, PDButtons pushed) {
         if (pdui_dispatch_press(children.list[i], pushed))
             return 1;
     }
+
     return 0;
 }
 
@@ -42,11 +44,14 @@ static void pdui_visit_buttons(
     PduiWidget* w, float x, float y, int* counter, PduiButtonVisit visit, void* ctx) {
     if (w == NULL)
         return;
+
     if (w->kind == PDUI_WIDGET_BUTTON)
         visit(w, (PduiRect){ x, y, w->size.width, w->size.height },
             (counter != NULL) ? (*counter)++ : -1, ctx);
+
     if (pdui_builds_in_layout(w))
         return;
+
     if (w->kind == PDUI_WIDGET_OVERLAY && w->as.overlay.dialog != NULL)
         pdui_visit_buttons(w->child, x, y, NULL, visit, ctx);
     PduiChildren children = pdui_reachable_children(w);
@@ -64,6 +69,7 @@ static void pdui_focus_stamp(PduiWidget* button, PduiRect rect, int index, void*
 int pdui_focus_apply(PduiWidget* root, int index) {
     int count = 0;
     pdui_visit_buttons(root, 0.0f, 0.0f, &count, pdui_focus_stamp, &index);
+
     return count;
 }
 
@@ -80,6 +86,7 @@ typedef struct {
 static void pdui_focus_find(PduiWidget* button, PduiRect rect, int index, void* ctx) {
     (void)button;
     PduiFocusMove* m = (PduiFocusMove*)ctx;
+
     if (index < 0 || index != m->from)
         return;
     m->found = 1;
@@ -90,6 +97,7 @@ static void pdui_focus_find(PduiWidget* button, PduiRect rect, int index, void* 
 static void pdui_focus_score(PduiWidget* button, PduiRect rect, int index, void* ctx) {
     (void)button;
     PduiFocusMove* m = (PduiFocusMove*)ctx;
+
     if (index < 0 || index == m->from)
         return;
     float dx = rect.x + rect.width * 0.5f - m->x;
@@ -98,11 +106,13 @@ static void pdui_focus_score(PduiWidget* button, PduiRect rect, int index, void*
     int backward = (m->dir & kButtonUp) || (!vertical && (m->dir & kButtonLeft));
     float ahead = (vertical ? dy : dx) * (backward ? -1.0f : 1.0f);
     float aside = fabsf(vertical ? dx : dy);
+
     if (ahead <= 0.5f)
         return;
     // Sideways distance costs double, so a button straight ahead beats a
     // closer diagonal one.
     float score = ahead + 2.0f * aside;
+
     if (m->best < 0 || score < m->best_score) {
         m->best = index;
         m->best_score = score;
@@ -115,10 +125,12 @@ int pdui_focus_move(PduiWidget* root, int index, PDButtons dir) {
     PduiFocusMove move = { .from = index, .dir = dir, .best = -1 };
     int counter = 0;
     pdui_visit_buttons(root, 0.0f, 0.0f, &counter, pdui_focus_find, &move);
+
     if (!move.found)
         return index;
     counter = 0;
     pdui_visit_buttons(root, 0.0f, 0.0f, &counter, pdui_focus_score, &move);
+
     return (move.best >= 0) ? move.best : index;
 }
 
@@ -129,13 +141,16 @@ int pdui_focus_move(PduiWidget* root, int index, PDButtons dir) {
 int pdui_repeat_step(PduiRepeat* r, int held) {
     const int delay = 18; // frames until repeats start
     const int speed_up = 68; // frames until they get faster
+
     if (!held) {
         r->frames = 0;
         return 0;
     }
     r->frames++;
+
     if (r->frames < delay)
         return r->frames == 1;
+
     return (r->frames - delay) % ((r->frames < speed_up) ? 5 : 2) == 0;
 }
 
@@ -146,5 +161,6 @@ int pdui_crank_ticks(PduiCrankTicks* state, float crank_change, int ticks_per_re
     state->degrees += crank_change;
     int steps = (int)(state->degrees / tick);
     state->degrees -= (float)steps * tick;
+
     return steps;
 }

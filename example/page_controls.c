@@ -31,6 +31,7 @@ static PduiWidget* target(PduiArena* a, const char* label) {
 static PduiWidget* build(Demo* d) {
     PduiArena* a = &d->arena;
     static PduiAnim anim;
+
     if (pdui_anim_done(&anim))
         pdui_anim_start(&anim, 3.0f);
     float progress = pdui_ease_in_out_quad(pdui_anim_tick(&anim, DEMO_DT));

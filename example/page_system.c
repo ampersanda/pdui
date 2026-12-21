@@ -18,6 +18,7 @@ static PduiWidget* sections;
 static int flat_row(int section, int index) {
     for (int s = 0; s < section; s++)
         index += section_counts[s];
+
     return index;
 }
 
@@ -39,6 +40,7 @@ static void input(Demo* d) {
 
 static PduiWidget* build_section_header(PduiArena* a, int section, void* userdata) {
     const Demo* d = (const Demo*)userdata;
+
     return pdui_colored_box(a, kColorBlack,
         pdui_padding(a, pdui_edge_insets_symmetric(4.0f, 0.0f),
             pdui_draw_mode(a, kDrawModeFillWhite, pdui_text(a, section_names[section], d->font))));
@@ -48,6 +50,7 @@ static PduiWidget* build_section_item(PduiArena* a, int section, int index, void
     const Demo* d = (const Demo*)userdata;
     PduiWidget* row = pdui_padding(a, pdui_edge_insets_symmetric(4.0f, 0.0f),
         pdui_text(a, index % 2 ? "odd row" : "even row", d->font));
+
     return (flat_row(section, index) == selected) ? pdui_invert_box(a, row) : row;
 }
 
@@ -96,6 +99,7 @@ static PduiWidget* build(Demo* d) {
         ? pdui_positioned(a, PDUI_UNSET, PDUI_UNSET, 0.0f, 0.0f,
               pdui_crank_indicator(a, "Use the crank!", d->time))
         : NULL;
+
     return pdui_default_text_style(a, d->font,
         pdui_stack(
             a, PDUI_ALIGNMENT_TOP_LEFT, PDUI_CHILDREN(pdui_positioned_fill(a, body), prompt)));
@@ -104,6 +108,7 @@ static PduiWidget* build(Demo* d) {
 static void after_layout(Demo* d, PduiWidget* root) {
     (void)d;
     (void)root;
+
     if (!moved)
         return;
     moved = 0;

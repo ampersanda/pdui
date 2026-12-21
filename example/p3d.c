@@ -60,6 +60,7 @@ static P3dDrawn p3d_drawn[P3D_SCENE_FACES];
 static int p3d_depth_cmp(const void* a, const void* b) {
     float da = ((const P3dDrawn*)a)->depth;
     float db = ((const P3dDrawn*)b)->depth;
+
     return (da < db) - (da > db); // farthest (largest z) first
 }
 
@@ -74,12 +75,14 @@ void p3d_render(
     int base[P3D_SCENE_MESHES];
     int used = 0;
     int count = scene->count;
+
     if (count > P3D_SCENE_MESHES)
         count = P3D_SCENE_MESHES;
     for (int m = 0; m < count; m++) {
         const P3dMesh* mesh = &scene->meshes[m];
         const P3dGeometry* g = mesh->geometry;
         base[m] = used;
+
         if (g == NULL || used + g->nverts > P3D_SCENE_VERTS) {
             base[m] = -1;
             continue;
@@ -114,6 +117,7 @@ void p3d_render(
     int ndrawn = 0;
     for (int m = 0; m < count; m++) {
         const P3dMesh* mesh = &scene->meshes[m];
+
         if (base[m] < 0)
             continue;
         const P3dGeometry* g = mesh->geometry;
@@ -121,9 +125,11 @@ void p3d_render(
             const int* q = g->faces[f];
             int npts = (q[3] < 0) ? 3 : 4;
             int a = base[m] + q[0], b = base[m] + q[1], c = base[m] + q[2];
+
             if (mesh->material == P3D_SHADED) {
                 float e1x = p3d_px[b] - p3d_px[a], e1y = p3d_py[b] - p3d_py[a];
                 float e2x = p3d_px[c] - p3d_px[a], e2y = p3d_py[c] - p3d_py[a];
+
                 if (e1x * e2y - e1y * e2x >= 0.0f)
                     continue; // facing away
             }
@@ -149,6 +155,7 @@ void p3d_render(
             coords[2 * k] = (int)(p3d_px[b0 + q[k]] + 0.5f);
             coords[2 * k + 1] = (int)(p3d_py[b0 + q[k]] + 0.5f);
         }
+
         if (mesh->material == P3D_SHADED) {
             int a = b0 + q[0], b = b0 + q[1], c = b0 + q[2];
             float e1x = p3d_vx[b] - p3d_vx[a], e1y = p3d_vy[b] - p3d_vy[a],
@@ -160,6 +167,7 @@ void p3d_render(
             float nz = e1x * e2y - e1y * e2x;
             float len = sqrtf(nx * nx + ny * ny + nz * nz);
             float lum = 0.0f;
+
             if (len > 0.0f)
                 lum = (nx * scene->light[0] + ny * scene->light[1] + nz * scene->light[2]) / len;
             int shade = (lum > 0.5f) ? 0 : (lum > 0.0f) ? 1 : (lum > -0.5f) ? 2 : 3;

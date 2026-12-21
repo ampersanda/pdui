@@ -31,6 +31,7 @@ static void init(Demo* d) {
 
 static void input(Demo* d) {
     dpad = demo_take_dpad(d);
+
     if (grid != NULL)
         scroll += d->crank;
 }
@@ -52,6 +53,7 @@ static void fetch_pressed(void* userdata) {
 
 static PduiWidget* build_cell(PduiArena* a, int index, void* userdata) {
     const Demo* d = (const Demo*)userdata;
+
     return pdui_decorated_box(a,
         (PduiDecoration){
             .border_width = 1.0f, .border_color = kColorBlack, .corner_radius = 2.0f },
@@ -68,6 +70,7 @@ static PduiWidget* build_grid(Demo* d) {
             .aspect_ratio = 2.4f,
         },
         400, scroll, build_cell, d);
+
     return grid;
 }
 
@@ -81,6 +84,7 @@ static PduiWidget* build_list(Demo* d) {
             (PduiDecoration){ .border_width = 1.0f, .border_color = kColorBlack },
             pdui_sized_box(a, widths[i], PDUI_UNSET,
                 pdui_padding_all(a, 2.0f, pdui_text_ellipsis(a, long_str, NULL))));
+
     return pdui_column(a,
         (PduiFlexStyle){
             .cross_axis_alignment = PDUI_CROSS_AXIS_ALIGNMENT_START,
@@ -106,12 +110,14 @@ static PduiWidget* build_network_image(PduiArena* a) {
         return pdui_text(
             a, pdui_arena_printf(a, "error %d (http %d)", (int)image.err, image.http_status), NULL);
     }
+
     return NULL;
 }
 
 static PduiWidget* build_fx(Demo* d) {
     PduiArena* a = &d->arena;
     float shake_dx = 0.0f;
+
     if (!pdui_anim_done(&shake)) {
         float t = pdui_anim_tick(&shake, DEMO_DT);
         shake_dx = sinf(t * 18.85f) * 8.0f * (1.0f - t); // three decaying swings
@@ -146,6 +152,7 @@ static PduiWidget* build(Demo* d) {
     grid = NULL;
     netimg_poll(&image);
     PduiWidget* content = (tab == 0) ? build_grid(d) : (tab == 1) ? build_list(d) : build_fx(d);
+
     return pdui_default_text_style(a, d->font,
         pdui_column(a,
             (PduiFlexStyle){
@@ -164,6 +171,7 @@ static PduiWidget* build(Demo* d) {
 static void after_layout(Demo* d, PduiWidget* root) {
     demo_move_focus(root, &focus, dpad);
     dpad = 0;
+
     if (grid != NULL)
         scroll = demo_clamp_scroll(d, scroll, pdui_grid_view_builder_max_scroll(grid));
 }

@@ -14,6 +14,7 @@ static PduiWidget* build_weather(PduiArena* a, const PduiSnapshot* snapshot, voi
     case PDUI_ASYNC_DATA:
         break;
     }
+
     return pdui_text(a, snapshot->data, NULL);
 }
 

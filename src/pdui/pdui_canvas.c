@@ -35,9 +35,11 @@ static void pdui_paint_canvas(PlaydateAPI* pd, PduiRect bounds, void* userdata) 
 
 PduiWidget* pdui_canvas(PduiArena* arena, PduiCanvasFn fn, void* userdata) {
     PduiSketch* sketch = (PduiSketch*)pdui_arena_alloc(arena, sizeof(PduiSketch));
+
     if (sketch == NULL || fn == NULL)
         return NULL;
     *sketch = (PduiSketch){ fn, userdata };
+
     return pdui_custom_paint(arena, pdui_paint_canvas, sketch);
 }
 
@@ -75,6 +77,7 @@ void pdui_canvas_pop(PduiCanvas* c) {
     if (c->depth == 0)
         return;
     c->depth--;
+
     if (c->depth < PDUI_CANVAS_STACK)
         c->state = c->saved[c->depth];
 }
@@ -115,6 +118,7 @@ typedef struct {
 
 static PduiPixel pdui_canvas_map(const PduiCanvas* c, float x, float y) {
     const PduiCanvasState* s = &c->state;
+
     return (PduiPixel){ pdui_px(s->xx * x + s->yx * y + s->dx),
         pdui_px(s->xy * x + s->yy * y + s->dy) };
 }
@@ -123,6 +127,7 @@ static int pdui_canvas_line_width(const PduiCanvas* c) {
     const PduiCanvasState* s = &c->state;
     float scale = sqrtf(fabsf(s->xx * s->yy - s->xy * s->yx));
     int width = (int)(s->stroke_width * scale + 0.5f);
+
     return (width > 1) ? width : 1;
 }
 
@@ -130,18 +135,21 @@ static int pdui_canvas_line_width(const PduiCanvas* c) {
 static int pdui_canvas_box(
     const PduiCanvas* c, float x, float y, float width, float height, PduiPixels* out) {
     const PduiCanvasState* s = &c->state;
+
     if (s->xy != 0.0f || s->yx != 0.0f)
         return 0;
     PduiPixel a = pdui_canvas_map(c, x, y);
     PduiPixel b = pdui_canvas_map(c, x + width, y + height);
     *out = (PduiPixels){ (a.x < b.x) ? a.x : b.x, (a.y < b.y) ? a.y : b.y,
         (a.x < b.x) ? b.x - a.x : a.x - b.x, (a.y < b.y) ? b.y - a.y : a.y - b.y };
+
     return 1;
 }
 
 // SDK outlines go inside their box, and p5.js centers them on the edge.
 static PduiPixels pdui_canvas_outline(PduiPixels box, int line) {
     int out = line / 2;
+
     return (PduiPixels){ box.x - out, box.y - out, box.width + 2 * out, box.height + 2 * out };
 }
 
@@ -150,6 +158,7 @@ void pdui_canvas_point(PduiCanvas* c, float x, float y) {
         return;
     PduiPixel p = pdui_canvas_map(c, x, y);
     int size = pdui_canvas_line_width(c);
+
     if (size == 1)
         c->pd->graphics->setPixel(p.x, p.y, c->state.stroke);
     else
@@ -168,6 +177,7 @@ void pdui_canvas_line(PduiCanvas* c, float x1, float y1, float x2, float y2) {
 void pdui_canvas_polygon(PduiCanvas* c, const float* xy, int count) {
     int points[2 * PDUI_CANVAS_MAX_POINTS];
     count = (count < PDUI_CANVAS_MAX_POINTS) ? count : PDUI_CANVAS_MAX_POINTS;
+
     if (count < 3)
         return;
     for (int i = 0; i < count; i++) {
@@ -175,9 +185,11 @@ void pdui_canvas_polygon(PduiCanvas* c, const float* xy, int count) {
         points[2 * i] = p.x;
         points[2 * i + 1] = p.y;
     }
+
     if (c->state.has_fill)
         c->pd->graphics->fillPolygon(
             count, points, (LCDColor)(uintptr_t)c->state.fill, kPolygonFillNonZero);
+
     if (!c->state.has_stroke)
         return;
     int line = pdui_canvas_line_width(c);
@@ -193,16 +205,20 @@ void pdui_canvas_triangle(
 
 void pdui_canvas_rect(PduiCanvas* c, float x, float y, float width, float height) {
     PduiPixels r;
+
     if (!pdui_canvas_box(c, x, y, width, height, &r)) {
         pdui_canvas_polygon(
             c, (float[]){ x, y, x + width, y, x + width, y + height, x, y + height }, 4);
         return;
     }
+
     if (c->state.has_fill)
         c->pd->graphics->fillRect(r.x, r.y, r.width, r.height, (LCDColor)(uintptr_t)c->state.fill);
+
     if (c->state.has_stroke) {
         int line = pdui_canvas_line_width(c);
         r = pdui_canvas_outline(r, line);
+
         if (line == 1) // much faster
             c->pd->graphics->drawRect(r.x, r.y, r.width, r.height, c->state.stroke);
         else
@@ -213,20 +229,24 @@ void pdui_canvas_rect(PduiCanvas* c, float x, float y, float width, float height
 void pdui_canvas_arc(
     PduiCanvas* c, float x, float y, float width, float height, float start, float stop) {
     float sweep = stop - start;
+
     if (sweep <= 0.0f)
         return;
     int whole = sweep >= 360.0f;
     PduiPixels r;
     // A mirrored slice would open the other way, so it takes the slow path.
     int mirrored = c->state.xx < 0.0f || c->state.yy < 0.0f;
+
     if ((whole || !mirrored)
         && pdui_canvas_box(c, x - width * 0.5f, y - height * 0.5f, width, height, &r)) {
         // The SDK measures from the top, and draws the whole ellipse when both are equal.
         float from = whole ? 0.0f : fmodf(fmodf(start + 90.0f, 360.0f) + 360.0f, 360.0f);
         float to = whole ? 0.0f : from + sweep;
+
         if (c->state.has_fill)
             c->pd->graphics->fillEllipse(
                 r.x, r.y, r.width, r.height, from, to, (LCDColor)(uintptr_t)c->state.fill);
+
         if (c->state.has_stroke) {
             int line = pdui_canvas_line_width(c);
             r = pdui_canvas_outline(r, line);
@@ -244,6 +264,7 @@ void pdui_canvas_arc(
         xy[2 * i + 2] = x + cosf(angle) * width * 0.5f;
         xy[2 * i + 3] = y + sinf(angle) * height * 0.5f;
     }
+
     if (whole) {
         pdui_canvas_polygon(c, xy + 2, STEPS);
         return;
@@ -271,6 +292,7 @@ void pdui_canvas_circle(PduiCanvas* c, float x, float y, float diameter) {
 static uint32_t pdui_scramble(uint32_t v) { // the MurmurHash3 finalizer
     v = (v ^ (v >> 16)) * 0x85EBCA6Bu;
     v = (v ^ (v >> 13)) * 0xC2B2AE35u;
+
     return v ^ (v >> 16);
 }
 
@@ -281,6 +303,7 @@ static float pdui_unit(uint32_t v) { // the top 24 bits, all a float can hold
 float pdui_randomf(PduiRandom* r, float min, float max) {
     r->state += 0x9E3779B9u;
     float value = min + (max - min) * pdui_unit(pdui_scramble(r->state));
+
     return (value == max) ? min : value; // rounding can reach max
 }
 
@@ -295,5 +318,6 @@ float pdui_noise2f(float x, float y) {
     ty = ty * ty * (3.0f - 2.0f * ty);
     float top = pdui_lerpf(pdui_lattice(column, row), pdui_lattice(column + 1, row), tx);
     float bottom = pdui_lerpf(pdui_lattice(column, row + 1), pdui_lattice(column + 1, row + 1), tx);
+
     return pdui_lerpf(top, bottom, ty);
 }

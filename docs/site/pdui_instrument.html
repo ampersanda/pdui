@@ -179,6 +179,7 @@ typedef struct {
 } PduiInstrumentStyle;</pre><p class="text">Makes an instrument with its own synths, on the default channel. Create each one once, at startup. Returns NULL when out of memory.</p><h2 class="subtitle">Sample</h2><pre class="code listing listing--sample">static void s_instrument(void) { // a plucked bass, then a slow pad
     static PDSynthInstrument* bass;
     static PDSynthInstrument* pad;
+
     if (bass == NULL) {
         bass = pdui_instrument((PduiInstrumentStyle){
             .waveform = kWaveformSawtooth, .decay = 0.2f, .sustain = 0.1f, .release = 0.1f });

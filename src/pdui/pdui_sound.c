@@ -15,17 +15,21 @@ typedef struct {
 
 int pdui_note(const char* name) {
     static const uint8_t letters[] = { 9, 11, 0, 2, 4, 5, 7 }; // A to G, above C
+
     if (name == NULL || name[0] < 'A' || name[0] > 'G')
         return -1;
     int note = letters[*name++ - 'A'];
+
     if (*name == '#' || *name == 'b')
         note += (*name++ == '#') ? 1 : -1;
     int below = (*name == '-');
     name += below;
+
     if (*name < '0' || *name > '9' || name[1] != '\0')
         return -1;
     int octave = below ? -(*name - '0') : *name - '0';
     note += (octave + 1) * 12;
+
     return (note >= 0 && note <= 127) ? note : -1;
 }
 
@@ -41,6 +45,7 @@ int pdui_scale_note(int root, PduiScale scale, int degree) {
     };
     const PduiIntervals* s = &scales[scale];
     int step = ((degree % s->count) + s->count) % s->count;
+
     return root + (degree - step) / s->count * 12 + s->steps[step];
 }
 
@@ -59,6 +64,7 @@ int pdui_chord_notes(int notes[PDUI_CHORD_MAX], int root, PduiChord chord) {
     const PduiIntervals* c = &chords[chord];
     for (int i = 0; i < c->count; i++)
         notes[i] = root + c->steps[i];
+
     return c->count;
 }
 
@@ -67,11 +73,13 @@ PDSynthInstrument* pdui_instrument(PduiInstrumentStyle style) {
         return NULL;
     const struct playdate_sound* sound = pdui_pd->sound;
     PDSynthInstrument* instrument = sound->instrument->newInstrument();
+
     if (instrument == NULL)
         return NULL;
     sound->channel->addSource(sound->getDefaultChannel(), (SoundSource*)instrument);
     for (int i = 0; i < ((style.voices > 0) ? style.voices : 4); i++) {
         PDSynth* voice = sound->synth->newSynth();
+
         if (voice == NULL)
             break;
         sound->synth->setWaveform(voice, style.waveform);
@@ -81,6 +89,7 @@ PDSynthInstrument* pdui_instrument(PduiInstrumentStyle style) {
         sound->synth->setReleaseTime(voice, style.release);
         sound->instrument->addVoice(instrument, voice, 0.0f, 127.0f, 0.0f);
     }
+
     return instrument;
 }
 
@@ -99,14 +108,17 @@ int pdui_metronome_next(PduiMetronome* m, uint32_t* when) {
     if (pdui_pd == NULL || m->bpm <= 0.0f)
         return 0;
     uint32_t now = pdui_pd->sound->getCurrentTime();
+
     // The clock wraps after a day, so compare the difference.
     if (!m->running || (int32_t)(m->next - now) < 0) {
         m->running = 1; // starting, or back from a pause: skip what was missed
         m->next = now;
     }
+
     if ((int32_t)(m->next - now) > PDUI_METRONOME_LOOKAHEAD)
         return 0;
     *when = m->next;
     m->next += (uint32_t)(PDUI_SAMPLE_RATE * 60.0f / m->bpm + 0.5f);
+
     return 1;
 }

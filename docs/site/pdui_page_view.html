@@ -179,8 +179,10 @@ static PduiWidget* s_page_view(PduiArena* a) {
     float hold = fmodf(t, 2.0f);
     float position = floorf(fmodf(t / 2.0f, 3.0f))
         + ((hold &gt; 1.4f) ? pdui_ease_in_out_quad((hold - 1.4f) / 0.6f) : 0.0f);
+
     if (position &gt; 2.0f)
         position = 2.0f - (position - 2.0f) * 2.0f;
+
     return pdui_page_view(a, position,
         PDUI_CHILDREN(page(a, &quot;page 1&quot;, 0.25f), page(a, &quot;page 2&quot;, 0.5f), page(a, &quot;page 3&quot;, 0.75f)));
 }</pre><details class="helpers"><summary class="helpers__toggle">Shared helpers</summary><pre class="code listing">static float t; // seconds since this entry was shown

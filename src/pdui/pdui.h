@@ -5,6 +5,9 @@
 // one paint pass draws the tree.
 //
 // Contracts shared by everything below:
+//   - `arena` goes where Flutter has `context`: pass the same one to every
+//     constructor. The arena is the memory for the widgets, not a place in
+//     the tree.
 //   - Constructors return NULL when the arena is full, and accept NULL
 //     children, so running out of memory leaves widgets out, or skips the
 //     whole frame, instead of crashing.
@@ -962,6 +965,7 @@ static inline float pdui_radians(float degrees) {
 static inline float pdui_ping_pongf(float distance, float range) {
     if (range <= 0.0f)
         return 0.0f;
+
     return range - fabsf(fmodf(fabsf(distance), 2.0f * range) - range);
 }
 
@@ -1080,10 +1084,12 @@ static inline int pdui_anim_done(const PduiAnim* a) {
 // Returns progress from 0 to 1.
 static inline float pdui_anim_tick(PduiAnim* a, float dt) {
     a->elapsed += dt;
+
     if (a->duration <= 0.0f || a->elapsed >= a->duration) {
         a->elapsed = a->duration;
         return 1.0f;
     }
+
     return a->elapsed / a->duration;
 }
 
@@ -1103,10 +1109,12 @@ static inline float pdui_ease_in_out_quad(float t) {
 }
 static inline float pdui_ease_out_cubic(float t) {
     float u = 1.0f - t;
+
     return 1.0f - u * u * u;
 }
 static inline float pdui_ease_out_back(float t) { // overshoots
     float u = t - 1.0f;
+
     return 1.0f + u * u * (2.70158f * u + 1.70158f);
 }
 
@@ -1134,20 +1142,24 @@ static inline float pdui_ease_in_back(float t) { // dips below 0
 static inline float pdui_ease_in_elastic(float t) {
     if (t <= 0.0f || t >= 1.0f)
         return (t <= 0.0f) ? 0.0f : 1.0f;
+
     return -exp2f(10.0f * (t - 1.0f)) * sinf((t - 1.075f) * 20.943951f);
 }
 static inline float pdui_ease_out_bounce(float t) {
     if (t < 1.0f / 2.75f)
         return 7.5625f * t * t;
+
     if (t < 2.0f / 2.75f) {
         t -= 1.5f / 2.75f;
         return 7.5625f * t * t + 0.75f;
     }
+
     if (t < 2.5f / 2.75f) {
         t -= 2.25f / 2.75f;
         return 7.5625f * t * t + 0.9375f;
     }
     t -= 2.625f / 2.75f;
+
     return 7.5625f * t * t + 0.984375f;
 }
 

@@ -169,6 +169,7 @@ function filterNav(q) {
 <a class="nav__link" href="pdui_scale_note.html" data-name="pdui_scale_note">pdui_scale_note</a></nav>
 <main class="layout__main"><h1 class="title code">pdui_visibility</h1><p class="equivalent">Flutter: <b class="equivalent__name">Visibility</b></p><picture><source media="(prefers-reduced-motion: reduce)" srcset="img/pdui_visibility.png"><img class="shot shot--large" src="img/pdui_visibility.gif" alt="pdui_visibility on a Playdate" width="800" height="480" loading="lazy"></picture><pre class="code listing">PduiWidget* pdui_visibility(PduiArena* arena, int visible, int maintain_size, PduiWidget* child);</pre><p class="text">Hides its child. With <code class="code">maintain_size</code> the child keeps its space but takes no focus or presses.</p><h2 class="subtitle">Sample</h2><pre class="code listing listing--sample">static PduiWidget* s_visibility(PduiArena* a) {
     int on = pdui_blink_on(t, 0.8f, 0.8f);
+
     return pdui_center(a,
         pdui_column(a,
             (PduiFlexStyle){ .main_axis_size = PDUI_MAIN_AXIS_SIZE_MIN,

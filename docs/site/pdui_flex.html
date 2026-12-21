@@ -170,6 +170,7 @@ function filterNav(q) {
 <main class="layout__main"><h1 class="title code">pdui_flex</h1><p class="equivalent">Flutter: <b class="equivalent__name">Flex</b></p><picture><source media="(prefers-reduced-motion: reduce)" srcset="img/pdui_flex.png"><img class="shot shot--large" src="img/pdui_flex.gif" alt="pdui_flex on a Playdate" width="800" height="480" loading="lazy"></picture><pre class="code listing">PduiWidget* pdui_flex(
     PduiArena* arena, PduiAxis axis, PduiFlexStyle style, PduiWidget* const* children, int count);</pre><p class="text">A Row or Column, chosen by <code class="code">axis</code>.</p><h2 class="subtitle">Sample</h2><pre class="code listing listing--sample">static PduiWidget* s_flex(PduiArena* a) {
     PduiAxis axis = (((int)(t / 2.0f)) % 2) ? PDUI_AXIS_VERTICAL : PDUI_AXIS_HORIZONTAL;
+
     return pdui_padding_all(a, 20.0f,
         pdui_flex(a, axis,
             (PduiFlexStyle){ .main_axis_alignment = PDUI_MAIN_AXIS_ALIGNMENT_CENTER,

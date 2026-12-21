@@ -12,6 +12,7 @@ static const PduiScroll* pdui_scroll_of(const PduiWidget* w) {
         return NULL;
     int scrolls = w->kind == PDUI_WIDGET_LIST_VIEW || w->kind == PDUI_WIDGET_GRID_VIEW
         || w->kind == PDUI_WIDGET_SECTION_VIEW;
+
     return scrolls ? &w->as.scroll : NULL;
 }
 
@@ -21,16 +22,19 @@ static float pdui_viewport(const PduiWidget* w) {
 
 static float pdui_max_scroll(const PduiWidget* w) {
     const PduiScroll* s = pdui_scroll_of(w);
+
     return (s != NULL) ? fmaxf(s->content - pdui_viewport(w), 0.0f) : 0.0f;
 }
 
 // Smallest offset change that shows [start, end).
 static float pdui_reveal(const PduiWidget* w, float start, float end) {
     float offset = w->as.scroll.offset;
+
     if (start < offset)
         offset = start;
     else if (end > offset + pdui_viewport(w))
         offset = end - pdui_viewport(w);
+
     return pdui_clampf(offset, 0.0f, pdui_max_scroll(w));
 }
 
@@ -38,6 +42,7 @@ static float pdui_reveal(const PduiWidget* w, float start, float end) {
 static PduiSize pdui_scroll_size(PduiAxis axis, PduiConstraints c, float content, float cross) {
     c = pdui_swap_constraints(axis, c);
     PduiSize size = { pdui_fill(c.max_width, content), pdui_fill(c.max_height, cross) };
+
     return pdui_swap_size(axis, pdui_constraints_constrain(c, size));
 }
 
@@ -61,11 +66,13 @@ static void pdui_paint_scrollbar(const PduiWidget* w, PlaydateAPI* pd, float x, 
     const PduiScroll* s = &w->as.scroll;
     float viewport = pdui_viewport(w);
     float max_scroll = pdui_max_scroll(w);
+
     if (s->scrollbar == PDUI_SCROLLBAR_HIDDEN || max_scroll <= 0.0f)
         return;
     float length = fmaxf(viewport / s->content * viewport, 8.0f);
     float start = pdui_clampf(s->offset / max_scroll, 0.0f, 1.0f) * (viewport - length);
     PduiRect track, thumb;
+
     if (s->axis == PDUI_AXIS_VERTICAL) {
         track = (PduiRect){ x + w->size.width - thickness, y, thickness, viewport };
         thumb = (PduiRect){ track.x, y + start, thickness, length };
@@ -85,6 +92,7 @@ static void pdui_paint_visible(
         const PduiWidget* child = w->children[i];
         float start = (axis == PDUI_AXIS_VERTICAL) ? child->rel_y : child->rel_x;
         float end = start + pdui_swap_size(axis, child->size).width;
+
         if (end > 0.0f && start < viewport)
             pdui_paint(child, pd, x + child->rel_x, y + child->rel_y);
     }
@@ -110,6 +118,7 @@ void pdui_paint_scrollable(const PduiWidget* w, PlaydateAPI* pd, float x, float 
 PduiWidget* pdui_list_view(PduiArena* arena, PduiListViewStyle style, float offset,
     PduiWidget* const* children, int count) {
     PduiWidget* w = pdui_widget_alloc_multi(arena, PDUI_WIDGET_LIST_VIEW, children, count);
+
     if (w == NULL)
         return NULL;
     w->as.scroll = (PduiScroll){
@@ -121,6 +130,7 @@ PduiWidget* pdui_list_view(PduiArena* arena, PduiListViewStyle style, float offs
         .main_spacing = style.spacing,
         .item_count = w->count,
     };
+
     return w;
 }
 
@@ -165,12 +175,14 @@ static PduiCells pdui_cells(const PduiScroll* s, float viewport_cross) {
     float ratio = (s->aspect_ratio > 0.0f) ? s->aspect_ratio : 1.0f;
     g.cross
         = fmaxf((viewport_cross - s->cross_spacing * (float)(g.lanes - 1)) / (float)g.lanes, 0.0f);
+
     if (s->item_extent > 0.0f)
         g.main = s->item_extent;
     else
         g.main = (s->axis == PDUI_AXIS_VERTICAL) ? g.cross / ratio : g.cross * ratio;
     g.stride_main = g.main + s->main_spacing;
     g.stride_cross = g.cross + s->cross_spacing;
+
     return g;
 }
 
@@ -190,6 +202,7 @@ static void pdui_place_cell(PduiCells g, PduiWidget* item, int index, float orig
 PduiWidget* pdui_grid_view(PduiArena* arena, PduiGridViewStyle style, float offset,
     PduiWidget* const* children, int count) {
     PduiWidget* w = pdui_widget_alloc_multi(arena, PDUI_WIDGET_GRID_VIEW, children, count);
+
     if (w == NULL)
         return NULL;
     w->as.scroll = (PduiScroll){
@@ -204,18 +217,21 @@ PduiWidget* pdui_grid_view(PduiArena* arena, PduiGridViewStyle style, float offs
         .cross_spacing = style.cross_spacing,
         .item_count = w->count,
     };
+
     return w;
 }
 
 PduiWidget* pdui_grid_view_builder(PduiArena* arena, PduiGridViewStyle style, int item_count,
     float offset, PduiItemBuilder builder, void* userdata) {
     PduiWidget* w = pdui_grid_view(arena, style, offset, NULL, 0);
+
     if (w == NULL)
         return NULL;
     w->as.scroll.item_count = item_count;
     w->as.scroll.arena = arena;
     w->as.scroll.builder = builder;
     w->as.scroll.userdata = userdata;
+
     return w;
 }
 
@@ -230,30 +246,37 @@ PduiWidget* pdui_list_view_builder(PduiArena* arena, PduiListViewStyle style, fl
             .scrollbar_userdata = style.scrollbar_userdata,
         },
         item_count, offset, builder, userdata);
+
     if (w != NULL)
         w->as.scroll.item_extent = (item_extent > 0.0f) ? item_extent : 1.0f;
+
     return w;
 }
 
 static void pdui_build_visible_cells(PduiWidget* w, PduiCells g) {
     const PduiScroll* s = &w->as.scroll;
     w->count = 0;
+
     if (s->builder == NULL || g.stride_main <= 0.0f)
         return;
     int first_line = (s->offset > 0.0f) ? (int)(s->offset / g.stride_main) : 0;
     int last_line = (int)floorf((s->offset + pdui_viewport(w)) / g.stride_main);
     int first = first_line * g.lanes;
     int end = (last_line + 1) * g.lanes;
+
     if (end > s->item_count)
         end = s->item_count;
+
     if (end <= first)
         return;
     w->children
         = (PduiWidget**)pdui_arena_alloc(s->arena, (size_t)(end - first) * sizeof(PduiWidget*));
+
     if (w->children == NULL)
         return;
     for (int i = first; i < end; i++) {
         PduiWidget* item = s->builder(s->arena, i, s->userdata);
+
         if (item == NULL)
             continue;
         pdui_place_cell(g, item, i, -s->offset);
@@ -267,6 +290,7 @@ void pdui_layout_grid_view(PduiWidget* w, PduiConstraints c) {
     int lines = pdui_cell_lines(g, s->item_count);
     s->content = (lines > 0) ? (float)(lines - 1) * g.stride_main + g.main : 0.0f;
     w->size = pdui_scroll_size(s->axis, c, s->content, 0.0f);
+
     if (s->arena != NULL) {
         pdui_build_visible_cells(w, g);
         return;
@@ -284,6 +308,7 @@ PduiWidget* pdui_section_view(PduiArena* arena, PduiSectionViewStyle style, cons
     void* userdata) {
     PduiWidget* w = pdui_widget_alloc(arena, PDUI_WIDGET_SECTION_VIEW, NULL);
     PduiSections* sections = (PduiSections*)pdui_arena_alloc(arena, sizeof(PduiSections));
+
     if (w == NULL || sections == NULL)
         return NULL;
     *sections = (PduiSections){
@@ -308,12 +333,14 @@ PduiWidget* pdui_section_view(PduiArena* arena, PduiSectionViewStyle style, cons
         .userdata = userdata,
         .sections = sections,
     };
+
     return w;
 }
 
 // Both of these include the gap that follows.
 static float pdui_header_stride(const PduiScroll* s) {
     float extent = s->sections->header_extent;
+
     return (extent > 0.0f) ? extent + s->main_spacing : 0.0f;
 }
 static float pdui_section_stride(const PduiScroll* s, PduiCells g, int section) {
@@ -324,10 +351,12 @@ static float pdui_section_stride(const PduiScroll* s, PduiCells g, int section) 
 static PduiWidget* pdui_build_header(const PduiWidget* w, int section, float y) {
     const PduiScroll* s = &w->as.scroll;
     PduiWidget* header = s->builder(s->arena, section, s->userdata);
+
     if (header != NULL) {
         pdui_layout(header, pdui_constraints_tight(w->size.width, s->sections->header_extent));
         pdui_place(header, PDUI_AXIS_VERTICAL, y, 0.0f);
     }
+
     return header;
 }
 
@@ -344,10 +373,12 @@ static int pdui_build_sections(const PduiWidget* w, PduiCells g, PduiWidget** ou
     for (int i = 0; i < sections->count && top < viewport; i++) {
         float bottom = top + pdui_section_stride(s, g, i);
         float items_top = top + pdui_header_stride(s);
+
         if (bottom <= 0.0f) {
             top = bottom;
             continue;
         }
+
         if (sections->header_extent > 0.0f) {
             if (sections->pin_headers && top < 0.0f) {
                 // Stuck to the top until the next section pushes it out.
@@ -355,6 +386,7 @@ static int pdui_build_sections(const PduiWidget* w, PduiCells g, PduiWidget** ou
                 pinned_y = fminf(bottom - s->main_spacing - sections->header_extent, 0.0f);
             } else if (top + sections->header_extent > 0.0f) {
                 PduiWidget* header = (out != NULL) ? pdui_build_header(w, i, top) : NULL;
+
                 if (out == NULL)
                     n++;
                 else if (header != NULL)
@@ -365,9 +397,11 @@ static int pdui_build_sections(const PduiWidget* w, PduiCells g, PduiWidget** ou
         PduiSectionItemBuilder build = sections->item;
         for (int j = first_line * g.lanes; build != NULL && j < sections->counts[i]; j++) {
             int line = j / g.lanes;
+
             if (items_top + (float)line * g.stride_main >= viewport)
                 break;
             PduiWidget* item = (out != NULL) ? build(s->arena, i, j, s->userdata) : NULL;
+
             if (out == NULL) {
                 n++;
             } else if (item != NULL) {
@@ -377,13 +411,16 @@ static int pdui_build_sections(const PduiWidget* w, PduiCells g, PduiWidget** ou
         }
         top = bottom;
     }
+
     if (pinned >= 0) { // last, so it paints over the items
         PduiWidget* header = (out != NULL) ? pdui_build_header(w, pinned, pinned_y) : NULL;
+
         if (out == NULL)
             n++;
         else if (header != NULL)
             out[n++] = header;
     }
+
     return n;
 }
 
@@ -403,8 +440,10 @@ void pdui_layout_section_view(PduiWidget* w, PduiConstraints c) {
 
 float pdui_section_view_reveal_offset(const PduiWidget* section_view, int section, int index) {
     const PduiScroll* s = pdui_scroll_of(section_view);
+
     if (s == NULL || s->sections == NULL)
         return 0.0f;
+
     if (section < 0 || section >= s->sections->count)
         return s->offset;
     PduiCells g = pdui_cells(s, section_view->size.width);
@@ -414,8 +453,10 @@ float pdui_section_view_reveal_offset(const PduiWidget* section_view, int sectio
     int line = (index > 0) ? index / g.lanes : 0;
     start += (float)line * g.stride_main;
     float end = start + g.main;
+
     if (s->sections->pin_headers || line == 0)
         start -= pdui_header_stride(s);
+
     return pdui_reveal(section_view, start, end);
 }
 
@@ -425,12 +466,15 @@ float pdui_section_view_reveal_offset(const PduiWidget* section_view, int sectio
 
 static float pdui_reveal_item(const PduiWidget* w, int index) {
     const PduiScroll* s = pdui_scroll_of(w);
+
     if (s == NULL)
         return 0.0f;
     int count = s->item_count;
+
     if (count <= 0)
         return s->offset;
     index = (index < 0) ? 0 : (index >= count) ? count - 1 : index;
+
     if (w->kind == PDUI_WIDGET_LIST_VIEW) {
         const PduiWidget* child = w->children[index];
         float start = s->offset + ((s->axis == PDUI_AXIS_VERTICAL) ? child->rel_y : child->rel_x);
@@ -439,6 +483,7 @@ static float pdui_reveal_item(const PduiWidget* w, int index) {
     PduiCells g = pdui_cells(s, pdui_swap_size(s->axis, w->size).height);
     int line = index / g.lanes;
     float start = (float)line * g.stride_main;
+
     return pdui_reveal(w, start, start + g.main);
 }
 
@@ -502,6 +547,7 @@ int pdui_scroll_settled(const PduiScrollSim* sim) {
 float pdui_scroll_tick(PduiScrollSim* sim, float dt, float max_scroll) {
     dt = fmaxf(dt, 0.0f);
     max_scroll = fmaxf(max_scroll, 0.0f);
+
     if (sim->has_target) {
         float target = pdui_clampf(sim->target, 0.0f, max_scroll);
         sim->offset = pdui_approach(sim->offset, target, 12.0f, dt);
@@ -509,13 +555,16 @@ float pdui_scroll_tick(PduiScrollSim* sim, float dt, float max_scroll) {
     } else if (sim->velocity != 0.0f) {
         sim->offset += sim->velocity * dt;
         sim->velocity *= expf(-4.0f * dt);
+
         if (fabsf(sim->velocity) < 2.0f)
             sim->velocity = 0.0f;
     }
     float clamped = pdui_clampf(sim->offset, 0.0f, max_scroll);
+
     if (clamped != sim->offset) {
         sim->offset = clamped;
         sim->velocity = 0.0f;
     }
+
     return sim->offset;
 }

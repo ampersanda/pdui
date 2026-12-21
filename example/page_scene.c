@@ -98,8 +98,10 @@ static void init(Demo* d) {
 static void input(Demo* d) {
     yaw += 0.010f + pdui_radians(d->crank);
     pitch += 0.006f;
+
     if (d->pushed & kButtonA)
         model = (model + 1) % MODELS;
+
     if (d->pushed & (kButtonUp | kButtonDown))
         wireframe = !wireframe;
 }
@@ -135,6 +137,7 @@ static void scene_paint(PlaydateAPI* pd, PduiRect b, void* userdata) {
 
 static PduiWidget* build(Demo* d) {
     PduiArena* a = &d->arena;
+
     return pdui_default_text_style(a, d->font,
         pdui_column(a,
             (PduiFlexStyle){

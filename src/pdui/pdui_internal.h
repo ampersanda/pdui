@@ -259,6 +259,7 @@ static inline float pdui_fill(float max, float fallback) {
 // Frame-rate-independent ease that snaps once within half a pixel.
 static inline float pdui_approach(float value, float target, float rate, float dt) {
     value += (target - value) * (1.0f - expf(-rate * ((dt > 0.0f) ? dt : 0.0f)));
+
     return (fabsf(target - value) < 0.5f) ? target : value;
 }
 
@@ -300,6 +301,7 @@ typedef struct {
 
 static inline PduiPixels pdui_pixels(float x, float y, PduiSize size) {
     int l = pdui_px(x), t = pdui_px(y);
+
     return (PduiPixels){ l, t, pdui_px(x + size.width) - l, pdui_px(y + size.height) - t };
 }
 

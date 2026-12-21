@@ -28,6 +28,7 @@ void pdui_snapshot_fail(PduiSnapshot* snapshot, const char* error) {
 PduiWidget* pdui_async_builder(
     PduiArena* arena, const PduiSnapshot* snapshot, PduiAsyncBuilderFn fn, void* userdata) {
     static const PduiSnapshot waiting; // zeroed
+
     return (fn != NULL) ? fn(arena, (snapshot != NULL) ? snapshot : &waiting, userdata) : NULL;
 }
 
@@ -80,8 +81,10 @@ static void pdui_fetch_finish(PduiFetch* f, const char* error) {
     if (!f->loading)
         return; // closing calls back once more
     f->loading = 0;
+
     if (f->connection != NULL)
         pdui_pd->network->http->close(f->connection);
+
     if (error != NULL) {
         pdui_release(f->body);
         pdui_snapshot_fail(&f->snapshot, error);
@@ -117,14 +120,17 @@ static void pdui_fetch_read(HTTPConnection* connection) {
             return;
         }
         char* body = pdui_resize(f->body, (size_t)f->received + available + 1);
+
         if (body == NULL) {
             pdui_fetch_finish(f, "Out of memory");
             return;
         }
         f->body = body;
         int n = http->read(connection, body + f->received, (unsigned int)available);
+
         if (n < 0)
             pdui_fetch_net_error(f, (PDNetErr)n);
+
         if (n <= 0)
             return; // 0 = nothing yet, or only the end of a chunked response
         f->received += n;
@@ -137,6 +143,7 @@ static void pdui_fetch_end(HTTPConnection* connection) {
     const struct playdate_http* http = pdui_pd->network->http;
     PduiFetch* f = http->getUserdata(connection);
     pdui_fetch_read(connection);
+
     if (!f->loading)
         return;
     int status = http->getResponseStatus(connection);
@@ -145,16 +152,20 @@ static void pdui_fetch_end(HTTPConnection* connection) {
     int total = 0; // stays 0 when the server does not say
     http->getProgress(connection, &read, &total);
     int cut_short = (total > 0) ? f->received < total : error != NET_OK && !PDUI_NET_CLOSED(error);
+
     if (status == 0 || (status >= 200 && status <= 299 && cut_short)) {
         pdui_fetch_net_error(f, error);
         return;
     }
+
     if (status < 200 || status > 299) {
         pdui_fetch_fail_with(f, "HTTP", status);
         return;
     }
+
     if (f->body == NULL)
         f->body = pdui_resize(NULL, 1);
+
     if (f->body != NULL)
         f->body[f->received] = '\0';
     pdui_fetch_finish(f, (f->body != NULL) ? NULL : "Out of memory");
@@ -162,14 +173,17 @@ static void pdui_fetch_end(HTTPConnection* connection) {
 
 static void pdui_fetch_start(bool allowed, void* userdata) {
     PduiFetch* f = userdata;
+
     if (!f->loading || f->connection != NULL)
         return; // canceled, or started by an earlier answer
+
     if (!allowed) {
         pdui_fetch_finish(f, "Permission denied");
         return;
     }
     const struct playdate_http* http = pdui_pd->network->http;
     f->connection = http->newConnection(f->server, 443, true);
+
     if (f->connection == NULL) {
         pdui_fetch_finish(f, "Could not connect");
         return;
@@ -180,6 +194,7 @@ static void pdui_fetch_start(bool allowed, void* userdata) {
     http->setRequestCompleteCallback(f->connection, pdui_fetch_end);
     http->setConnectionClosedCallback(f->connection, pdui_fetch_end);
     PDNetErr error = http->get(f->connection, f->path, NULL, 0);
+
     if (error != NET_OK)
         pdui_fetch_net_error(f, error);
 }
@@ -188,6 +203,7 @@ static void pdui_fetch_start(bool allowed, void* userdata) {
 static void pdui_fetch_stop(PduiFetch* f) {
     int open = f->loading;
     f->loading = 0;
+
     if (f->connection != NULL) {
         if (open)
             pdui_pd->network->http->close(f->connection);
@@ -210,6 +226,7 @@ void pdui_fetch(PduiFetch* fetch, const char* server, const char* path) {
     fetch->snapshot.error = NULL;
     enum accessReply reply = pdui_pd->network->http->requestAccess(
         server, 443, true, fetch->purpose, pdui_fetch_start, fetch);
+
     if (reply != kAccessAsk)
         pdui_fetch_start(reply == kAccessAllow, fetch);
 }

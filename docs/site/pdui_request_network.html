@@ -171,9 +171,11 @@ function filterNav(q) {
 
 static PduiWidget* s_request_network(PduiArena* a) {
     static PduiPermission network;
+
     if (network == PDUI_PERMISSION_UNKNOWN)
         pdui_request_network(
             &amp;network, &quot;pdui.ampersanda.dev&quot;, &quot;to show a message from the pdui site&quot;);
+
     return label(a, pdui_arena_printf(a, &quot;Network: %s&quot;, answers[network]));
 }</pre><details class="helpers"><summary class="helpers__toggle">Shared helpers</summary><pre class="code listing">static PduiWidget* label(PduiArena* a, const char* text) {
     return pdui_center(a, pdui_text(a, text, NULL));
