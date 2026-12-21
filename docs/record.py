@@ -56,7 +56,8 @@ def main():
     OUT.mkdir(parents=True, exist_ok=True)
     for name in wanted:
         # The Playdate needs a few seconds after the sound to send the recording.
-        said = playdate.call("send_message", message=name, listen_seconds=entries[name] + 7)
+        said = playdate.call("send_message", message=name, listen_seconds=entries[name] + 15,
+                             until="tape end")
         subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "s16be", "-ar", "44100", "-ac", "1",
                         "-i", "-", "-b:a", "96k", str(OUT / f"{name}.mp3")],
                        input=parse_tape(name, said), check=True)

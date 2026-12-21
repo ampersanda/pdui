@@ -11,6 +11,8 @@
 
 static PlaydateAPI* pd; // from eventHandler
 static LCDFont* font;
+static LCDFont* big;
+static LCDFont* small;
 static LCDBitmap* icon; // 16 x 16
 static LCDBitmap* arrow; // 16 x 16
 static LCDBitmap* brick; // 16 x 16
@@ -411,6 +413,57 @@ static PduiWidget* s_text_ellipsis(PduiArena* a) {
 static const char* const lorem
     = "pdui lays out widgets the way Flutter does: constraints go down, sizes go up, and the "
       "parent places each child. Text wraps at word boundaries.";
+
+static PduiWidget* s_math(PduiArena* a) {
+    float written = pdui_progress(t, 0.3f, 2.0f);
+
+    return pdui_center(
+        a, pdui_math(a, "x = \\frac{-b + \\sqrt{b^2 - 4ac}}{2a}", big, small, written));
+}
+
+static PduiWidget* s_math_symbols(PduiArena* a) { // for docs/latex.md
+    static const char* const rows[] = {
+        ("\\alpha  \\beta  \\gamma  \\delta  \\epsilon  \\theta  \\lambda  \\mu  \\pi  "
+            "\\rho  \\sigma"),
+        ("\\tau  \\phi  \\omega  \\Gamma  \\Delta  \\Sigma  \\Omega  \\partial  \\nabla  "
+            "\\infty  90^\\circ"),
+        "\\times \\div \\cdot \\pm \\le \\ge \\ne \\approx \\in \\to \\Rightarrow",
+        "\\sum_{i=1}^n i = \\frac{n(n+1)}{2}   \\int_0^1 x^2 dx   \\left(\\frac{a}{b}\\right)^2",
+        "\\lim_{x \\to 0} \\sqrt{x}   \\vec{v}  \\hat{x}  \\bar{y}",
+    };
+    PduiWidget* children[5];
+    for (int i = 0; i < 5; i++)
+        children[i] = pdui_math(a, rows[i], big, small, 1.0f);
+
+    return pdui_center(a,
+        pdui_column(a,
+            (PduiFlexStyle){ .main_axis_size = PDUI_MAIN_AXIS_SIZE_MIN, .spacing = 2.0f }, children,
+            5));
+}
+
+static void paint_graph(PduiCanvas* c, void* userdata) {
+    (void)userdata;
+    enum { POINTS = 61 };
+    float wave[2 * POINTS];
+    for (int i = 0; i < POINTS; i++) {
+        wave[2 * i] = 5.0f * (float)i;
+        wave[2 * i + 1] = -60.0f * sinf(pdui_radians(6.0f * (float)i));
+    }
+    pdui_canvas_translate(c, 50.0f, 120.0f);
+    pdui_canvas_line(c, 0.0f, -90.0f, 0.0f, 90.0f);
+    pdui_canvas_line(c, 0.0f, 0.0f, 320.0f, 0.0f);
+    pdui_canvas_math(c, "\\frac{\\pi}{2}", 75.0f, 28.0f, small, small, 1.0f);
+    pdui_canvas_math(c, "\\pi", 136.0f, 14.0f, small, small, 1.0f);
+    pdui_canvas_math(c, "2\\pi", 318.0f, 14.0f, small, small, 1.0f);
+    pdui_canvas_stroke(c, kColorBlack, 3.0f);
+    pdui_canvas_path(c, wave, POINTS, pdui_progress(t, 0.3f, 2.0f));
+    pdui_canvas_math(
+        c, "y = \\sin \\theta", 210.0f, -60.0f, big, small, pdui_progress(t, 2.3f, 0.8f));
+}
+
+static PduiWidget* s_canvas_math(PduiArena* a) {
+    return pdui_canvas(a, paint_graph, NULL);
+}
 
 static PduiWidget* s_paragraph(PduiArena* a) {
     return pdui_padding_all(a, 20.0f,
@@ -1064,6 +1117,9 @@ static const struct {
     { "pdui_text", s_text, 0 },
     { "pdui_text_styled", s_text_styled, 0 },
     { "pdui_text_ellipsis", s_text_ellipsis, 0 },
+    { "pdui_math", s_math, 4 },
+    { "pdui_math_symbols", s_math_symbols, 0 },
+    { "pdui_canvas_math", s_canvas_math, 4 },
     { "pdui_paragraph", s_paragraph, 5 },
     { "pdui_paragraph_styled", s_paragraph_styled, 0 },
     { "pdui_marquee", s_marquee, 6 },
@@ -1155,9 +1211,12 @@ static LCDBitmap* begin_bitmap(int width, int height, LCDColor background) {
 
 static void init(void) {
     pdui_init(pd);
+    pd->system->setAutoLockDisabled(1); // a locked Playdate cannot be captured
     sounds_init(pd);
     const char* err = NULL;
     font = pd->graphics->loadFont("/System/Fonts/Asheville-Sans-14-Bold.pft", &err);
+    big = pd->graphics->loadFont("/System/Fonts/Roobert-20-Medium.pft", &err);
+    small = pd->graphics->loadFont("/System/Fonts/Roobert-11-Medium.pft", &err);
     pulse = pd->graphics->loadBitmapTable("pulse", &err);
     movie = pd->graphics->video->loadVideo("clip");
     stream = pd->graphics->videostream->newPlayer();

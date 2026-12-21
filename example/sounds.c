@@ -5,6 +5,7 @@
 #include "sounds.h"
 
 #include "pdui.h"
+#include "tape.h"
 
 #include <string.h>
 
@@ -110,88 +111,46 @@ static const struct {
 #define ENTRIES ((int)(sizeof(entries) / sizeof(entries[0])))
 
 // ---------------------------------------------------------------------------
-// Recorder
+// Playing on request
 // ---------------------------------------------------------------------------
 
-#define RATE 44100
-#define TAIL (RATE * 7 / 10) // for the last note to fade
-#define TAPE (RATE * 6) // longer than any sample
-#define LINE 128 // audio samples in a printed line
-#define LINES_PER_FRAME 8
+#define TAIL 0.7f // seconds for the last note to fade
+#define LONGEST 6.0f // seconds, more than any sample
 
-static int16_t* tape;
-static volatile int recorded; // audio samples so far
-static volatile int length; // audio samples to record; 0 = not recording
-static int printed;
 static int playing = -1;
-
-// Runs in the audio interrupt.
-// NOLINTNEXTLINE(readability-non-const-parameter): the SDK sets the signature
-static int record(SoundEffect* e, int32_t* left, int32_t* right, int count, int active) {
-    (void)e, (void)right;
-    for (int i = 0; i < count && recorded < length; i++) {
-        int32_t level = active ? left[i] / 512 : 0; // Q8.24 to 16 bits
-        tape[recorded++] = (int16_t)pdui_clampi(level, INT16_MIN, INT16_MAX);
-    }
-
-    return active;
-}
+static float left; // seconds of the sample
 
 static void on_message(const char* name) {
     for (int i = 0; i < ENTRIES; i++) {
         if (strcmp(name, entries[i].name) == 0 && playing < 0) {
             playing = i;
-            printed = 0;
-            recorded = 0;
-            length = (int)(entries[i].seconds * RATE) + TAIL;
+            left = entries[i].seconds;
+            pd->system->resetElapsedTime();
+            tape_start(entries[i].seconds + TAIL);
         }
     }
-}
-
-static void print_line(void) {
-    static const char digits[] = "0123456789abcdef";
-    char line[LINE * 4 + 1];
-    int used = 0;
-    for (int i = 0; i < LINE && printed < length; i++, printed++) {
-        uint16_t bits = (uint16_t)tape[printed];
-        for (int shift = 12; shift >= 0; shift -= 4)
-            line[used++] = digits[(bits >> shift) & 15];
-    }
-    line[used] = '\0';
-    pd->system->logToConsole("tape %d %s", printed, line);
 }
 
 void sounds_update(void) {
     if (playing < 0)
         return;
+    left -= pd->system->getElapsedTime();
+    pd->system->resetElapsedTime();
 
-    if (recorded < length - TAIL)
+    if (left > 0.0f)
         entries[playing].play();
 
-    if (recorded < length)
-        return;
-    for (int i = 0; i < LINES_PER_FRAME && printed < length; i++)
-        print_line();
-
-    if (printed == length) {
-        pd->system->logToConsole("tape end %d", length);
-        length = 0;
+    if (tape_is_full() && tape_send())
         playing = -1;
-    }
 }
 
 void sounds_init(PlaydateAPI* api) {
     pd = api;
-    tape = pd->system->realloc(NULL, TAPE * sizeof(*tape));
-
-    if (tape == NULL)
-        return;
+    tape_init(pd, LONGEST);
     piano = pdui_instrument((PduiInstrumentStyle){ .waveform = kWaveformTriangle,
         .attack = 0.01f,
         .decay = 0.3f,
         .sustain = 0.3f,
         .release = 0.4f });
-    pd->sound->channel->addEffect(
-        pd->sound->getDefaultChannel(), pd->sound->effect->newEffect(record, NULL));
     pd->system->setSerialMessageCallback(on_message);
 }

@@ -133,6 +133,7 @@ function saveNav(heading) {
 <a class="nav__link" href="pdui_list_view.html" data-name="pdui_list_view">pdui_list_view</a>
 <a class="nav__link" href="pdui_list_view_builder.html" data-name="pdui_list_view_builder">pdui_list_view_builder</a>
 <a class="nav__link" href="pdui_marquee.html" data-name="pdui_marquee">pdui_marquee</a>
+<a class="nav__link" href="pdui_math.html" data-name="pdui_math">pdui_math</a>
 <a class="nav__link" href="pdui_nine_patch.html" data-name="pdui_nine_patch">pdui_nine_patch</a>
 <a class="nav__link" href="pdui_offset_box.html" data-name="pdui_offset_box">pdui_offset_box</a>
 <a class="nav__link" href="pdui_option_selector.html" data-name="pdui_option_selector">pdui_option_selector</a>
@@ -190,7 +191,9 @@ function saveNav(heading) {
     return pdui_center(a,
         pdui_animated_box(a, &amp;grow, big ? 300.0f : 100.0f, big ? 160.0f : 60.0f, 0.02f,
             filled(a, label(a, &quot;eases&quot;))));
-}</pre><details class="helpers"><summary class="helpers__toggle">Shared helpers</summary><pre class="code listing">static PduiAnimatedBoxState grow;
+}</pre><details class="helpers"><summary class="helpers__toggle">Shared helpers</summary><pre class="code listing">static LCDFont* big;
+
+static PduiAnimatedBoxState grow;
 
 static float t; // seconds since this entry was shown
 

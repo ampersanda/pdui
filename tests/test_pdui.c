@@ -719,7 +719,93 @@ PDUI_TEST(canvas_survives_unbalanced_pushes_and_long_polygons) {
     pdui_pump_widget(pdui_canvas(&arena, sketch_nests_too_deep, NULL), 200.0f, 200.0f);
 }
 
+static float line_length; // of all lines
+static void record_line(int x1, int y1, int x2, int y2, int width, LCDColor c) {
+    (void)width, (void)c;
+    line_length += pdui_distf((float)x1, (float)y1, (float)x2, (float)y2);
+}
+
+static void sketch_path(PduiCanvas* c, void* userdata) {
+    static const float corner[] = { 0, 0, 30, 0, 30, 10 };
+    pdui_canvas_path(c, corner, 3, *(const float*)userdata);
+}
+PDUI_TEST(a_path_is_drawn_bit_by_bit) {
+    static const float parts[] = { -1.0f, 0.0f, 0.5f, 1.0f, 2.0f };
+    static const float expected[] = { 0.0f, 0.0f, 20.0f, 40.0f, 40.0f };
+    pdui_fake.graphics.drawLine = record_line;
+    for (int i = 0; i < 5; i++) {
+        float now = parts[i];
+        line_length = 0.0f;
+        pdui_test_clear();
+        pdui_pump_widget(pdui_canvas(&arena, sketch_path, &now), 100.0f, 100.0f);
+        PDUI_CHECK(NEAR(line_length, expected[i]));
+    }
+}
+
+static PduiSize formula_size(const char* tex) {
+    static int a_font;
+    pdui_test_clear();
+    PduiWidget* w = pdui_math(&arena, tex, (LCDFont*)&a_font, (LCDFont*)&a_font, 1.0f);
+    pdui_pump_widget(w, 400.0f, 240.0f);
+
+    return pdui_layout(w, pdui_constraints_loose(400.0f, 240.0f));
+}
+PDUI_TEST(formulas_measure_their_parts) { // letters are 8 x 10 px
+    PDUI_CHECK(formula_size("ab").width == 16.0f && formula_size("ab").height == 10.0f);
+    PDUI_CHECK(formula_size("\xC2\xB1").width == 8.0f); // one letter of two bytes
+    PDUI_CHECK(formula_size("r^2").width == 17.0f && formula_size("r^2").height > 10.0f);
+    PDUI_CHECK(formula_size("r^2_1").width == formula_size("r^2").width); // one above the other
+    PDUI_CHECK(formula_size("\\frac{ab}{c}").width == 20.0f);
+    PDUI_CHECK(formula_size("\\frac{ab}{c}").height == 22.0f);
+    PDUI_CHECK(formula_size("\\pi r").width == formula_size("\\pi{r}").width);
+    PDUI_CHECK(formula_size("\\sqrt{a}").width > 8.0f);
+}
+PDUI_TEST(formulas_know_commands_by_their_whole_name) {
+    PDUI_CHECK(formula_size("\\sin").width == 24.0f); // unknown names are written out
+    PDUI_CHECK(formula_size("\\infty").width > formula_size("\\in").width);
+    PDUI_CHECK(formula_size("\\{").width == 8.0f);
+    PDUI_CHECK(formula_size("\\left(a\\right)").width == 24.0f);
+    PDUI_CHECK(formula_size("\\left(a\\Rightarrow b\\right)").width > 32.0f);
+    PDUI_CHECK(formula_size("\\bar{ab}").width == 16.0f);
+    PDUI_CHECK(formula_size("\\bar{ab}").height == 11.0f);
+}
+PDUI_TEST(limits_go_above_and_below_a_sum) {
+    float alone = formula_size("\\sum").width;
+    PDUI_CHECK(formula_size("\\sum^n_1").width == alone); // 8 px fit over the sign
+    PDUI_CHECK(formula_size("\\sum_{abc}").width == 24.0f);
+    PDUI_CHECK(formula_size("\\sum^n_1").height > formula_size("\\int^n_1").height);
+    PDUI_CHECK(formula_size("\\lim_{ab}").width == 24.0f);
+}
+static void sketch_label(PduiCanvas* c, void* userdata) {
+    LCDFont* a_font = userdata;
+    pdui_canvas_translate(c, 50.0f, 40.0f);
+    pdui_canvas_math(c, "\\frac{a}{b}", 0.0f, 0.0f, a_font, a_font, 1.0f);
+    pdui_canvas_math(c, NULL, 0.0f, 0.0f, NULL, NULL, 1.0f);
+}
+PDUI_TEST(a_canvas_takes_a_formula) {
+    static int a_font;
+    pdui_fake.graphics.drawLine = record_line;
+    line_length = 0.0f;
+    pdui_test_clear();
+    pdui_pump_widget(pdui_canvas(&arena, sketch_label, &a_font), 100.0f, 100.0f);
+    PDUI_CHECK(NEAR(line_length, 10.0f)); // the bar of the fraction
+}
+PDUI_TEST(broken_formulas_do_no_harm) {
+    static const char* const broken[] = { "", "}", "{", "^", "a^", "_^_", "\\", "\\frac",
+        "\\frac{", "\\frac{a}", "\\sqrt", "{{{{{{{{{{a}}}}}}}}}}",
+        "\\frac\\frac\\frac\\frac\\frac\\frac\\frac\\frac\\frac\\frac\\frac\\frac", "a}b",
+        "\\left", "\\left(",
+        "\\left(a", "\\right)", "a\\right)b", "\\left(\\frac{\\right)}", "\\bar", "\\sum^",
+        "\\notacommand" };
+    for (size_t i = 0; i < sizeof(broken) / sizeof(broken[0]); i++)
+        PDUI_CHECK(formula_size(broken[i]).height >= 0.0f);
+    PDUI_CHECK(pdui_math(&arena, NULL, NULL, NULL, 1.0f) == NULL);
+}
+
 PDUI_TEST(numbers_stay_in_their_ranges) {
+    PDUI_CHECK(pdui_progress(1.0f, 2.0f, 4.0f) == 0.0f && pdui_progress(9.0f, 2.0f, 4.0f) == 1.0f);
+    PDUI_CHECK(NEAR(pdui_progress(3.0f, 2.0f, 4.0f), 0.25f));
+    PDUI_CHECK(pdui_progress(2.0f, 2.0f, 0.0f) == 0.0f && pdui_progress(2.1f, 2.0f, 0.0f) == 1.0f);
     PDUI_CHECK(NEAR(pdui_mapf(2.0f, 0.0f, 10.0f, 0.0f, 100.0f), 20.0f));
     PDUI_CHECK(NEAR(pdui_mapf(11.0f, 0.0f, 10.0f, 100.0f, 0.0f), -10.0f));
     PDUI_CHECK(pdui_mapf(5.0f, 3.0f, 3.0f, 7.0f, 9.0f) == 7.0f);

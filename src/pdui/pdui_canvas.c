@@ -198,6 +198,21 @@ void pdui_canvas_polygon(PduiCanvas* c, const float* xy, int count) {
             points[2 * i + 1], line, c->state.stroke);
 }
 
+void pdui_canvas_path(PduiCanvas* c, const float* xy, int count, float drawn) {
+    float left = 0.0f; // px still to draw
+    for (int i = 1; i < count; i++)
+        left += pdui_distf(xy[2 * i - 2], xy[2 * i - 1], xy[2 * i], xy[2 * i + 1]);
+    left *= pdui_clampf(drawn, 0.0f, 1.0f);
+    for (int i = 1; i < count && left > 0.0f; i++) {
+        const float* a = xy + 2 * (size_t)i - 2;
+        float length = pdui_distf(a[0], a[1], a[2], a[3]);
+        float part = (length > left) ? left / length : 1.0f;
+        pdui_canvas_line(
+            c, a[0], a[1], pdui_lerpf(a[0], a[2], part), pdui_lerpf(a[1], a[3], part));
+        left -= length;
+    }
+}
+
 void pdui_canvas_triangle(
     PduiCanvas* c, float x1, float y1, float x2, float y2, float x3, float y3) {
     pdui_canvas_polygon(c, (float[]){ x1, y1, x2, y2, x3, y3 }, 3);

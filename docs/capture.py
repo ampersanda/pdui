@@ -35,6 +35,8 @@ class Playdate:
     """A minimal MCP client over stdio."""
 
     def __init__(self, command):
+        # Keeps the Mac awake while this script runs. The games keep the Playdate awake.
+        subprocess.Popen(["caffeinate", "-i", "-w", str(os.getpid())])
         self.server = subprocess.Popen(
             shlex.split(command), stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
         self.id = 0

@@ -362,6 +362,14 @@ PduiWidget* pdui_text_styled(
 // [Text(overflow: ellipsis)] One line of text, cut with "..." when too long.
 PduiWidget* pdui_text_ellipsis(PduiArena* arena, const char* text, LCDFont* font);
 
+// [Math.tex from flutter_math_fork] A formula in black, from a part of LaTeX.
+// docs/latex.md lists the commands. Spaces stay as typed, except one after a
+// letter such as \pi. `small` is the font of the raised and lowered parts. Both
+// fonts are required. `written` goes from 0 to 1 to write the formula from left
+// to right.
+PduiWidget* pdui_math(
+    PduiArena* arena, const char* tex, LCDFont* font, LCDFont* small, float written);
+
 // [Text(softWrap: true)] Text wrapped to the available width. Keeps '\n', and
 // breaks words wider than a line.
 PduiWidget* pdui_paragraph(PduiArena* arena, const char* text, LCDFont* font);
@@ -932,6 +940,14 @@ void pdui_canvas_arc(
 // are left out:
 //   pdui_canvas_polygon(c, (float[]){ 0, 0, 20, 0, 10, 15 }, 3);
 void pdui_canvas_polygon(PduiCanvas* c, const float* xy, int count);
+// An open line through `count` x, y pairs, without a limit on the points.
+// `drawn` goes from 0 to 1 to draw the line bit by bit.
+void pdui_canvas_path(PduiCanvas* c, const float* xy, int count, float drawn);
+
+// Draws a formula with its middle at x, y, to label a drawing. See pdui_math.
+// The transform moves the formula, but does not turn or scale it.
+void pdui_canvas_math(PduiCanvas* c, const char* tex, float x, float y, LCDFont* font,
+    LCDFont* small, float written);
 
 // ---------------------------------------------------------------------------
 // Numbers
@@ -1091,6 +1107,16 @@ static inline float pdui_anim_tick(PduiAnim* a, float dt) {
     }
 
     return a->elapsed / a->duration;
+}
+
+// The progress, from 0 to 1, of a step that begins at `start` and takes `seconds`.
+// Makes a scene that depends only on `time`, so it can pause and run backwards:
+//   radius = pdui_lerpf(0, 60, pdui_ease_in_out_quad(pdui_progress(time, 2, 1)));
+static inline float pdui_progress(float time, float start, float seconds) {
+    if (time <= start)
+        return 0.0f;
+
+    return (time - start >= seconds) ? 1.0f : (time - start) / seconds;
 }
 
 static inline float pdui_lerpf(float from, float to, float t) {

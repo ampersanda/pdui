@@ -27,6 +27,7 @@ pdui_canvas(arena, face, &angle); // a widget, for anywhere in the tree
 | `point`, `line`, `rect`, `triangle` | `pdui_canvas_point`, `_line`, `_rect`, `_triangle` | |
 | `circle`, `ellipse`, `arc` | `pdui_canvas_circle`, `_ellipse`, `_arc` | Degrees, not radians |
 | `beginShape`, `vertex`, `endShape` | `pdui_canvas_polygon` | One call with all the points, up to 64 |
+| `beginShape`, `endShape` for an open line | `pdui_canvas_path` | Any number of points, and can be drawn bit by bit |
 | `text`, `image` | the `pdui_text` and `pdui_image` widgets | Put them over the canvas with `pdui_stack` |
 
 Upright shapes are fastest. Rotated rectangles and ellipses are drawn as polygons.
