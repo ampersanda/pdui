@@ -77,3 +77,11 @@ int tape_send(void) {
 
     return 1;
 }
+
+#ifdef PDUI_DUMP
+const int16_t* tape_samples(int* count) {
+    *count = length;
+
+    return tape;
+}
+#endif

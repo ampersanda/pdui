@@ -5,6 +5,10 @@
 #include "pd_api.h"
 #include "pdui.h"
 #include "sounds.h"
+#ifdef PDUI_DUMP
+#include "dump.h"
+#include <stdio.h>
+#endif
 
 #include <math.h>
 #include <string.h>
@@ -1194,10 +1198,46 @@ static int update(void* userdata) {
 
     if (arena.base == NULL)
         pdui_arena_init(&arena, buffer, sizeof(buffer));
+#ifdef PDUI_DUMP
+    // Shows only the wanted entries, in order, each for a second plus its length,
+    // as docs/capture.py does, without waiting for the clock.
+    static char wanted[2048];
+    static int finished;
+    int dumping = 0;
+
+    if (wanted[0] == '\0') {
+        dump_read(pd, "wanted", wanted + 1, sizeof(wanted) - 2);
+        wanted[0] = ' ';
+        strcat(wanted, " ");
+        pd->display->setRefreshRate(0.0f);
+    }
+    while (!finished) {
+        char key[64];
+        snprintf(key, sizeof(key), " %s ", entries[current].name);
+        float seconds = entries[current].seconds;
+        dumping = seconds >= 0.0f && strstr(wanted, key) != NULL && t < 1.0f + seconds + 0.001f;
+
+        if (dumping)
+            break;
+
+        if (current == ENTRIES - 1) {
+            finished = 1;
+            dump_done(pd);
+            break;
+        }
+        current++;
+        t = 0.0f;
+        grow.init = 0;
+    }
+#endif
     pdui_arena_reset(&arena);
     pd->graphics->clear(kColorWhite);
     pdui_render_frame(entries[current].build(&arena), pd);
     sounds_update();
+#ifdef PDUI_DUMP
+    if (dumping)
+        dump_frame(pd, entries[current].name, t);
+#endif
     t += 0.02f;
 
     return 1;

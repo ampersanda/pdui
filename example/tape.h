@@ -12,4 +12,8 @@ void tape_start(float seconds);
 int tape_is_full(void); // recorded all of it
 int tape_send(void); // call each frame once full; returns 1 when all is sent
 
+#ifdef PDUI_DUMP
+const int16_t* tape_samples(int* count); // the recording, in the Simulator
+#endif
+
 #endif

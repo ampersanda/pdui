@@ -7,6 +7,9 @@
 #include "pd_api.h"
 #include "pdui.h"
 #include "tape.h"
+#ifdef PDUI_DUMP
+#include "dump.h"
+#endif
 
 #include <string.h>
 
@@ -285,6 +288,14 @@ static int update(void* userdata) {
     if ((pushed & kButtonA) != 0)
         paused = !paused;
 
+#ifdef PDUI_DUMP
+    static int started; // presses B once, as docs/film.py does
+
+    if (!started)
+        pushed |= kButtonB;
+    started = 1;
+#endif
+
     if ((pushed & kButtonB) != 0) {
         t = -LEAD;
         paused = 0;
@@ -302,6 +313,20 @@ static int update(void* userdata) {
     pdui_arena_init(&arena, buffer, sizeof(buffer));
     pd->graphics->clear(kColorWhite);
     pdui_render_frame(film(&arena), pd);
+#ifdef PDUI_DUMP
+    static int finished;
+
+    if (!finished && before < t && t >= 0.0f)
+        dump_frame(pd, "film", t);
+
+    if (!finished && tape_is_full()) {
+        int count;
+        const int16_t* samples = tape_samples(&count);
+        dump_bytes(pd, "tape", samples, count * (int)sizeof(*samples));
+        dump_done(pd);
+        finished = 1;
+    }
+#endif
 
     return 1;
 }
