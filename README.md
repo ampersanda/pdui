@@ -108,9 +108,9 @@ same reference is at [pdui.ampersanda.dev](https://pdui.ampersanda.dev).
 [`docs/sdk-gaps.md`](docs/sdk-gaps.md) maps Playdate SDK features to Flutter
 and pdui names.
 
-`pdui.h` also has [HTTP requests and builders for data that arrives
-later](docs/async.md), [LaTeX formulas](docs/latex.md), [p5.js-style drawing and number helpers](docs/p5-utils.md) and
-[notes, chords and a metronome](docs/sound.md) in the style of Overtone.
+`pdui.h` also has [notes, chords and a metronome](docs/sound.md) in the style of
+Overtone, [HTTP requests and builders for data that arrives later](docs/async.md),
+[LaTeX formulas](docs/latex.md) and [p5.js-style drawing and number helpers](docs/p5-utils.md).
 
 pdui can also make [films that explain an idea](docs/films.md), like Manim. This
 one shows why the volume of a sphere is 4/3 π r³:
@@ -192,12 +192,12 @@ one shows why the volume of a sphere is 4/3 π r³:
 | `pdui_custom_paint` | CustomPaint | Calls your function to draw anything. |
 | `pdui_canvas` | CustomPaint + Canvas | Draws like a p5.js sketch, from (0, 0) at the top left. |
 | `pdui_clip_rect` | ClipRect | Clips the child to the widget bounds. |
-| `pdui_invert_box` | – | Inverts the child's pixels, to highlight a selection. |
+| `pdui_invert_box` | – | Inverts the child's pixels to highlight a selection. |
 | `pdui_draw_mode` | ColorFiltered | Paints text and bitmaps with a draw mode, such as kDrawModeFillWhite for white text. |
 | `pdui_stencil` | ShaderMask | Shows the child only where `stencil` is white. |
 | `pdui_visibility` | Visibility | Hides the child. |
 | `pdui_offset_box` | Transform.translate | Draws the child `dx`, `dy` px away. |
-| `pdui_transform` | Transform.rotate / .scale | Rotates the child clockwise in degrees and scales the child, around the center. |
+| `pdui_transform` | Transform.rotate / .scale | Rotates the child clockwise in degrees and scales the child around the center. |
 | `pdui_repaint_boundary` | RepaintBoundary | Paints the child once into `cache`, then reuses the bitmap. |
 
 ### Scrolling

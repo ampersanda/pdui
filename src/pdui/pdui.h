@@ -302,7 +302,7 @@ PduiWidget* pdui_flexible(PduiArena* arena, int flex, PduiWidget* child);
 PduiWidget* pdui_spacer(PduiArena* arena, int flex);
 
 // [Wrap] Lays children out left to right, starting a new line when one does
-// not fit. `spacing` is the gap within a line, `run_spacing` between lines.
+// not fit. `spacing` is the gap within a line; `run_spacing` is the gap between lines.
 PduiWidget* pdui_wrap(
     PduiArena* arena, float spacing, float run_spacing, PduiWidget* const* children, int count);
 
@@ -460,14 +460,14 @@ PduiWidget* pdui_canvas(PduiArena* arena, PduiCanvasFn fn, void* userdata);
 // [ClipRect] Clips the child to the widget bounds.
 PduiWidget* pdui_clip_rect(PduiArena* arena, PduiWidget* child);
 
-// [none] Inverts the child's pixels, to highlight a selection.
+// [none] Inverts the child's pixels to highlight a selection.
 PduiWidget* pdui_invert_box(PduiArena* arena, PduiWidget* child);
 
 // [ColorFiltered] Paints text and bitmaps with a draw mode, such as
 // kDrawModeFillWhite for white text. Filled shapes are unaffected.
 PduiWidget* pdui_draw_mode(PduiArena* arena, LCDBitmapDrawMode mode, PduiWidget* child);
 
-// [ShaderMask] Shows the child only where `stencil` is white. With `tile` the
+// [ShaderMask] Shows the child only where `stencil` is white. With `tile`, the
 // stencil repeats. The stencil width must be a multiple of 32. Allocates a bitmap
 // the size of the child each frame.
 PduiWidget* pdui_stencil(PduiArena* arena, LCDBitmap* stencil, int tile, PduiWidget* child);
@@ -480,7 +480,7 @@ PduiWidget* pdui_visibility(PduiArena* arena, int visible, int maintain_size, Pd
 PduiWidget* pdui_offset_box(PduiArena* arena, float dx, float dy, PduiWidget* child);
 
 // [Transform.rotate / .scale] Rotates the child clockwise in degrees and
-// scales the child, around the center. Not clipped. Allocates a bitmap the size of
+// scales the child around the center. Not clipped. Allocates a bitmap the size of
 // the child each frame, except at (0, 1, 1).
 PduiWidget* pdui_transform(
     PduiArena* arena, float angle, float scale_x, float scale_y, PduiWidget* child);

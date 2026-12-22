@@ -1032,7 +1032,7 @@ static const struct {
     { 148.0f, 16.0f, "Layout", "pdui_render_frame", "Limits go down, sizes come up." },
     { 280.0f, 16.0f, "Paint", "pdui_render_frame", "The tree is drawn on the screen." },
     { 280.0f, 100.0f, "Input", "pdui_dispatch_press, pdui_focus_move",
-        "A presses, the d-pad moves the focus." },
+        "A presses. The d-pad moves the focus." },
     { 16.0f, 100.0f, "Your state", "focus, scroll offsets, data",
         "You keep the state from frame to frame." },
 };
