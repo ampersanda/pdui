@@ -1032,7 +1032,7 @@ static const struct {
     const char* text;
 } steps[] = {
     { 16.0f, 16.0f, "Build", "pdui_arena_reset, then your widgets",
-        "A new tree, made from your state." },
+        "Makes a new tree from your state." },
     { 148.0f, 16.0f, "Layout", "pdui_render_frame", "Limits go down, sizes come up." },
     { 280.0f, 16.0f, "Paint", "pdui_render_frame", "The tree is drawn on the screen." },
     { 280.0f, 100.0f, "Input", "pdui_dispatch_press, pdui_focus_move",
