@@ -52,7 +52,7 @@ static PduiWidget* build(Demo* d) {
             PDUI_CHILDREN(
                 pdui_paragraph(a,
                     "SingleChildScrollView: this whole column is one child on an unbounded "
-                    "main axis - crank or up/down scrolls it.",
+                    "main axis. The crank or up/down scrolls the column.",
                     NULL),
                 spin_row, pdui_text(a, "AnimatedBox (A toggles the target):", NULL), anim_panel,
                 pdui_divider(a, 1.0f),

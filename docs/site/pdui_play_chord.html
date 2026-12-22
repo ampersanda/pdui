@@ -197,7 +197,7 @@ typedef enum {
     PDUI_CHORD_MAJOR7,
     PDUI_CHORD_MINOR7,
     PDUI_CHORD_DOMINANT7,
-} PduiChord;</pre><p class="text">Plays a chord. <code class="code">volume</code> is from 0 to 1, and <code class="code">when</code> is in SDK sound time: 0 = now.</p><h2 class="subtitle">Sample</h2><pre class="code listing listing--sample">static void s_play_chord(void) {
+} PduiChord;</pre><p class="text">Plays a chord. <code class="code">volume</code> is from 0 to 1. <code class="code">when</code> is in SDK sound time: 0 = now.</p><h2 class="subtitle">Sample</h2><pre class="code listing listing--sample">static void s_play_chord(void) {
     static const char* const roots[] = { &quot;C4&quot;, &quot;G3&quot;, &quot;A3&quot;, &quot;F3&quot; };
     static const PduiChord chords[]
         = { PDUI_CHORD_MAJOR, PDUI_CHORD_MAJOR, PDUI_CHORD_MINOR, PDUI_CHORD_MAJOR };

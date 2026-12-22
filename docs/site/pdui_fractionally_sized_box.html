@@ -185,7 +185,7 @@ function saveNav(heading) {
 <a class="nav__link" href="pdui_scale_note.html" data-name="pdui_scale_note">pdui_scale_note</a>
 </details><script>restoreNav()</script></nav>
 <main class="layout__main"><h1 class="title code">pdui_fractionally_sized_box</h1><p class="equivalent">Flutter: <b class="equivalent__name">FractionallySizedBox</b></p><img class="shot shot--large" src="img/pdui_fractionally_sized_box.png" alt="pdui_fractionally_sized_box on a Playdate" width="800" height="480" loading="lazy"><pre class="code listing">PduiWidget* pdui_fractionally_sized_box(
-    PduiArena* arena, float width_factor, float height_factor, PduiWidget* child);</pre><p class="text">Sizes its child to a fraction of the available space. The child sits at the top left.</p><h2 class="subtitle">Sample</h2><pre class="code listing listing--sample">static PduiWidget* s_fractionally_sized_box(PduiArena* a) {
+    PduiArena* arena, float width_factor, float height_factor, PduiWidget* child);</pre><p class="text">Sizes the child to a fraction of the available space. The child sits at the top left.</p><h2 class="subtitle">Sample</h2><pre class="code listing listing--sample">static PduiWidget* s_fractionally_sized_box(PduiArena* a) {
     return outline(a,
         pdui_center(
             a, pdui_fractionally_sized_box(a, 0.5f, 0.5f, outline(a, label(a, &quot;50% x 50%&quot;)))));

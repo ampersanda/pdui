@@ -184,7 +184,7 @@ function saveNav(heading) {
 <a class="nav__link" href="pdui_play_chord.html" data-name="pdui_play_chord">pdui_play_chord</a>
 <a class="nav__link" href="pdui_scale_note.html" data-name="pdui_scale_note">pdui_scale_note</a>
 </details><script>restoreNav()</script></nav>
-<main class="layout__main"><h1 class="title code">pdui_invert_box</h1><img class="shot shot--large" src="img/pdui_invert_box.png" alt="pdui_invert_box on a Playdate" width="800" height="480" loading="lazy"><pre class="code listing">PduiWidget* pdui_invert_box(PduiArena* arena, PduiWidget* child);</pre><p class="text">Inverts its child&#x27;s pixels, to highlight a selection.</p><h2 class="subtitle">Sample</h2><pre class="code listing listing--sample">static PduiWidget* s_invert_box(PduiArena* a) {
+<main class="layout__main"><h1 class="title code">pdui_invert_box</h1><img class="shot shot--large" src="img/pdui_invert_box.png" alt="pdui_invert_box on a Playdate" width="800" height="480" loading="lazy"><pre class="code listing">PduiWidget* pdui_invert_box(PduiArena* arena, PduiWidget* child);</pre><p class="text">Inverts the child&#x27;s pixels, to highlight a selection.</p><h2 class="subtitle">Sample</h2><pre class="code listing listing--sample">static PduiWidget* s_invert_box(PduiArena* a) {
     return pdui_center(a,
         row_of(a,
             PDUI_CHILDREN(

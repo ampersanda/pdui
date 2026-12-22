@@ -196,7 +196,7 @@ typedef enum {
     PDUI_CHORD_MAJOR7,
     PDUI_CHORD_MINOR7,
     PDUI_CHORD_DOMINANT7,
-} PduiChord;</pre><p class="text">Fills <code class="code">notes</code> with the MIDI numbers of a chord, and returns how many there are.</p><h2 class="subtitle">Sample</h2><pre class="code listing listing--sample">static void s_chord_notes(void) { // an arpeggio: the notes of a chord, one by one
+} PduiChord;</pre><p class="text">Fills <code class="code">notes</code> with the MIDI numbers of a chord and returns how many there are.</p><h2 class="subtitle">Sample</h2><pre class="code listing listing--sample">static void s_chord_notes(void) { // an arpeggio: the notes of a chord, one by one
     static PduiMetronome metronome = { .bpm = 480.0f };
     static int beat;
     int notes[PDUI_CHORD_MAX];

@@ -193,7 +193,7 @@ typedef struct {
     float sustain; // 0 to 1
     float release; // seconds
     int voices; // notes at once; 0 = 4
-} PduiInstrumentStyle;</pre><p class="text">Makes an instrument with its own synths, on the default channel. Create each one once, at startup. Returns NULL when out of memory.</p><h2 class="subtitle">Sample</h2><pre class="code listing listing--sample">static void s_instrument(void) { // a plucked bass, then a slow pad
+} PduiInstrumentStyle;</pre><p class="text">Makes an instrument with dedicated synths, on the default channel. Create each one once, at startup. Returns NULL when out of memory.</p><h2 class="subtitle">Sample</h2><pre class="code listing listing--sample">static void s_instrument(void) { // a plucked bass, then a slow pad
     static PDSynthInstrument* bass;
     static PDSynthInstrument* pad;
 

@@ -246,7 +246,7 @@ static PduiWidget* s_flexible(PduiArena* a) {
         pdui_row(a,
             (PduiFlexStyle){
                 .cross_axis_alignment = PDUI_CROSS_AXIS_ALIGNMENT_CENTER, .spacing = 6.0f },
-            PDUI_CHILDREN(pdui_flexible(a, 1, chip(a, "fits its text")),
+            PDUI_CHILDREN(pdui_flexible(a, 1, chip(a, "fits the text")),
                 pdui_expanded(a, 1, swatch(a, 0.5f, PDUI_UNSET, 60.0f)))));
 }
 
@@ -355,7 +355,7 @@ static PduiWidget* s_overlay(PduiArena* a) {
     };
     PduiWidget* body = pdui_padding_all(a, 16.0f,
         pdui_paragraph(a,
-            "The page underneath. An overlay puts a dialog on top, with a scrim between, and only "
+            "The page underneath. An overlay puts a dialog on top with a scrim between. Only "
             "the dialog takes focus and presses.",
             NULL));
     PduiWidget* dialog = pdui_decorated_box(a,
@@ -411,7 +411,7 @@ static PduiWidget* s_text_ellipsis(PduiArena* a) {
 }
 
 static const char* const lorem
-    = "pdui lays out widgets the way Flutter does: constraints go down, sizes go up, and the "
+    = "pdui lays out widgets the way Flutter does: constraints go down, sizes go up, then the "
       "parent places each child. Text wraps at word boundaries.";
 
 static PduiWidget* s_math(PduiArena* a) {
@@ -501,7 +501,7 @@ static PduiWidget* s_default_text_style(PduiArena* a) {
                         (PduiFlexStyle){ .cross_axis_alignment = PDUI_CROSS_AXIS_ALIGNMENT_CENTER,
                             .main_axis_size = PDUI_MAIN_AXIS_SIZE_MIN },
                         PDUI_CHILDREN(pdui_text(a, "Asheville Sans 14 Bold", NULL),
-                            pdui_text(a, "for everything inside", NULL)))))));
+                            pdui_text(a, "for all text inside", NULL)))))));
 }
 
 // ---------------------------------------------------------------------------
@@ -662,7 +662,7 @@ static PduiWidget* s_visibility(PduiArena* a) {
                 .cross_axis_alignment = PDUI_CROSS_AXIS_ALIGNMENT_CENTER },
             PDUI_CHILDREN(
                 row_of(a,
-                    PDUI_CHILDREN(chip(a, "a"), pdui_visibility(a, on, 1, chip(a, "keeps its gap")),
+                    PDUI_CHILDREN(chip(a, "a"), pdui_visibility(a, on, 1, chip(a, "keeps the gap")),
                         chip(a, "c"))),
                 row_of(a,
                     PDUI_CHILDREN(chip(a, "a"), pdui_visibility(a, on, 0, chip(a, "collapses")),
@@ -1034,7 +1034,7 @@ static const struct {
     { 280.0f, 100.0f, "Input", "pdui_dispatch_press, pdui_focus_move",
         "A presses, the d-pad moves the focus." },
     { 16.0f, 100.0f, "Your state", "focus, scroll offsets, data",
-        "You keep it from frame to frame." },
+        "You keep the state from frame to frame." },
 };
 
 static void draw_arrows(PduiCanvas* c, void* userdata) {

@@ -185,7 +185,7 @@ function saveNav(heading) {
 <a class="nav__link" href="pdui_scale_note.html" data-name="pdui_scale_note">pdui_scale_note</a>
 </details><script>restoreNav()</script></nav>
 <main class="layout__main"><h1 class="title code">pdui_async_builder</h1><p class="equivalent">Flutter: <b class="equivalent__name">FutureBuilder / StreamBuilder</b></p><picture><source media="(prefers-reduced-motion: reduce)" srcset="img/pdui_async_builder.png"><img class="shot shot--large" src="img/pdui_async_builder.gif" alt="pdui_async_builder on a Playdate" width="800" height="480" loading="lazy"></picture><pre class="code listing">PduiWidget* pdui_async_builder(
-    PduiArena* arena, const PduiSnapshot* snapshot, PduiAsyncBuilderFn fn, void* userdata);</pre><p class="text">Builds its child from the latest snapshot. <code class="code">fn</code> checks <code class="code">snapshot-&gt;state</code> and returns a widget for waiting, data or error. A NULL snapshot counts as waiting.</p><h2 class="subtitle">Sample</h2><pre class="code listing listing--sample">static PduiWidget* build_message(PduiArena* a, const PduiSnapshot* snapshot, void* userdata) {
+    PduiArena* arena, const PduiSnapshot* snapshot, PduiAsyncBuilderFn fn, void* userdata);</pre><p class="text">Builds the child from the latest snapshot. <code class="code">fn</code> checks <code class="code">snapshot-&gt;state</code> and returns a widget for waiting, data or error. A NULL snapshot counts as waiting.</p><h2 class="subtitle">Sample</h2><pre class="code listing listing--sample">static PduiWidget* build_message(PduiArena* a, const PduiSnapshot* snapshot, void* userdata) {
     (void)userdata;
 
     switch (snapshot-&gt;state) {

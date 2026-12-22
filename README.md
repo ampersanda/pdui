@@ -3,7 +3,7 @@
 Flutter-style declarative UI for the Playdate, in C. Each widget has a picture
 and a code sample at **[pdui.ampersanda.dev](https://pdui.ampersanda.dev)**.
 
-Describe the screen as a tree of widgets, and rebuild the tree each frame. As in
+Describe the screen as a tree of widgets and rebuild the tree each frame. As in
 Flutter, constraints go down, sizes come up, then the tree is painted.
 
 ```c
@@ -19,7 +19,7 @@ pdui_render_frame(root, pd);
 
 What happens in each frame, drawn with pdui on a Playdate:
 
-![A loop of five steps. Build makes a new tree from your state. Layout sends limits down and brings sizes up. Paint draws the tree. Input runs the focused button and moves the focus. That changes your state, and the next frame builds from it.](docs/site/img/pdui_render_frame.gif)
+![A loop of five steps. Build makes a new tree from your state. Layout sends limits down and brings sizes up. Paint draws the tree. Input runs the focused button and moves the focus. That changes your state. The next frame builds from the new state.](docs/site/img/pdui_render_frame.gif)
 
 ## Use pdui in your game
 
@@ -69,7 +69,7 @@ What happens in each frame, drawn with pdui on a Playdate:
 Good to know:
 
 - **The arena goes where Flutter has `context`.** Pass `&arena` as the first
-  argument of each widget, and on to your own build functions. The arena is
+  argument of each widget and on to your own build functions. The arena is
   the memory for the widgets, though, not a place in the tree, so there is no
   `Theme.of(context)`.
 - **Widgets last one frame.** Resetting the arena frees them all, so keep
@@ -109,7 +109,7 @@ same reference is at [pdui.ampersanda.dev](https://pdui.ampersanda.dev).
 and pdui names.
 
 `pdui.h` also has [HTTP requests and builders for data that arrives
-later](docs/async.md), [LaTeX formulas](docs/latex.md), [p5.js-style drawing and number helpers](docs/p5-utils.md), and
+later](docs/async.md), [LaTeX formulas](docs/latex.md), [p5.js-style drawing and number helpers](docs/p5-utils.md) and
 [notes, chords and a metronome](docs/sound.md) in the style of Overtone.
 
 pdui can also make [films that explain an idea](docs/films.md), like Manim. This
@@ -123,18 +123,18 @@ one shows why the volume of a sphere is 4/3 π r³:
 
 | Widget | Flutter | |
 | --- | --- | --- |
-| `pdui_sized_box` | SizedBox | Forces its child to a width and height, within what the parent allows. |
-| `pdui_padding` | Padding | Insets its child. |
-| `pdui_padding_all` | Padding | Insets its child equally on all sides. |
-| `pdui_fractionally_sized_box` | FractionallySizedBox | Sizes its child to a fraction of the available space. |
+| `pdui_sized_box` | SizedBox | Forces the child to a width and height, within what the parent allows. |
+| `pdui_padding` | Padding | Insets the child. |
+| `pdui_padding_all` | Padding | Insets the child equally on all sides. |
+| `pdui_fractionally_sized_box` | FractionallySizedBox | Sizes the child to a fraction of the available space. |
 | `pdui_constrained_box` | ConstrainedBox | Adds constraints to the parent's. |
 | `pdui_aspect_ratio` | AspectRatio | Takes the largest size with the given width / height. |
-| `pdui_fitted_box` | FittedBox | Resizes its child to fit the available space, centered. |
+| `pdui_fitted_box` | FittedBox | Resizes the child to fit the available space, centered. |
 | `pdui_animated_box` | AnimatedContainer | A SizedBox that eases toward the size you pass. |
-| `pdui_layout_builder` | LayoutBuilder | Builds its child once the constraints are known. |
-| `pdui_colored_box` | ColoredBox | Fills its bounds behind its child. |
+| `pdui_layout_builder` | LayoutBuilder | Builds the child once the constraints are known. |
+| `pdui_colored_box` | ColoredBox | Fills the bounds behind the child. |
 | `pdui_dither_box` | Opacity | Fills with a dither pattern, from 0 (white) to 1 (black) in 17 steps. |
-| `pdui_decorated_box` | DecoratedBox | Draws a fill, a border and rounded corners behind its child. |
+| `pdui_decorated_box` | DecoratedBox | Draws a fill, a border and rounded corners behind the child. |
 | `pdui_divider` | Divider | A horizontal line across the available width. |
 | `pdui_vertical_divider` | VerticalDivider | A vertical line down the available height. |
 
@@ -146,14 +146,14 @@ one shows why the volume of a sphere is 4/3 π r³:
 | `pdui_column` | Column | Lays children out top to bottom. |
 | `pdui_flex` | Flex | A Row or Column, chosen by `axis`. |
 | `pdui_expanded` | Expanded | Fills `flex` shares of the space left in a Row or Column. |
-| `pdui_flexible` | Flexible | Like pdui_expanded, but the child may be smaller than its share. |
+| `pdui_flexible` | Flexible | Like pdui_expanded, but the child may be smaller than the child's share. |
 | `pdui_spacer` | Spacer | Takes `flex` shares of empty space in a Row or Column. |
 | `pdui_wrap` | Wrap | Lays children out left to right, starting a new line when one does not fit. |
-| `pdui_align` | Align | Fills the available space and positions its child inside. |
-| `pdui_center` | Center | Centers its child in the available space. |
+| `pdui_align` | Align | Fills the available space and positions the child inside. |
+| `pdui_center` | Center | Centers the child in the available space. |
 | `pdui_stack` | Stack | Layers children, first at the bottom. |
-| `pdui_positioned` | Positioned | Pins a Stack child by its distance from the edges. |
-| `pdui_positioned_fill` | Positioned.fill | Stretches a child over its whole Stack. |
+| `pdui_positioned` | Positioned | Pins a Stack child by the distance from the edges. |
+| `pdui_positioned_fill` | Positioned.fill | Stretches a child over the whole Stack. |
 | `pdui_indexed_stack` | IndexedStack | Shows one child at a time. |
 | `pdui_page_view` | PageView | Pages that slide sideways. |
 | `pdui_overlay` | showDialog | Displays `dialog` over `body` and gives the dialog all focus and presses. |
@@ -175,10 +175,10 @@ one shows why the volume of a sphere is 4/3 π r³:
 
 | Widget | Flutter | |
 | --- | --- | --- |
-| `pdui_image` | Image | A bitmap at its own size, or scaled when the parent forces another. |
+| `pdui_image` | Image | A bitmap at the bitmap's own size, or scaled when the parent forces another. |
 | `pdui_image_flipped` | Transform.flip | A bitmap mirrored on either axis. |
-| `pdui_tiled_image` | DecorationImage(repeat:) | Repeats a bitmap behind its child. |
-| `pdui_nine_patch` | DecorationImage(centerSlice:) | Stretches a bitmap behind its child while keeping the corners intact. |
+| `pdui_tiled_image` | DecorationImage(repeat:) | Repeats a bitmap behind the child. |
+| `pdui_nine_patch` | DecorationImage(centerSlice:) | Stretches a bitmap behind the child while keeping the corners intact. |
 | `pdui_animated_image` | Image (animated GIF) | Loops through the frames of a bitmap table. |
 | `pdui_tilemap` | flame_tiled package | A tilemap, scrolled and clipped. |
 | `pdui_video` | video_player package | The frame of a .pdv video at `time` seconds. |
@@ -190,15 +190,15 @@ one shows why the volume of a sphere is 4/3 π r³:
 | Widget | Flutter | |
 | --- | --- | --- |
 | `pdui_custom_paint` | CustomPaint | Calls your function to draw anything. |
-| `pdui_canvas` | CustomPaint + Canvas | Draws like a p5.js sketch, from (0, 0) at its top left. |
-| `pdui_clip_rect` | ClipRect | Clips its child to its bounds. |
-| `pdui_invert_box` | – | Inverts its child's pixels, to highlight a selection. |
+| `pdui_canvas` | CustomPaint + Canvas | Draws like a p5.js sketch, from (0, 0) at the top left. |
+| `pdui_clip_rect` | ClipRect | Clips the child to the widget bounds. |
+| `pdui_invert_box` | – | Inverts the child's pixels, to highlight a selection. |
 | `pdui_draw_mode` | ColorFiltered | Paints text and bitmaps with a draw mode, such as kDrawModeFillWhite for white text. |
-| `pdui_stencil` | ShaderMask | Shows its child only where `stencil` is white. |
-| `pdui_visibility` | Visibility | Hides its child. |
-| `pdui_offset_box` | Transform.translate | Draws its child `dx`, `dy` px away. |
-| `pdui_transform` | Transform.rotate / .scale | Rotates its child clockwise in degrees and scales the child, around the center. |
-| `pdui_repaint_boundary` | RepaintBoundary | Paints its child once into `cache`, then reuses the bitmap. |
+| `pdui_stencil` | ShaderMask | Shows the child only where `stencil` is white. |
+| `pdui_visibility` | Visibility | Hides the child. |
+| `pdui_offset_box` | Transform.translate | Draws the child `dx`, `dy` px away. |
+| `pdui_transform` | Transform.rotate / .scale | Rotates the child clockwise in degrees and scales the child, around the center. |
+| `pdui_repaint_boundary` | RepaintBoundary | Paints the child once into `cache`, then reuses the bitmap. |
 
 ### Scrolling
 
@@ -215,7 +215,7 @@ one shows why the volume of a sphere is 4/3 π r³:
 
 | Widget | Flutter | |
 | --- | --- | --- |
-| `pdui_button` | GestureDetector | Reacts to A while focused, and draws a focus ring behind its child, so pad an opaque child by 2 px. |
+| `pdui_button` | GestureDetector | Reacts to A while focused. |
 | `pdui_checkbox` | Checkbox | A Button with a checkbox and a label. |
 | `pdui_radio` | Radio | A Button with a radio mark and a label. |
 | `pdui_tab_bar` | TabBar | A row of Buttons with the active one underlined. |
@@ -246,9 +246,9 @@ one shows why the volume of a sphere is 4/3 π r³:
 
 | Widget | Flutter | |
 | --- | --- | --- |
-| `pdui_async_builder` | FutureBuilder / StreamBuilder | Builds its child from the latest snapshot. |
-| `pdui_request_network` | permission_handler package | Asks the player for access to a server over HTTPS, and keeps `permission` up to date. |
-| `pdui_request_microphone` | permission_handler package | Asks the player for access to the microphone, and keeps `permission` up to date, like pdui_request_network. |
+| `pdui_async_builder` | FutureBuilder / StreamBuilder | Builds the child from the latest snapshot. |
+| `pdui_request_network` | permission_handler package | Asks the player for access to a server over HTTPS and keeps `permission` up to date. |
+| `pdui_request_microphone` | permission_handler package | Asks the player for access to the microphone and keeps `permission` up to date, like pdui_request_network. |
 | `pdui_fetch` | http package | Gets https://server/path into `fetch->snapshot`, asking for permission first when needed. |
 
 <!-- /widgets -->
@@ -266,7 +266,7 @@ one shows why the volume of a sphere is 4/3 π r³:
 - `docs/generate.py`: builds the widget site. Run after changing a comment in `pdui.h`.
 - `docs/capture.py`: takes the site's pictures on a connected Playdate. A new
   widget needs an entry in `example/catalog.c`, which is also the code sample on
-  its page, then `docs/capture.py pdui_<name>`.
+  the widget page, then `docs/capture.py pdui_<name>`.
 - `docs/wrangler.jsonc`: `npx wrangler@4 deploy -c docs/wrangler.jsonc` publishes
   the site to pdui.ampersanda.dev.
 

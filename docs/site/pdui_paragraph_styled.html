@@ -186,7 +186,7 @@ function saveNav(heading) {
 </details><script>restoreNav()</script></nav>
 <main class="layout__main"><h1 class="title code">pdui_paragraph_styled</h1><p class="equivalent">Flutter: <b class="equivalent__name">Text(textAlign:)</b></p><img class="shot shot--large" src="img/pdui_paragraph_styled.png" alt="pdui_paragraph_styled on a Playdate" width="800" height="480" loading="lazy"><pre class="code listing">PduiWidget* pdui_paragraph_styled(
     PduiArena* arena, const char* text, LCDFont* font, PduiTextStyle style);</pre><p class="text">Wrapped text with alignment, letter and line spacing.</p><h2 class="subtitle">Sample</h2><pre class="code listing listing--sample">static const char* const lorem
-    = &quot;pdui lays out widgets the way Flutter does: constraints go down, sizes go up, and the &quot;
+    = &quot;pdui lays out widgets the way Flutter does: constraints go down, sizes go up, then the &quot;
       &quot;parent places each child. Text wraps at word boundaries.&quot;;
 
 static PduiWidget* s_paragraph_styled(PduiArena* a) {

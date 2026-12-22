@@ -184,12 +184,12 @@ function saveNav(heading) {
 <a class="nav__link" href="pdui_play_chord.html" data-name="pdui_play_chord">pdui_play_chord</a>
 <a class="nav__link" href="pdui_scale_note.html" data-name="pdui_scale_note">pdui_scale_note</a>
 </details><script>restoreNav()</script></nav>
-<main class="layout__main"><h1 class="title code">pdui_flexible</h1><p class="equivalent">Flutter: <b class="equivalent__name">Flexible</b></p><img class="shot shot--large" src="img/pdui_flexible.png" alt="pdui_flexible on a Playdate" width="800" height="480" loading="lazy"><pre class="code listing">PduiWidget* pdui_flexible(PduiArena* arena, int flex, PduiWidget* child);</pre><p class="text">Like pdui_expanded, but the child may be smaller than its share.</p><h2 class="subtitle">Sample</h2><pre class="code listing listing--sample">static PduiWidget* s_flexible(PduiArena* a) {
+<main class="layout__main"><h1 class="title code">pdui_flexible</h1><p class="equivalent">Flutter: <b class="equivalent__name">Flexible</b></p><img class="shot shot--large" src="img/pdui_flexible.png" alt="pdui_flexible on a Playdate" width="800" height="480" loading="lazy"><pre class="code listing">PduiWidget* pdui_flexible(PduiArena* arena, int flex, PduiWidget* child);</pre><p class="text">Like pdui_expanded, but the child may be smaller than the child&#x27;s share.</p><h2 class="subtitle">Sample</h2><pre class="code listing listing--sample">static PduiWidget* s_flexible(PduiArena* a) {
     return pdui_padding_all(a, 20.0f,
         pdui_row(a,
             (PduiFlexStyle){
                 .cross_axis_alignment = PDUI_CROSS_AXIS_ALIGNMENT_CENTER, .spacing = 6.0f },
-            PDUI_CHILDREN(pdui_flexible(a, 1, chip(a, &quot;fits its text&quot;)),
+            PDUI_CHILDREN(pdui_flexible(a, 1, chip(a, &quot;fits the text&quot;)),
                 pdui_expanded(a, 1, swatch(a, 0.5f, PDUI_UNSET, 60.0f)))));
 }</pre><details class="helpers"><summary class="helpers__toggle">Shared helpers</summary><pre class="code listing">static PduiWidget* outline(PduiArena* a, PduiWidget* child) {
     return pdui_decorated_box(

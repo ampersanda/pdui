@@ -146,7 +146,7 @@ static const struct {
     { 13.5f, 16.5f, "Carve a cone out of the cylinder", "G2", PDUI_CHORD_SUS4 },
     { 16.5f, 21.0f, "Cut both at height h", "A2", PDUI_CHORD_MINOR7 },
     { 21.0f, 23.0f, "The two slices have the same area", "F2", PDUI_CHORD_MAJOR },
-    { 23.0f, 27.5f, "Move h up or down, and the areas still match", "F2", PDUI_CHORD_MAJOR7 },
+    { 23.0f, 27.5f, "Move h up or down and the areas still match", "F2", PDUI_CHORD_MAJOR7 },
     { 27.5f, 32.0f, "Half the sphere equals cylinder minus cone", "G2", PDUI_CHORD_DOMINANT7 },
     { 32.0f, 34.5f, "Join the two halves", "F2", PDUI_CHORD_MAJOR },
     { 34.5f, LENGTH - 0.5f, "That is the volume of a sphere", "C3", PDUI_CHORD_MAJOR },

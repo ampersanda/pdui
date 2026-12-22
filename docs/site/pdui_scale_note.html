@@ -194,7 +194,7 @@ typedef enum {
     PDUI_SCALE_BLUES,
     PDUI_SCALE_DORIAN,
     PDUI_SCALE_CHROMATIC,
-} PduiScale;</pre><p class="text">The note <code class="code">degree</code> steps up the scale. 0 is the root. Any degree works: past the end continues an octave up, and negative ones go down.</p><h2 class="subtitle">Sample</h2><pre class="code listing listing--sample">static void s_scale_note(void) {
+} PduiScale;</pre><p class="text">The note <code class="code">degree</code> steps up the scale. 0 is the root. Any degree works: past the end continues an octave up, while negative ones go down.</p><h2 class="subtitle">Sample</h2><pre class="code listing listing--sample">static void s_scale_note(void) {
     static PduiMetronome metronome = { .bpm = 300.0f };
     static int degree;
     uint32_t when;

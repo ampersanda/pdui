@@ -185,7 +185,7 @@ function saveNav(heading) {
 <a class="nav__link" href="pdui_scale_note.html" data-name="pdui_scale_note">pdui_scale_note</a>
 </details><script>restoreNav()</script></nav>
 <main class="layout__main"><h1 class="title code">pdui_button</h1><p class="equivalent">Flutter: <b class="equivalent__name">GestureDetector</b></p><img class="shot shot--large" src="img/pdui_button.png" alt="pdui_button on a Playdate" width="800" height="480" loading="lazy"><pre class="code listing">PduiWidget* pdui_button(
-    PduiArena* arena, int focused, PduiOnPress on_press, void* userdata, PduiWidget* child);</pre><p class="text">Reacts to A while focused, and draws a focus ring behind its child, so pad an opaque child by 2 px. See pdui_focus_apply and pdui_dispatch_press.</p><h2 class="subtitle">Sample</h2><pre class="code listing listing--sample">static PduiWidget* s_button(PduiArena* a) {
+    PduiArena* arena, int focused, PduiOnPress on_press, void* userdata, PduiWidget* child);</pre><p class="text">Reacts to A while focused. Draws a focus ring behind the child, so pad an opaque child by 2 px. See pdui_focus_apply and pdui_dispatch_press.</p><h2 class="subtitle">Sample</h2><pre class="code listing listing--sample">static PduiWidget* s_button(PduiArena* a) {
     return pdui_center(a,
         row_of(a,
             PDUI_CHILDREN(pdui_button(a, 0, NULL, NULL, chip(a, &quot;Cancel&quot;)),
