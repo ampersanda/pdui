@@ -41,7 +41,7 @@ cc -std=gnu11 -g -fsanitize=address,undefined \
 ./run_tests dialog  # the tests with "dialog" in their name
 ```
 
-A failed check prints the line and the texts that were in the tree:
+Failed checks print the line and the texts that were in the tree:
 
 ```
   tests/test_game.c:12: expected 0 of text "Save changes?", found 1

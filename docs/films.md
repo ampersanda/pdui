@@ -4,7 +4,7 @@ Films that explain an idea with moving shapes and formulas, in the style of
 [Manim](https://www.manim.community), but in C and playable on a Playdate.
 [`example/film.c`](../example/film.c) explains the volume of a sphere:
 
-![A sphere is cut in half. Next to the half stands a cylinder with a cone carved out. Cut both at the same height and the areas match, so both have the volume two thirds pi r cubed. Two halves make four thirds pi r cubed.](films/sphere.gif)
+![The film cuts a sphere in half. Next to the half stands a cylinder with a cone carved out. Cut both at the same height and the areas match, so both have the volume two thirds pi r cubed. Two halves make four thirds pi r cubed.](films/sphere.gif)
 
 [`films/sphere.mp4`](films/sphere.mp4) has sound. Each part has its own chord, and
 the note of the cut is as high as the cut itself.
@@ -32,7 +32,7 @@ There is no counterpart yet for `Transform` between two different shapes,
 
 ## Make one
 
-A film is a function of the time. Each frame works out where everything is at
+Each film is a function of the time. Each frame works out where everything is at
 `t`, and nothing is remembered between frames. That is why the crank can turn it back.
 
 ```c

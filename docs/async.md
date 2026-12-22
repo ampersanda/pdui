@@ -33,7 +33,7 @@ pdui_snapshot_set(&weather, data);
 pdui_snapshot_fail(&weather, "No Wi-Fi");
 ```
 
-A future sets the snapshot once, and a stream sets the snapshot many times. The
+Futures set the snapshot once. Streams set the snapshot many times. The
 snapshot keeps the pointers only, so the data and the message must live on.
 
 ## HTTP

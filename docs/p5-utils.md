@@ -43,7 +43,7 @@ Upright shapes are fastest. Rotated rectangles and ellipses are drawn as polygon
 | `dist` | `pdui_distf` | |
 | `radians` | `pdui_radians` | |
 | `randomSeed`, `random` | `PduiRandom r = { seed }`, `pdui_randomf(&r, min, max)` | You keep the state, so a replay repeats exactly |
-| `noise` | `pdui_noise2f` | A single octave. Add a few at different scales for detail |
+| `noise` | `pdui_noise2f` | Single octave. Add a few at different scales for detail |
 | none | `pdui_ping_pongf` | Back and forth over a range, for bouncing |
 | none | `pdui_wavef` | From 0 to 1 and back, smoothly |
 

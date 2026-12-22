@@ -185,7 +185,7 @@ function saveNav(heading) {
 <a class="nav__link" href="pdui_scale_note.html" data-name="pdui_scale_note">pdui_scale_note</a>
 </details><script>restoreNav()</script></nav>
 <main class="layout__main"><h1 class="title code">pdui_checkbox</h1><p class="equivalent">Flutter: <b class="equivalent__name">Checkbox</b></p><img class="shot shot--large" src="img/pdui_checkbox.png" alt="pdui_checkbox on a Playdate" width="800" height="480" loading="lazy"><pre class="code listing">PduiWidget* pdui_checkbox(PduiArena* arena, int checked, int focused, PduiOnPress on_toggle,
-    void* userdata, PduiWidget* label);</pre><p class="text">A Button with a checkbox and a label. Flip <code class="code">checked</code> in <code class="code">on_toggle</code>.</p><h2 class="subtitle">Sample</h2><pre class="code listing listing--sample">static PduiWidget* s_checkbox(PduiArena* a) {
+    void* userdata, PduiWidget* label);</pre><p class="text">Button with a checkbox and a label. Flip <code class="code">checked</code> in <code class="code">on_toggle</code>.</p><h2 class="subtitle">Sample</h2><pre class="code listing listing--sample">static PduiWidget* s_checkbox(PduiArena* a) {
     return pdui_center(a,
         pdui_column(a,
             (PduiFlexStyle){ .main_axis_size = PDUI_MAIN_AXIS_SIZE_MIN, .spacing = 8.0f },

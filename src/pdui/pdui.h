@@ -202,7 +202,7 @@ typedef struct {
     int init;
 } PduiAnimatedBoxState;
 
-// [AnimatedContainer] A SizedBox that eases toward the size you pass. `dt` is
+// [AnimatedContainer] Eases a SizedBox toward the size you pass. `dt` is
 // seconds since the last frame.
 PduiWidget* pdui_animated_box(PduiArena* arena, PduiAnimatedBoxState* state, float width,
     float height, float dt, PduiWidget* child);
@@ -235,11 +235,11 @@ typedef struct {
 // Sizes like pdui_colored_box.
 PduiWidget* pdui_decorated_box(PduiArena* arena, PduiDecoration decoration, PduiWidget* child);
 
-// [Divider] A horizontal line across the available width. A thickness of 0
+// [Divider] Draws a horizontal line across the available width. Thickness 0
 // means 1 px.
 PduiWidget* pdui_divider(PduiArena* arena, float thickness);
 
-// [VerticalDivider] A vertical line down the available height.
+// [VerticalDivider] Draws a vertical line down the available height.
 PduiWidget* pdui_vertical_divider(PduiArena* arena, float thickness);
 
 // ---------------------------------------------------------------------------
@@ -287,7 +287,7 @@ PduiWidget* pdui_row(PduiArena* arena, PduiFlexStyle style, PduiWidget* const* c
 PduiWidget* pdui_column(
     PduiArena* arena, PduiFlexStyle style, PduiWidget* const* children, int count);
 
-// [Flex] A Row or Column, chosen by `axis`.
+// [Flex] Lays out a Row or Column, chosen by `axis`.
 PduiWidget* pdui_flex(
     PduiArena* arena, PduiAxis axis, PduiFlexStyle style, PduiWidget* const* children, int count);
 
@@ -337,8 +337,8 @@ PduiWidget* pdui_page_view(
     PduiArena* arena, float position, PduiWidget* const* children, int count);
 
 // [showDialog] Displays `dialog` over `body` and gives the dialog all focus
-// and presses. A NULL dialog shows only the body. A pattern with gaps
-// in the mask, as the scrim, keeps the body visible underneath.
+// and presses. With a NULL dialog, only the body shows. Scrim patterns with gaps
+// in the mask keep the body visible underneath.
 PduiWidget* pdui_overlay(PduiArena* arena, PduiWidget* body, PduiWidget* dialog,
     PduiAlignment alignment, LCDColor scrim, int has_scrim);
 
@@ -362,7 +362,7 @@ PduiWidget* pdui_text_styled(
 // [Text(overflow: ellipsis)] One line of text, cut with "..." when too long.
 PduiWidget* pdui_text_ellipsis(PduiArena* arena, const char* text, LCDFont* font);
 
-// [Math.tex from flutter_math_fork] A formula in black, from a part of LaTeX.
+// [Math.tex from flutter_math_fork] Draws a formula in black, from a part of LaTeX.
 // docs/latex.md lists the commands. Spaces stay as typed, except one after a
 // letter such as \pi. `small` is the font of the raised and lowered parts. Both
 // fonts are required. `written` goes from 0 to 1 to write the formula from left
@@ -389,10 +389,10 @@ PduiWidget* pdui_default_text_style(PduiArena* arena, LCDFont* font, PduiWidget*
 // Images
 // ---------------------------------------------------------------------------
 
-// [Image] A bitmap at the bitmap's own size, or scaled when the parent forces another.
+// [Image] Draws a bitmap at the bitmap's own size, or scaled when the parent forces another.
 PduiWidget* pdui_image(PduiArena* arena, LCDBitmap* bitmap);
 
-// [Transform.flip] A bitmap mirrored on either axis.
+// [Transform.flip] Draws a bitmap mirrored on either axis.
 PduiWidget* pdui_image_flipped(PduiArena* arena, LCDBitmap* bitmap, LCDBitmapFlip flip);
 
 // [DecorationImage(repeat:)] Repeats a bitmap behind the child. Sizes like
@@ -409,7 +409,7 @@ PduiWidget* pdui_nine_patch(
 // is in seconds on a clock you choose.
 PduiWidget* pdui_animated_image(PduiArena* arena, LCDBitmapTable* table, float time, float fps);
 
-// [flame_tiled package] A tilemap, scrolled and clipped. Sizes to the whole
+// [flame_tiled package] Draws a tilemap, scrolled and clipped. Sizes to the whole
 // map where there is room.
 PduiWidget* pdui_tilemap(PduiArena* arena, LCDTileMap* map, float scroll_x, float scroll_y);
 
@@ -537,13 +537,13 @@ typedef struct {
     void* scrollbar_userdata;
 } PduiListViewStyle;
 
-// [ListView] A scrolling list of items of any size.
+// [ListView] Scrolling list of items of any size.
 PduiWidget* pdui_list_view(PduiArena* arena, PduiListViewStyle style, float offset,
     PduiWidget* const* children, int count);
 float pdui_list_view_max_scroll(const PduiWidget* list_view);
 float pdui_list_view_reveal_offset(const PduiWidget* list_view, int index);
 
-// [ListView.builder] A scrolling list that only builds visible items. Each
+// [ListView.builder] Scrolling list that only builds visible items. Each
 // item is `item_extent` px long.
 PduiWidget* pdui_list_view_builder(PduiArena* arena, PduiListViewStyle style, float item_extent,
     int item_count, float offset, PduiItemBuilder builder, void* userdata);
@@ -561,13 +561,13 @@ typedef struct {
     PduiAxis axis; // horizontal fills top to bottom, then right
 } PduiGridViewStyle;
 
-// [GridView.count] A scrolling grid.
+// [GridView.count] Scrolling grid.
 PduiWidget* pdui_grid_view(PduiArena* arena, PduiGridViewStyle style, float offset,
     PduiWidget* const* children, int count);
 float pdui_grid_view_max_scroll(const PduiWidget* grid_view);
 float pdui_grid_view_reveal_offset(const PduiWidget* grid_view, int index);
 
-// [GridView.builder] A scrolling grid that only builds visible items.
+// [GridView.builder] Scrolling grid that only builds visible items.
 PduiWidget* pdui_grid_view_builder(PduiArena* arena, PduiGridViewStyle style, int item_count,
     float offset, PduiItemBuilder builder, void* userdata);
 float pdui_grid_view_builder_max_scroll(const PduiWidget* gvb);
@@ -588,7 +588,7 @@ typedef struct {
 typedef PduiWidget* (*PduiSectionItemBuilder)(
     PduiArena* arena, int section, int index, void* userdata);
 
-// [SliverMainAxisGroup + PinnedHeaderSliver] A vertical list or grid split
+// [SliverMainAxisGroup + PinnedHeaderSliver] Vertical list or grid split
 // into sections with headers, which only builds what is visible. `counts`
 // holds the items per section. `header` receives the section number. Give
 // pinned headers an opaque background, since rows scroll under them.
@@ -633,34 +633,34 @@ typedef void (*PduiOnPress)(void* userdata);
 PduiWidget* pdui_button(
     PduiArena* arena, int focused, PduiOnPress on_press, void* userdata, PduiWidget* child);
 
-// [Checkbox] A Button with a checkbox and a label. Flip `checked` in
+// [Checkbox] Button with a checkbox and a label. Flip `checked` in
 // `on_toggle`.
 PduiWidget* pdui_checkbox(PduiArena* arena, int checked, int focused, PduiOnPress on_toggle,
     void* userdata, PduiWidget* label);
 
-// [Radio] A Button with a radio mark and a label.
+// [Radio] Button with a radio mark and a label.
 PduiWidget* pdui_radio(PduiArena* arena, int selected, int focused, PduiOnPress on_select,
     void* userdata, PduiWidget* label);
 
 typedef void (*PduiOnSelect)(int index, void* userdata);
 
-// [TabBar] A row of Buttons with the active one underlined. Show the matching
+// [TabBar] Row of Buttons with the active one underlined. Show the matching
 // page with pdui_indexed_stack. Takes the font from pdui_default_text_style.
 PduiWidget* pdui_tab_bar(PduiArena* arena, const char* const* labels, int count, int active,
     PduiOnSelect on_select, void* userdata);
 
-// [Slider] A bar with a round thumb at `value`, from 0 to 1. You move the
+// [Slider] Bar with a round thumb at `value`, from 0 to 1. You move the
 // value and manage the focus; pdui_focus_apply only visits Buttons.
 PduiWidget* pdui_slider(PduiArena* arena, float value, int focused);
 
-// [LinearProgressIndicator] A bar filled to `value`, from 0 to 1.
+// [LinearProgressIndicator] Bar filled to `value`, from 0 to 1.
 PduiWidget* pdui_progress_bar(PduiArena* arena, float value);
 
-// [CircularProgressIndicator] A rotating ring, 20 px wide. `time` is in
+// [CircularProgressIndicator] Rotating ring, 20 px wide. `time` is in
 // seconds.
 PduiWidget* pdui_spinner(PduiArena* arena, float time);
 
-// [DropdownButton] A settings row showing the current option between arrows.
+// [DropdownButton] Settings row showing the current option between arrows.
 // You manage the focus, as with pdui_slider.
 PduiWidget* pdui_option_selector(PduiArena* arena, const char* label, int focused, LCDFont* font);
 
@@ -731,7 +731,7 @@ void pdui_keyboard_init(PduiKeyboardState* state, char* buffer, size_t capacity)
 // keyboard all input while it is open.
 PduiKeyboardEvent pdui_keyboard_handle(PduiKeyboardState* state, PDButtons pushed);
 
-// [none] An on-screen keyboard with letters, digits and symbols, 119 px tall.
+// [none] On-screen keyboard with letters, digits and symbols, 119 px tall.
 PduiWidget* pdui_keyboard(PduiArena* arena, const PduiKeyboardState* state, LCDFont* font);
 
 typedef struct {
@@ -751,7 +751,7 @@ void pdui_text_field_init(PduiTextFieldState* state, char* buffer, size_t capaci
 PduiKeyboardEvent pdui_text_field_handle(
     PduiTextFieldState* state, PDButtons current, PDButtons pushed);
 
-// [TextField] A Button showing the text, or `placeholder` when empty. Pressing
+// [TextField] Button showing the text, or `placeholder` when empty. Pressing
 // the field opens the keyboard.
 PduiWidget* pdui_text_field(PduiArena* arena, PduiTextFieldState* state, const char* placeholder,
     int focused, LCDFont* font);
@@ -790,18 +790,18 @@ void pdui_set_menu_image(PduiWidget* root, int x_offset);
 // Looks `key` up in the game's .strings file. Returns `key` when missing.
 const char* pdui_tr(PduiArena* arena, const char* key);
 
-// [none] A "use the crank" bubble for the right edge of the screen. Display
-// the bubble while isCrankDocked(). A NULL label shows only the crank. Takes the font from
+// [none] Shows a "use the crank" bubble at the right edge of the screen. Display
+// the bubble while isCrankDocked(). With a NULL label, only the crank shows. Takes the font from
 // pdui_default_text_style.
 PduiWidget* pdui_crank_indicator(PduiArena* arena, const char* label, float time);
 
 // [none] The local time, in 12- or 24-hour format as set on the device.
 PduiWidget* pdui_clock(PduiArena* arena, LCDFont* font);
 
-// [battery_plus package] A battery icon with the charge level.
+// [battery_plus package] Battery icon with the charge level.
 PduiWidget* pdui_battery(PduiArena* arena);
 
-// [connectivity_plus package] A Wi-Fi icon, struck through when offline.
+// [connectivity_plus package] Wi-Fi icon, struck through when offline.
 PduiWidget* pdui_wifi(PduiArena* arena);
 
 // [games_services package] Rows of rank, name and score, with `player`
@@ -838,7 +838,7 @@ typedef PduiWidget* (*PduiAsyncBuilderFn)(
 
 // [FutureBuilder / StreamBuilder] Builds the child from the latest snapshot.
 // `fn` checks `snapshot->state` and returns a widget for waiting, data or
-// error. A NULL snapshot counts as waiting.
+// error. NULL snapshots count as waiting.
 PduiWidget* pdui_async_builder(
     PduiArena* arena, const PduiSnapshot* snapshot, PduiAsyncBuilderFn fn, void* userdata);
 
@@ -850,7 +850,7 @@ typedef enum {
 } PduiPermission;
 
 // [permission_handler package] Asks the player for access to a server over
-// HTTPS and keeps `permission` up to date. A parent domain covers all of the
+// HTTPS and keeps `permission` up to date. Parent domains cover their
 // subdomains. NULL covers all servers. The Playdate shows `purpose` in the
 // question and remembers the answer. `permission` must live until then.
 void pdui_request_network(PduiPermission* permission, const char* server, const char* purpose);
