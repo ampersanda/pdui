@@ -9,7 +9,7 @@ Films that explain an idea with moving shapes and formulas, in the style of
 [`films/sphere.mp4`](films/sphere.mp4) has sound. Each part has its own chord, and
 the note of the cut is as high as the cut itself.
 
-On the Playdate, turn the crank to move through the film. A pauses, and B
+On the Playdate, turn the crank to move through the film. A pauses and B
 starts over.
 
 ## Manim names in pdui
